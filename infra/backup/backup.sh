@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 # backup.sh       runs crond with BACKUP_CRON (the container's command)
 # backup.sh now   one backup at once: db-T.dump.age, documents-T.tar.age, then manifest-T.json to BACKUP_REMOTE
 set -eu

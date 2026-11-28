@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 # restore.sh T    restores the database and the document objects of manifest-T.json, with the private key mounted
 # read-only at /run/backup.key and app stopped. Every check runs before anything is written. The schema is dropped
 # and the dump replayed in one transaction (pg_restore --clean cannot drop the inherited keys of the audit partitions).

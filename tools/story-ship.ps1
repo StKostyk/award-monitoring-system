@@ -103,6 +103,14 @@ if (-not $SkipGate) {
             $text -notmatch 'Frontend:.*lint PASS, tests PASS.*, prod build PASS') {
         throw "The last gate run did not pass:`n$text"
     }
+    if (-not $GateFrom -and $text -match 'Tree:\s+(\w+)(.*)') {
+        $tree, $note = $Matches[1], $Matches[2]
+        if ($note -match 'changed') { throw 'Files changed during the last gate run; run .\tools\gate.ps1 again.' }
+        . "$PSScriptRoot\fingerprint.ps1"
+        if ($tree -ne (Get-TreeFingerprint)) {
+            throw 'Code changed after the last gate run (outside docs/ and *.md); run .\tools\gate.ps1 again.'
+        }
+    }
     $backendChanged = @(git diff --name-only $baseRef -- backend docs/api/openapi.yml) +
         @(git status --porcelain -- backend docs/api/openapi.yml)
     if ($text -match 'Backend:\s+SKIPPED' -and ($backendChanged | Where-Object { $_ })) {
