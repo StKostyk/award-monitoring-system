@@ -695,6 +695,14 @@ Demo server 63.178.55.13 (main-f077687) for 12, 14-16; local Compose stack at de
 | 23 | PASS | award 2575 submitted by employee.fmi, returned by secretary.fmi with «Додайте скан наказу» (request 2026, v1); chip «На доопрацюванні 19»; ?tab=rework lists it last (longest waiting first), 0 дн.; pane: Аліна Секретаренко, 27.11.2026, the comment, read-only note, no decision buttons; no console errors |
 | 24 | PASS | employee.fmi resubmitted 2575 (v3 PENDING): gone from /reviews/returned (19 to 18), back in the secretary queue as SUBMITTED; 360 px, en, dark: chip 'In rework 18', scrollWidth 360 = clientWidth; secretary.fe (0 returned) shows 'No award is waiting for rework'; no console errors |
 
+### Run 2026-11-28
+
+Compose stack, app built from feature/SCRUM-200-mail-sender-name, step 25 only. Result: 1 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 25 | PASS | fresh mr-sender1: verification mail 16:34 From 'Award Monitoring System <awards@chnu.edu.ua>', footer names the address (2x in HTML); APP_MAIL_FROM_NAME='Нагороди ЧНУ': reset mail 16:35 raw From =?UTF-8?B?…?= <awards@chnu.edu.ua>, reads back «Нагороди ЧНУ»; empty value (Git Bash): reset mail 16:36 From awards@chnu.edu.ua; restarted with the default |
+
 ## 11. Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |
