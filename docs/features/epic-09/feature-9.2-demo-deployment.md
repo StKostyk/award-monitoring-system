@@ -286,6 +286,14 @@ Carried from AC-3.7 of Feature 8.1, restricted to the two pages of F-2.
   expires within 14 days; GitHub drops most scheduled runs of a quiet repository, so it is not the alert.
 - **AC-10.4** (Docs) DEMO_DEPLOYMENT §3 "Uptime", AC-4.5 and manual step 16 describe the health check.
 
+### 9.2.11 Sender display name in outgoing mail (SCRUM-200)
+
+- **AC-11.1** (Header) Every outgoing mail has the From header `Award Monitoring System <address>`; the address is
+  `APP_MAIL_FROM` as before, and the envelope sender (`mail.from`) and the footer address stay unchanged.
+- **AC-11.2** (Setting) `app.mail.from-name` (`APP_MAIL_FROM_NAME`, `MAIL_FROM_NAME` in `.env.prod`) sets the name;
+  a blank value sends the bare address.
+- **AC-11.3** (Encoding) A non-ASCII name is sent RFC 2047-encoded and reads back unchanged.
+
 ## 5. Edge cases
 
 | Case | Expected |
@@ -435,6 +443,7 @@ None.
 | `DEMO_HOST` | - | 9.2.3 | GitHub repository variable; the deploy job is skipped while it is empty (D-13) |
 | `DEMO_USER`, `DEMO_DIR`, `SITE_ADDRESS` | - | 9.2.3 | GitHub environment `demo` variables |
 | `DEMO_SSH_KEY`, `DEMO_KNOWN_HOSTS` | - | 9.2.3 | GitHub environment `demo` secrets |
+| `app.mail.from-name` (`APP_MAIL_FROM_NAME`) | `Award Monitoring System` | 9.2.11 | Display name in the From header; blank sends the bare address |
 
 ## 9. Test plan
 
@@ -553,6 +562,15 @@ Preconditions for 9.2.9: Compose stack from the branch, `employee.fmi` and `secr
 24. As `employee.fmi`, submit the award again. Expected: as `secretary.fmi`, the award is gone from the tab and
     back in the queue; the count went down by one. At 360 px and in English and dark mode, the tab reads
     "In rework" and scrolls only vertically; with nothing returned the empty state shows. (AC-9.2, AC-9.4)
+
+Preconditions for 9.2.11: Compose stack from the branch (`docker compose up -d --build app`), Mailpit.
+
+25. Register a fresh account (`$M fresh`) and open its verification mail in Mailpit. Expected: From reads
+    `Award Monitoring System <awards@chnu.edu.ua>`; the footer still names `awards@chnu.edu.ua`. Restart `app` with
+    `APP_MAIL_FROM_NAME='Нагороди ЧНУ'`, trigger a password reset: From shows «Нагороди ЧНУ» readably; with
+    an empty value the bare address (Git Bash `APP_MAIL_FROM_NAME= docker compose up -d app`: PowerShell's
+    `$env:X=''` removes the variable, so Compose falls back to the default). Restart without the variable at the
+    end. (AC-11.1 to AC-11.3)
 
 ### Detours
 

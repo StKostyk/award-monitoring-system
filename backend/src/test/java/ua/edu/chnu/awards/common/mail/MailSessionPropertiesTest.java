@@ -54,6 +54,19 @@ class MailSessionPropertiesTest {
     }
 
     @Test
+    void ac11_2_sender_name_defaults_to_the_system_name() {
+        runner.run(context -> assertThat(context.getEnvironment().getProperty("app.mail.from-name"))
+            .isEqualTo("Award Monitoring System"));
+    }
+
+    @Test
+    void ac11_2_sender_name_is_configurable() {
+        runner.withPropertyValues("APP_MAIL_FROM_NAME=Нагороди ЧНУ")
+            .run(context -> assertThat(context.getEnvironment().getProperty("app.mail.from-name"))
+                .isEqualTo("Нагороди ЧНУ"));
+    }
+
+    @Test
     void ac1_sender_follows_the_configured_from_address() {
         runner.withPropertyValues("APP_MAIL_FROM=noreply@example.org")
             .run(context -> assertThat(context.getBean(JavaMailSenderImpl.class).getSession()
