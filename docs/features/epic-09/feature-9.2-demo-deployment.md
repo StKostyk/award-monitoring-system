@@ -514,9 +514,10 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
     deleted afterwards, `docker compose start app`. Expected: counts match the manifest; sign-in works. (AC-4.4)
 16. AWS Budgets shows the 10 USD alarm; Route 53 shows the health check `award-demo-uptime` healthy and CloudWatch
     (`us-east-1`) the alarm `award-demo-uptime` in OK. On the server `sudo docker stop award-frontend` for 20
-    minutes, then `sudo docker start award-frontend` (`docker compose start frontend` refuses with "missing
-    dependency mailpit", since `mailpit` sits in the inactive `local-mail` profile). Expected: an ALARM mail within 15 minutes of the stop and an OK mail after
-    the start. (AC-4.5, AC-10.1, AC-10.2)
+    minutes, then `sudo docker start award-frontend` (or `$dc start frontend` with `dc` as in DEMO_DEPLOYMENT §3;
+    a bare `docker compose start frontend` reads only `docker-compose.yaml` and refuses with "missing dependency
+    mailpit"). Expected: an ALARM mail within 15 minutes of the stop and an OK mail after the start. (AC-4.5,
+    AC-10.1, AC-10.2)
     Then, from my machine, `npm run flow:median` in `tools/lighthouse` with `LH_BASE_URL=https://<ip>.sslip.io` and
     the demo employee's credentials in `LH_EMAIL`/`LH_PASSWORD`. Expected: median mobile performance of `/awards`
     and `/awards/new` recorded with the Lighthouse version; target 90 (9.3 AC-1.6, accepted below 90 on the
