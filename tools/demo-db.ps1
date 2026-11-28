@@ -26,7 +26,6 @@ $ErrorActionPreference = 'Stop'
 if ($File) { $Sql = [IO.File]::ReadAllText((Resolve-Path $File)) }
 if (-not $Sql) { throw 'Pass a statement or -File.' }
 
-$encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Sql))
 $psql = 'psql -v ON_ERROR_STOP=1 -AtX -F " | " -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-& "$PSScriptRoot\demo-ssh.ps1" "echo $encoded | base64 -d | docker exec -i award-postgres sh -c '$psql'"
+& "$PSScriptRoot\demo-ssh.ps1" "docker exec -i award-postgres sh -c '$psql'" -Stdin $Sql
 exit $LASTEXITCODE

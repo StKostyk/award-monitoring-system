@@ -5,7 +5,8 @@
 .DESCRIPTION
     Signs in with the admin key of the runbook (DEMO_DEPLOYMENT §3) and runs the command through sudo -n sh, so
     compose commands work as written in the runbook. The command travels base64-encoded, so quotes, $ and pipes
-    reach the server unchanged. The host comes from -DemoHost or DEMO_HOST, the key and known_hosts from
+    reach the server unchanged; -Stdin is sent to the command's standard input (large payloads such as SQL files
+    never travel on the command line). The host comes from -DemoHost or DEMO_HOST, the key and known_hosts from
     -SecretsDir or AWARD_DEMO_SECRETS. Git's ssh is preferred: the Windows OpenSSH client refuses a key file
     whose ACL lets other users read it.
 
@@ -25,6 +26,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)][string]$Command,
+    [string]$Stdin,
     [string]$DemoHost = $env:DEMO_HOST,
     [string]$SecretsDir = $(if ($env:AWARD_DEMO_SECRETS) { $env:AWARD_DEMO_SECRETS } else { 'D:/Secrets/award-demo' })
 )
@@ -35,10 +37,29 @@ $key = Join-Path $SecretsDir 'admin_ed25519'
 $knownHosts = Join-Path $SecretsDir 'known_hosts'
 if (-not (Test-Path $key)) { throw "No admin key at $key" }
 
-$encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("cd /opt/award && $Command"))
+$encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Command))
 $git = Get-Command git -ErrorAction SilentlyContinue
 $gitSsh = if ($git) { Join-Path (Split-Path (Split-Path $git.Source)) 'usr\bin\ssh.exe' }
 $ssh = if ($gitSsh -and (Test-Path $gitSsh)) { $gitSsh } else { 'ssh' }
-& $ssh -i $key -o "UserKnownHostsFile=$knownHosts" -o BatchMode=yes "ubuntu@$DemoHost" `
-    "echo $encoded | base64 -d | sudo -n sh"
+$sshArgs = @('-i', $key, '-o', "UserKnownHostsFile=$knownHosts", '-o', 'BatchMode=yes', "ubuntu@$DemoHost",
+    "sudo -n sh -c `"cd /opt/award && `$(echo $encoded | base64 -d)`"")
+if ($Stdin) {
+    $work = Join-Path (Split-Path -Parent $PSScriptRoot) 'build/demo-ssh'
+    New-Item -ItemType Directory -Force $work | Out-Null
+    $in, $out, $err = 'stdin', 'stdout', 'stderr' | ForEach-Object { Join-Path $work "$_-$PID.txt" }
+    [IO.File]::WriteAllText($in, $Stdin, [Text.UTF8Encoding]::new($false))
+    try {
+        $quoted = $sshArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }
+        $process = Start-Process -FilePath $ssh -ArgumentList $quoted -NoNewWindow -Wait -PassThru `
+            -RedirectStandardInput $in -RedirectStandardOutput $out -RedirectStandardError $err
+        [IO.File]::ReadAllText($out, [Text.Encoding]::UTF8).TrimEnd() -split "`n" | ForEach-Object { $_.TrimEnd("`r") }
+        $errors = [IO.File]::ReadAllText($err, [Text.Encoding]::UTF8).Trim()
+        if ($errors) { Write-Host $errors }
+        exit $process.ExitCode
+    } finally {
+        Remove-Item $in, $out, $err -ErrorAction SilentlyContinue
+    }
+} else {
+    & $ssh -n @sshArgs
+}
 exit $LASTEXITCODE
