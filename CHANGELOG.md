@@ -107,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- The getting-started tour shows each role its own stops: the award path for employees, the review queue and unit analytics for reviewers, users and compliance for the administrator and the data protection officer.
 - Outgoing mail shows the sender name «Award Monitoring System» (`APP_MAIL_FROM_NAME`).
 - Route 53 health check with a mail alarm for the demo server; the uptime workflow runs daily and checks the certificate expiry.
 - A click anywhere on a row of the users table or of the unit comparison tables opens the person or the unit.
