@@ -523,9 +523,10 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
     deleted afterwards, `docker compose start app`. Expected: counts match the manifest; sign-in works. (AC-4.4)
 16. AWS Budgets shows the 10 USD alarm; Route 53 shows the health check `award-demo-uptime` healthy and CloudWatch
     (`us-east-1`) the alarm `award-demo-uptime` in OK. On the server `sudo docker stop award-frontend` for 20
-    minutes, then `sudo docker start award-frontend` (`docker compose start frontend` refuses with "missing
-    dependency mailpit", since `mailpit` sits in the inactive `local-mail` profile). Expected: an ALARM mail within 15 minutes of the stop and an OK mail after
-    the start. (AC-4.5, AC-10.1, AC-10.2)
+    minutes, then `sudo docker start award-frontend` (or `$dc start frontend` with `dc` as in DEMO_DEPLOYMENT §3;
+    a bare `docker compose start frontend` reads only `docker-compose.yaml` and refuses with "missing dependency
+    mailpit"). Expected: an ALARM mail within 15 minutes of the stop and an OK mail after the start. (AC-4.5,
+    AC-10.1, AC-10.2)
     Then, from my machine, `npm run flow:median` in `tools/lighthouse` with `LH_BASE_URL=https://<ip>.sslip.io` and
     the demo employee's credentials in `LH_EMAIL`/`LH_PASSWORD`. Expected: median mobile performance of `/awards`
     and `/awards/new` recorded with the Lighthouse version; target 90 (9.3 AC-1.6, accepted below 90 on the
@@ -702,6 +703,12 @@ Compose stack, app built from feature/SCRUM-200-mail-sender-name, step 25 only. 
 | Step | Result | Evidence |
 |---|---|---|
 | 25 | PASS | fresh mr-sender1: verification mail 16:34 From 'Award Monitoring System <awards@chnu.edu.ua>', footer names the address (2x in HTML); APP_MAIL_FROM_NAME='Нагороди ЧНУ': reset mail 16:35 raw From =?UTF-8?B?…?= <awards@chnu.edu.ua>, reads back «Нагороди ЧНУ»; empty value (Git Bash): reset mail 16:36 From awards@chnu.edu.ua; restarted with the default |
+
+demo server main-f077687, step 16 only, commit 3f8bd9f merged via #550, from the development machine. Result: 1 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 16 | PASS | AWS: budget award-demo-monthly 10 USD; Route 53 16/16 healthy (HTTPS_STR_MATCH issuer); alarm award-demo-uptime OK (us-east-1). Outage cited from 2026-11-28 test (PR #550): stop 13:04:20 UTC, ALARM mail 13:08:14 (under 15 min), start 13:43:04, OK mail 13:44:04; down 39 min, not repeated by decision. Lighthouse 12.8.2 on https://63.178.55.13.sslip.io, median of 3 mobile: /awards 72, /awards/new 55 (login 72); below the target 90 |
 
 ## 11. Risks
 

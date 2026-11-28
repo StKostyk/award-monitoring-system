@@ -181,6 +181,14 @@ aws budgets create-budget --account-id <account> --budget '{"BudgetName":"award-
 `aws ec2 get-console-output --instance-id <id> --latest`. `.env.prod` goes to `/opt/award` with mode 600, and the GHCR
 token goes in on standard input: `docker login ghcr.io -u <github-user> --password-stdin` as `deploy`.
 
+**Commands on the server.** In `/opt/award` every Compose call names both files and both env files, as the deploy
+job does:
+`dc="docker compose -f docker-compose.yaml -f docker-compose.prod.yml --env-file .env.prod --env-file .env.release"`,
+then `sudo $dc ps`, `sudo $dc start app backup` and so on. A bare `docker compose` reads only `docker-compose.yaml`:
+it knows no `backup` or `caddy` and refuses `start app` or `start frontend` with "missing dependency mailpit"
+(checked with `--dry-run` on 2026-11-28). From the workstation, `tools/demo-ssh.ps1 '<command>'` runs a command as
+root in `/opt/award` and `tools/demo-db.ps1 '<sql>'` (or `-File`) runs SQL in `award-postgres`.
+
 **Uptime.** A Route 53 health check requests `https://<DEMO_HOST>.sslip.io/.well-known/openid-configuration` over
 HTTPS every 30 seconds from several AWS regions and turns unhealthy after 3 failed requests (no answer, a status
 other than 2xx or 3xx, or no `issuer` in the first 5 120 bytes of the body). It does not validate the certificate. The CloudWatch alarm `award-demo-uptime` in `us-east-1` (where Route 53 publishes its
@@ -312,7 +320,7 @@ at most 14 days after the nightly job removed it. A restored database may hold e
 its dump; with `app.jobs.catch-up-on-start` (on in the `production` profile) the backend runs the erasure job, the
 retention job and the document sweep one minute after every start, so they are carried out before the next night.
 
-**Restore** (`P` as in section 2, or without `-p`/`--profile` on the server):
+**Restore** (`P` as in section 2; on the server `P="sudo $dc"` with `dc` as in section 3):
 
 ```bash
 $P exec backup rclone lsf s3:<bucket> | grep manifest     # pick the time T

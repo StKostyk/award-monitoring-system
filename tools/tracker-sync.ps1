@@ -15,6 +15,7 @@
                    with "- " become a bullet list in Jira, other non-empty lines paragraphs; GitHub gets the file as is;
                    optional -Points also sets the Jira estimate
       fields       print the Jira field ids used (story points, epic link)
+      show         print summary, points and epic of -Jira as one JSON line (read only)
 
     Jira uses the REST API with an API token:
       JIRA_SITE   e.g. awardmonitoring1.atlassian.net
@@ -32,7 +33,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet('status', 'create-epic', 'create-story', 'rename', 'points', 'set-epic', 'describe', 'fields')]
+    [ValidateSet('status', 'create-epic', 'create-story', 'rename', 'points', 'set-epic', 'describe', 'fields', 'show')]
     [string]$Action,
     [string]$Jira,
     [int]$GitHub,
@@ -99,6 +100,16 @@ $ghStatus = @{ Ready = 'Status: Ready'; InProgress = 'Status: In Progress'; InRe
 switch ($Action) {
     'fields' {
         Write-Host ("story points: {0}" -f (Story-Points-Field))
+    }
+    'show' {
+        if (-not $Jira) { throw '-Jira is required' }
+        $pointsField = Story-Points-Field
+        $issue = (Jira-Get "/issue/$($Jira)?fields=summary,parent,$pointsField").fields
+        [pscustomobject]@{
+            Summary = $issue.summary
+            Points = $issue.$pointsField
+            Epic = $issue.parent.key
+        } | ConvertTo-Json -Compress
     }
     'status' {
         if (-not $Status) { throw '-Status is required' }
