@@ -113,7 +113,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6c | 9.2.9 In-rework tab for awards sent back by the reviewer | 9.2 | 5 | SCRUM-198 | #539 | no | Done |
 | 6e | 9.2.10 Reliable uptime check for the demo server | 9.2 | 2 | SCRUM-199 | #548 | no | Done |
 | 6f | 9.2.11 Sender display name in outgoing mail | 9.2 | 1 | SCRUM-200 | #553 | no | In review |
-| 6g | 9.3.23 Faster first visit after sign-in on phones | 9.3 | 5 | SCRUM-201 | #555 | no | To do |
+| 6g | 9.3.23 Faster first visit after sign-in on phones | 9.3 | 5 | SCRUM-201 | #555 | no | In review |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.

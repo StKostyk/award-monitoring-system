@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 const baseURL = process.env['PLAYWRIGHT_BASE_URL'];
 /** The award form flow that also runs on phone profiles, Chromium on Android and WebKit on iOS. */
 const PHONE_SPEC = '**/award-mobile.spec.ts';
-const devServerOnly = baseURL ? [] : ['**/pwa.spec.ts'];
+const devServerOnly = baseURL ? [] : ['**/pwa.spec.ts', '**/boot-requests.spec.ts'];
 
 export default defineConfig({
   testDir: './e2e',
