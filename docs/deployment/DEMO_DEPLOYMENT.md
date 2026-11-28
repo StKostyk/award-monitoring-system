@@ -19,6 +19,7 @@ Copy `.env.prod.example` to `.env.prod` (ignored by git) and fill it in.
 | `MINIO_KMS_SECRET_KEY` | Encryption key of the document objects, see below |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Gmail SMTP: `smtp.gmail.com`, `587`, the Gmail address and an app password (Google Account → Security → App passwords; needs 2-Step Verification), revoked after the defense |
 | `MAIL_FROM` | The same Gmail address; a relay such as Brevo sending as a `@gmail.com` address fails Gmail's DMARC check, and Brevo paused the account after the first such mail (2026-11-26) |
+| `MAIL_FROM_NAME` | Display name in the From header (default `Award Monitoring System`; empty sends the bare address) |
 | `ALLOWED_EMAIL_DOMAINS` | Domains accepted at registration (default `chnu.edu.ua`) |
 | `APP_BRAND` | Brand of the sign-in and error pages (`chnu` default, `neutral`); keep it equal to the `id` in the frontend's `brand.json` |
 | `APP_SIGN_IN_THEME` | Look of the sign-in, error and 429 pages: `catalogue` (default), `sky` or `rushnyk`; read at start (`docker compose up -d app` applies it, no rebuild); any other value stops the start |

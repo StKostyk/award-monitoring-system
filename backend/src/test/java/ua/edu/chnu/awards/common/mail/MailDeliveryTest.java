@@ -16,8 +16,11 @@ import java.util.List;
 import jakarta.mail.Address;
 import jakarta.mail.BodyPart;
 import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.internet.MimeUtility;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,10 +31,12 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 class MailDeliveryTest {
 
+    private static final String SENDER_NAME = "Award Monitoring System";
+
     private final JavaMailSender sender = mock(JavaMailSender.class);
     private final List<Long> pauses = new ArrayList<>();
     private final MailDelivery delivery = new MailDelivery(sender, MailRenderers.renderer("chnu"),
-        MailRenderers.FROM, pauses::add);
+        MailRenderers.FROM, SENDER_NAME, pauses::add);
 
     @BeforeEach
     void mimeMessages() {
@@ -43,9 +48,40 @@ class MailDeliveryTest {
         delivery.send("olena@chnu.edu.ua", "Нагороду затверджено", "Text");
 
         MimeMessage message = sent();
-        assertThat(addresses(message.getFrom())).containsExactly("awards@chnu.edu.ua");
+        assertThat(sender(message).getAddress()).isEqualTo("awards@chnu.edu.ua");
         assertThat(addresses(message.getRecipients(Message.RecipientType.TO))).containsExactly("olena@chnu.edu.ua");
         assertThat(message.getSubject()).isEqualTo("Нагороду затверджено");
+    }
+
+    @Test
+    void ac11_1_theFromHeaderCarriesTheDisplayName() throws Exception {
+        delivery.send("olena@chnu.edu.ua", "Нагороду затверджено", "Text");
+
+        MimeMessage message = sent();
+        assertThat(sender(message).getPersonal()).isEqualTo(SENDER_NAME);
+        assertThat(message.getHeader("From", null)).isEqualTo("Award Monitoring System <awards@chnu.edu.ua>");
+    }
+
+    @Test
+    void ac11_2_anEmptyNameSendsTheBareAddress() throws Exception {
+        new MailDelivery(sender, MailRenderers.renderer("chnu"), MailRenderers.FROM, " ", pauses::add)
+            .send("olena@chnu.edu.ua", "Нагороду затверджено", "Text");
+
+        MimeMessage message = sent();
+        assertThat(sender(message).getPersonal()).isNull();
+        assertThat(message.getHeader("From", null)).isEqualTo("awards@chnu.edu.ua");
+    }
+
+    @Test
+    void ac11_3_aUkrainianNameIsEncodedAndReadsBack() throws Exception {
+        String name = "Система нагород ЧНУ";
+        new MailDelivery(sender, MailRenderers.renderer("chnu"), MailRenderers.FROM, name, pauses::add)
+            .send("olena@chnu.edu.ua", "Нагороду затверджено", "Text");
+
+        MimeMessage message = sent();
+        assertThat(MimeUtility.unfold(message.getHeader("From", null)))
+            .startsWith("=?UTF-8?").endsWith("<awards@chnu.edu.ua>");
+        assertThat(sender(message).getPersonal()).isEqualTo(name);
     }
 
     @Test
@@ -133,6 +169,10 @@ class MailDeliveryTest {
         ArgumentCaptor<MimeMessage> message = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(message.capture());
         return message.getValue();
+    }
+
+    private static InternetAddress sender(MimeMessage message) throws MessagingException {
+        return (InternetAddress) message.getFrom()[0];
     }
 
     private static List<String> addresses(Address[] addresses) {
