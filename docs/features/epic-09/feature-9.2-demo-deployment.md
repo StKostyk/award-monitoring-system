@@ -677,6 +677,14 @@ Demo server 63.178.55.13 (main-f077687) for 12, 14-16; local Compose stack at de
 | 23 | PASS | award 2575 submitted by employee.fmi, returned by secretary.fmi with «Додайте скан наказу» (request 2026, v1); chip «На доопрацюванні 19»; ?tab=rework lists it last (longest waiting first), 0 дн.; pane: Аліна Секретаренко, 27.11.2026, the comment, read-only note, no decision buttons; no console errors |
 | 24 | PASS | employee.fmi resubmitted 2575 (v3 PENDING): gone from /reviews/returned (19 to 18), back in the secretary queue as SUBMITTED; 360 px, en, dark: chip 'In rework 18', scrollWidth 360 = clientWidth; secretary.fe (0 returned) shows 'No award is waiting for rework'; no console errors |
 
+### Run 2026-11-28
+
+demo server main-f077687, step 16 only, commit 3f8bd9f merged via #550, from the development machine. Result: 1 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 16 | PASS | AWS: budget award-demo-monthly 10 USD; Route 53 16/16 healthy (HTTPS_STR_MATCH issuer); alarm award-demo-uptime OK (us-east-1). Outage cited from 2026-11-28 test (PR #550): stop 13:04:20 UTC, ALARM mail 13:08:14 (under 15 min), start 13:43:04, OK mail 13:44:04; down 39 min, not repeated by decision. Lighthouse 12.8.2 on https://63.178.55.13.sslip.io, median of 3 mobile: /awards 72, /awards/new 55 (login 72); below the target 90 |
+
 ## 11. Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |
