@@ -10,6 +10,7 @@
     "Done", the BACKLOG row "✅ Done" and the local branch is deleted; these row edits are left in the new branch.
     Then Jira and GitHub of the story move to In Progress, its tracker row is marked and the PRD section of the
     story (the "### ... (<KEY>)" heading up to the next heading) is printed.
+    Without a tracker row and without -Summary, the summary is the title of the -GitHub issue.
     For an unplanned story (-Summary, -Points, -Epic, -GitHub) the tracker and BACKLOG rows are added on the new
     branch, numbered from a leading number in -Summary ("4.2.7 Stabilise ..."), the PRD heading of the story
     ("### 6.2.3 ...") or after the last started story of the epic. A number picks the tracker of its feature (also
@@ -65,6 +66,11 @@ function New-Slug([string]$title) {
 }
 
 $row = Find-StoryRow $Key
+if (-not $row -and -not $Summary -and $GitHub) {
+    $Summary = Invoke-WithRetry { gh issue view $GitHub --json title -q .title }
+    if (-not $Summary) { throw "Cannot read the title of issue #$GitHub" }
+    Write-Host "Summary: from issue #${GitHub}: $Summary"
+}
 if ($Summary -and -not ($Epic -and $GitHub)) { throw '-Summary needs -Epic and -GitHub' }
 $number = ''
 if ($Summary -match '^\s*(\d+\.\d+\.\d+)\s+') { $number = $Matches[1] }
