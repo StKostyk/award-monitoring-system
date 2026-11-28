@@ -1,22 +1,56 @@
 // Lighthouse (mobile profile, simulated throttling) on the sign-in page, the award form and the award list.
-// --runs n measures n times and prints the median of every category (scores swing between runs).
+// Every run measures twice, each in a new browser: "no worker" (the service worker blocked, as on a first visit
+// before it is installed) and "worker" (signed in, the service worker installed, as on every later visit).
+// --runs n measures n times and prints the median of every category (scores swing between runs);
+// --worker off|on measures only one of the two.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { startFlow } from 'lighthouse';
 
 import { base, launch, signIn } from './browser.mjs';
 
 const PASSING = 0.9;
-const runsArg = process.argv.indexOf('--runs');
-const runs = runsArg > 0 ? Number(process.argv[runsArg + 1]) : 1;
+const option = (name, fallback) => {
+    const index = process.argv.indexOf(name);
+    return index > 0 ? process.argv[index + 1] : fallback;
+};
+const runs = Number(option('--runs', '1'));
+const MODES = { both: ['no worker', 'worker'], off: ['no worker'], on: ['worker'] };
+const modes = MODES[option('--worker', 'both')];
+if (!modes) {
+    console.error('--worker takes off or on (both when left out)');
+    process.exit(2);
+}
 const scores = new Map();
-let result;
-let report;
+const reports = new Map();
+let version;
 
-for (let run = 1; run <= runs; run++) {
+// True once the worker is active and its shell cache holds every script the page loaded (runs in the page).
+async function shellCached() {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.active) {
+        return false;
+    }
+    const names = (await caches.keys()).filter((name) => name.includes(':assets:shell:'));
+    const cached = new Set();
+    for (const name of names) {
+        for (const request of await (await caches.open(name)).keys()) {
+            cached.add(new URL(request.url).pathname);
+        }
+    }
+    const scripts = [...document.scripts].map((script) => script.src).filter(Boolean);
+    return scripts.length > 0 && scripts.every((src) => cached.has(new URL(src).pathname));
+}
+
+async function measure(mode, last) {
     const browser = await launch();
     const page = await browser.newPage();
+    if (mode === 'no worker') {
+        await page.evaluateOnNewDocument(() => {
+            delete Navigator.prototype.serviceWorker;
+        });
+    }
     const flow = await startFlow(page, {
-        name: 'Phone',
+        name: `Phone, ${mode}`,
         config: {
             extends: 'lighthouse:default',
             settings: {
@@ -26,15 +60,20 @@ for (let run = 1; run <= runs; run++) {
         },
     });
 
-    await flow.navigate(`${base}/login`, { name: '/login' });
-    await signIn(page);
-    await flow.navigate(`${base}/awards/new`, { name: '/awards/new' });
-    await flow.navigate(`${base}/awards`, { name: '/awards' });
-
-    result = await flow.createFlowResult();
-    if (runs > 1) {
-        console.log(`run ${run}/${runs}`);
+    if (mode === 'no worker') {
+        await flow.navigate(`${base}/login`, { name: '/login' });
+    } else {
+        await page.goto(`${base}/login`);
     }
+    await signIn(page);
+    if (mode === 'worker') {
+        await page.waitForFunction(shellCached, { polling: 1000, timeout: 120000 });
+    }
+    await flow.navigate(`${base}/awards/new`, { name: `/awards/new (${mode})` });
+    await flow.navigate(`${base}/awards`, { name: `/awards (${mode})` });
+
+    const result = await flow.createFlowResult();
+    version = result.steps[0].lhr.lighthouseVersion;
     for (const step of result.steps) {
         if (step.lhr.runtimeError) {
             console.log(`${step.name} not measured: ${step.lhr.runtimeError.code}; run again`);
@@ -58,10 +97,19 @@ for (let run = 1; run <= runs; run++) {
         console.log(`${step.name} ${line} (${step.lhr.finalDisplayedUrl})`);
         console.log(`  below ${PASSING}: ${failing.join(', ') || 'none'}`);
     }
-    if (run === runs) {
-        report = await flow.generateReport();
+    if (last) {
+        reports.set(mode, await flow.generateReport());
     }
     await browser.close();
+}
+
+for (let run = 1; run <= runs; run++) {
+    for (const mode of modes) {
+        await measure(mode, run === runs);
+    }
+    if (runs > 1) {
+        console.log(`run ${run}/${runs}`);
+    }
 }
 
 if (runs > 1) {
@@ -73,8 +121,11 @@ if (runs > 1) {
         );
     }
 }
-console.log(`lighthouse ${result.steps[0].lhr.lighthouseVersion}`);
+console.log(`lighthouse ${version}`);
 const out = new URL('../../build/lighthouse/', import.meta.url);
 mkdirSync(out, { recursive: true });
-writeFileSync(new URL('report.html', out), report);
-console.log(`report: build/lighthouse/report.html${runs > 1 ? ' (last run)' : ''}`);
+for (const [mode, report] of reports) {
+    const name = `report-${mode.replace(' ', '-')}.html`;
+    writeFileSync(new URL(name, out), report);
+    console.log(`report: build/lighthouse/${name}${runs > 1 ? ' (last run)' : ''}`);
+}
