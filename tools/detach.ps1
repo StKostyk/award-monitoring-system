@@ -18,7 +18,8 @@
 
 .PARAMETER Arguments
     Arguments passed on to the script, each as its own argument after the script path (not one quoted string);
-    parameter names (-Grep, -Full) stay names, values are quoted.
+    parameter names (-Grep, -Full) stay names, values are quoted. A gate run while award-backend runs gets
+    -StopBackend added unless -StopBackend, -StaticOnly or -FrontendOnly is given.
 
 .EXAMPLE
     .\tools\detach.ps1 gate tools\gate.ps1
@@ -55,6 +56,14 @@ if (Test-Path $runLog) {
 Remove-Item $exitFile -ErrorAction SilentlyContinue
 
 $target = Join-Path $root $Script
+$quick = @($Arguments | Where-Object { $_ -in '-StopBackend', '-StaticOnly', '-FrontendOnly' })
+if ((Split-Path -Leaf $Script) -eq 'gate.ps1' -and -not $quick) {
+    $running = docker ps --filter 'name=^award-backend$' --format '{{.Names}}' 2>$null
+    if ($running) {
+        Write-Host 'award-backend is running: adding -StopBackend (stopped for the verify, restarted at the end).'
+        $Arguments = @($Arguments) + '-StopBackend'
+    }
+}
 $quoted = ($Arguments | ForEach-Object {
         if ($_ -match '^-[A-Za-z][A-Za-z0-9]*:?$') { $_ } else { "'" + ($_ -replace "'", "''") + "'" }
     }) -join ' '

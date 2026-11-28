@@ -40,12 +40,24 @@ $exclude = @(':!frontend/package-lock.json', ':!*.png', ':!*.jpg')
 
 git fetch --quiet origin $Base 2>$null
 if (-not $LASTEXITCODE -and (git rev-parse --abbrev-ref HEAD) -ne $Base) {
+    git show-ref --verify --quiet "refs/heads/$Base"
+    $missing = [bool]$LASTEXITCODE
     git merge-base --is-ancestor $Base "origin/$Base" 2>$null
-    if (-not $LASTEXITCODE) {
+    if ($missing -or -not $LASTEXITCODE) {
         git update-ref "refs/heads/$Base" "origin/$Base"
     }
 }
+foreach ($gone in @(git ls-files --deleted)) {
+    git cat-file -e "HEAD:$gone" 2>$null
+    if ($LASTEXITCODE) {
+        git rm -q --cached -- $gone
+        Write-Host "Index:   dropped the intent-to-add entry of deleted $gone"
+    }
+}
 git add -N -- .
+foreach ($new in @(git diff --name-only --diff-filter=A HEAD)) {
+    if ((Test-Path $new) -and (Get-Item $new).Length -eq 0) { Write-Warning "New file $new is empty" }
+}
 $diff = git diff --merge-base $Base -- . @exclude
 if ($LASTEXITCODE) { throw "Cannot diff against $Base" }
 [IO.File]::WriteAllText((Join-Path $root $diffPath), (($diff -join "`n") + "`n"), $Utf8)

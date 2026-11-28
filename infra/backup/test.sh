@@ -68,6 +68,7 @@ RECIPIENT=$(echo "$KEY" | sed -n 's/^# public key: //p')
 
 # AC-3.4, AC-3.5: every service of the production override rotates its logs and has a memory limit; the limits
 # leave at least 1.5 GB of an 8 GB host free
+# shellcheck disable=SC2046 # one VAR=x word per required variable
 config=$(cd ../.. && env $(sed -n 's/.*\${\([A-Z0-9_]*\):?.*/\1=x/p' docker-compose.prod.yml | sort -u) \
   docker compose -f docker-compose.yaml -f docker-compose.prod.yml --profile local-mail \
   config --format json) || no "AC-3.4 production configuration"

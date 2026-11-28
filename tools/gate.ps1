@@ -6,7 +6,8 @@
     Static analysis first (about half a minute), then the full build with tests and coverage, so a style
     violation never costs a five-minute run. -StaticOnly stops after the static checks (backend, then the
     frontend ESLint, Stylelint and Prettier check, the lint and type check of the Playwright specs, nginx -t on the frontend
-    nginx configuration and actionlint on the workflows); a compiler error is printed as such. -SkipFrontend leaves
+    nginx configuration, actionlint on the workflows and shellcheck at warning level on infra/**/*.sh); a compiler
+    error is printed as such. -SkipFrontend leaves
     the Angular checks, unit tests and the production build (bundle budgets) out. The backend
     verify runs only when the branch changes something under backend/ compared with develop (develop passed it
     when it was merged); -Full runs it regardless. The frontend checks run in a background job while the backend
@@ -28,6 +29,8 @@
     -FrontendOnly reruns only the frontend checks and keeps the backend lines of the last summary, provided that
     run was on this branch, passed the backend and nothing under backend/ or openapi.yml changed since. The
     fingerprint hashes the content of every changed file, so committing files after the run keeps it valid.
+    The Tree line hashes every changed file outside docs/ and *.md when the run starts; story-ship.ps1 refuses a
+    summary whose Tree no longer matches (code changed after the gate) or that says the files changed during it.
     A failed run during which the machine slept or the Docker engine stopped is reported as INVALID (exit 2):
     run it again instead of chasing the failures.
     For a full run started from an agent shell, use tools/detach.ps1 so the run survives the shell.
@@ -118,18 +121,7 @@ function Invoke-Maven([string[]]$Goals, [string]$Label) {
     return $ok
 }
 
-function Get-BackendFingerprint {
-    $paths = @('backend', 'docs/api/openapi.yml')
-    $changed = @(git -C $root diff --name-only develop -- $paths) +
-        @(git -C $root ls-files -o --exclude-standard -- $paths) |
-        Where-Object { $_ } | Sort-Object -Unique
-    $text = ($changed | ForEach-Object {
-            if (Test-Path -LiteralPath (Join-Path $root $_)) { "$_ $(git -C $root hash-object -- $_)" }
-            else { "$_ deleted" }
-        }) -join "`n"
-    $bytes = [Text.Encoding]::UTF8.GetBytes($text)
-    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).Substring(0, 16)
-}
+. "$PSScriptRoot\fingerprint.ps1"
 
 function Get-InterruptionReason {
     $sleep = Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{
@@ -148,6 +140,7 @@ function Get-FailedClasses([string]$folder, [datetime]$since) {
         ForEach-Object { ($_.BaseName -replace '^TEST-', '') -replace '^.*\.', '' }
 }
 
+$treeAtStart = Get-TreeFingerprint
 $previous = @{}
 if ($FrontendOnly) {
     $previousFile = Join-Path $logDir 'gate-summary.txt'
@@ -232,8 +225,19 @@ $frontendChecks = {
                 $result.Lines += Get-Content $actionlintLog | Select-Object -First 10 |
                     ForEach-Object { "actionlint: $_" }
             }
+            $scripts = @(git -C $root ls-files -- 'infra/*.sh')
+            if ($scripts) {
+                $shellcheckLog = Join-Path $logDir 'gate-shellcheck.log'
+                $image = @('-v', "${root}:/mnt", '-w', '/mnt', 'koalaman/shellcheck:v0.10.0', '-S', 'warning')
+                & docker run --rm @image -f gcc @scripts *> $shellcheckLog
+                if ($LASTEXITCODE -ne 0) {
+                    $result.LintOk = $false
+                    $result.Lines += Get-Content $shellcheckLog | Select-Object -First 10 |
+                        ForEach-Object { "shellcheck: $_" }
+                }
+            }
         } else {
-            $result.Lines += 'nginx -t and actionlint skipped: Docker is not running.'
+            $result.Lines += 'nginx -t, actionlint and shellcheck skipped: Docker is not running.'
         }
         if ($staticOnly) { return $result }
 
@@ -418,6 +422,7 @@ $summary = @"
 Gate run: $(Get-Date -Format 'yyyy-MM-dd HH:mm')
 Branch:   $(git -C $root rev-parse --abbrev-ref HEAD)
 Fingerprint: $(Get-BackendFingerprint)
+Tree:     $treeAtStart$(if ((Get-TreeFingerprint) -ne $treeAtStart) { ' (files changed during the run)' })
 Unit:     $unit
 IT/FT:    $integration
 Coverage: $coverage
