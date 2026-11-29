@@ -13,6 +13,9 @@
 .PARAMETER Command
     Shell command to run on the server.
 
+.PARAMETER TimeoutSeconds
+    Stops ssh after this many seconds without an exit (default 600); the script then exits with 124.
+
 .PARAMETER DemoHost
     Public address of the server (default: DEMO_HOST).
 
@@ -26,7 +29,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)][string]$Command,
-    [string]$Stdin,
+    [string]$Stdin = '',
+    [int]$TimeoutSeconds = 600,
     [string]$DemoHost = $env:DEMO_HOST,
     [string]$SecretsDir = $(if ($env:AWARD_DEMO_SECRETS) { $env:AWARD_DEMO_SECRETS } else { 'D:/Secrets/award-demo' })
 )
@@ -41,25 +45,27 @@ $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Command))
 $git = Get-Command git -ErrorAction SilentlyContinue
 $gitSsh = if ($git) { Join-Path (Split-Path (Split-Path $git.Source)) 'usr\bin\ssh.exe' }
 $ssh = if ($gitSsh -and (Test-Path $gitSsh)) { $gitSsh } else { 'ssh' }
-$sshArgs = @('-i', $key, '-o', "UserKnownHostsFile=$knownHosts", '-o', 'BatchMode=yes', "ubuntu@$DemoHost",
+$sshArgs = @('-i', $key, '-o', "UserKnownHostsFile=$knownHosts", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15',
+    '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', "ubuntu@$DemoHost",
     "sudo -n sh -c `"cd /opt/award && `$(echo $encoded | base64 -d)`"")
-if ($Stdin) {
-    $work = Join-Path (Split-Path -Parent $PSScriptRoot) 'build/demo-ssh'
-    New-Item -ItemType Directory -Force $work | Out-Null
-    $in, $out, $err = 'stdin', 'stdout', 'stderr' | ForEach-Object { Join-Path $work "$_-$PID.txt" }
-    [IO.File]::WriteAllText($in, $Stdin, [Text.UTF8Encoding]::new($false))
-    try {
-        $quoted = $sshArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }
-        $process = Start-Process -FilePath $ssh -ArgumentList $quoted -NoNewWindow -Wait -PassThru `
-            -RedirectStandardInput $in -RedirectStandardOutput $out -RedirectStandardError $err
-        [IO.File]::ReadAllText($out, [Text.Encoding]::UTF8).TrimEnd() -split "`n" | ForEach-Object { $_.TrimEnd("`r") }
-        $errors = [IO.File]::ReadAllText($err, [Text.Encoding]::UTF8).Trim()
-        if ($errors) { Write-Host $errors }
-        exit $process.ExitCode
-    } finally {
-        Remove-Item $in, $out, $err -ErrorAction SilentlyContinue
+$work = Join-Path (Split-Path -Parent $PSScriptRoot) 'build/demo-ssh'
+New-Item -ItemType Directory -Force $work | Out-Null
+$in, $out, $err = 'stdin', 'stdout', 'stderr' | ForEach-Object { Join-Path $work "$_-$PID.txt" }
+[IO.File]::WriteAllText($in, $Stdin, [Text.UTF8Encoding]::new($false))
+try {
+    $quoted = $sshArgs | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }
+    $process = Start-Process -FilePath $ssh -ArgumentList $quoted -NoNewWindow -PassThru `
+        -RedirectStandardInput $in -RedirectStandardOutput $out -RedirectStandardError $err
+    if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+        $process.Kill()
+        Write-Host "ssh gave no answer within $TimeoutSeconds s and was stopped"
+        exit 124
     }
-} else {
-    & $ssh -n @sshArgs
+    $process.WaitForExit()
+    [IO.File]::ReadAllText($out, [Text.Encoding]::UTF8).TrimEnd() -split "`n" | ForEach-Object { $_.TrimEnd("`r") }
+    $errors = [IO.File]::ReadAllText($err, [Text.Encoding]::UTF8).Trim()
+    if ($errors) { Write-Host $errors }
+    exit $process.ExitCode
+} finally {
+    Remove-Item $in, $out, $err -ErrorAction SilentlyContinue
 }
-exit $LASTEXITCODE
