@@ -61,7 +61,7 @@ function saved(page: Page): Promise<unknown> {
   return page.waitForResponse(
     (response) =>
       response.url().endsWith('/users/me/dashboard-preferences') &&
-      response.request().method() === 'PUT' &&
+      response.request().method() === 'PATCH' &&
       response.ok(),
   );
 }
@@ -143,5 +143,48 @@ test.describe('scheme and dashboard layout on the account', () => {
     await page.getByTestId('layout-done').click();
     await reset;
     await expect.poll(() => shown(page)).toEqual(DEFAULT_ORDER);
+  });
+
+  test('9.4.9 ac1 ac2 ac3 a stale page keeps the layout of another device and a failed save goes back', async ({
+    browser,
+  }) => {
+    const email = await employeeWithAward(browser);
+    const first = await signedInAs(browser, email, FRESH_PASSWORD);
+    const stale = await signedInAs(browser, email, FRESH_PASSWORD);
+    await first.goto('/dashboard');
+    await stale.goto('/dashboard');
+    await expect.poll(() => shown(stale)).toEqual(DEFAULT_ORDER);
+
+    await first.getByTestId('dashboard-customise').click();
+    await first.getByTestId('layout-hide-LATEST').click();
+    const layout = saved(first);
+    await first.getByTestId('layout-done').click();
+    await layout;
+    await stale.getByTestId('color-scheme-menu').click();
+    const scheme = saved(stale);
+    await stale.getByTestId('color-scheme-dark').click();
+    await scheme;
+
+    await first.reload();
+    await expect(first.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
+    await expect.poll(() => shown(first)).toEqual(WITHOUT_LATEST);
+
+    await first.route('**/users/me/dashboard-preferences', (route) =>
+      route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+    );
+    await first.getByTestId('dashboard-customise').click();
+    await first.getByTestId('layout-reset').click();
+    await first.getByTestId('layout-done').click();
+    await expect(first.getByTestId('dashboard-save-error')).toBeVisible();
+    await expect.poll(() => shown(first)).toEqual(WITHOUT_LATEST);
+    await first.getByTestId('color-scheme-menu').click();
+    await first.getByTestId('color-scheme-light').click();
+    await expect(first.getByText('Не вдалося зберегти тему')).toBeVisible();
+    await expect(first.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
+
+    await first.unroute('**/users/me/dashboard-preferences');
+    await first.reload();
+    await expect(first.locator('html')).toHaveAttribute('data-color-scheme', 'dark');
+    await expect.poll(() => shown(first)).toEqual(WITHOUT_LATEST);
   });
 });

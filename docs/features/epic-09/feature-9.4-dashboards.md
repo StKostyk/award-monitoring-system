@@ -406,10 +406,12 @@ highlight on `/analytics/units/{fmi}`; if none, return its only current-year awa
 34. The sign-in page. Expected: the claim as the headline, no count of approved awards. (9.4.6 AC-4)
 35. Second device, stale page: two profiles as `lecturer.fmi` open `/dashboard`. In the first, «Налаштувати», move a
    widget, «Готово». In the second (not reloaded), pick «Темна» in the toolbar. Reload the first. Expected: the moved
-   widget keeps its place and the scheme is dark. (AC-1.1, AC-1.3)
-36. Failed save: in edit mode, switch the browser offline (DevTools → Network), «Готово», back online, pick a scheme,
-   reload. Expected: an error after «Готово», and after the reload either the layout from before the edit or a
-   prompt to save it again, never a silent save of the failed edit. (AC-1.3)
+   widget keeps its place and the scheme is dark; the scheme pick sent `PATCH` with `colorScheme` only. (AC-1.1,
+   AC-1.3, 9.4.9)
+36. Failed save: in edit mode, switch the browser offline (DevTools → Network), «Готово». Expected: the error under
+   the dashboard and the layout from before the edit back on screen. Still offline, pick a scheme. Expected: the
+   snack bar «Не вдалося зберегти тему…» and the previous theme back. Online, pick a scheme, reload. Expected:
+   the layout from before the failed edit, never a silent save of it. (AC-1.3, 9.4.9)
 37. Lost answer: `secretary.fmi` sends a reminder while the answer is dropped (DevTools → block the request URL after
    it was sent, or the e2e route), then presses «Надіслати» again. Expected: the first press shows the problem, the
    second closes the dialog with «Нагадано …»; Mailpit has one mail. (AC-5.3, AC-5.4)
@@ -584,6 +586,8 @@ steps 35-41.
   device's layout is lost. Wider than the "last write wins" of §5, which meant two layout saves. Manual 35.
 - **F2** A failed save leaves the change in the store (`preferences.feature.ts` `saveFailed` keeps the edit), so the
   next successful save of anything stores the failed edit after all. Manual 36.
+- Both fixed in 9.4.9 (SCRUM-204): the app saves with `PATCH` per field (the scheme, or one dashboard), merged in
+  one SQL statement, and a failed save returns the store to the last confirmed choice with a notice.
 - Added here: e2e `command-centre.spec` ac5_2 ac5_3 ac5_4 drops the first reminder answer after the server took it
   (one mail, the retry closes the dialog with the date); `hall-of-fame.spec` ac3_4 signed-out links return to the
   page after sign-in (three accounts).

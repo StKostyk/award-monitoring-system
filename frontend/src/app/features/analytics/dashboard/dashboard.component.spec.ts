@@ -273,7 +273,7 @@ describe('DashboardComponent', () => {
       }),
     );
 
-    store.dispatch(PreferencesActions.saveFailed({ problem: 'unknown' }));
+    store.dispatch(PreferencesActions.saveFailed({ problem: 'unknown', field: 'MY_AWARDS' }));
     fixture.detectChanges();
 
     expect(element('dashboard-save-error')).not.toBeNull();

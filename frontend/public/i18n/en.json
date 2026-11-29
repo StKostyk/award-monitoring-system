@@ -56,7 +56,8 @@
       "title": "Theme",
       "system": "Same as device",
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "saveFailed": "The theme could not be saved; the last saved theme is back."
     },
     "logout": "Sign out",
     "clearSearch": "Clear search",
@@ -2356,7 +2357,7 @@
     "saved": "Widget layout saved",
     "allHidden": "All widgets are hidden. Press “Customise” to bring back the ones you need.",
     "loadFailed": "The dashboard settings could not be loaded.",
-    "saveFailed": "The dashboard settings could not be saved. Please try again.",
+    "saveFailed": "The dashboard settings could not be saved; the last saved layout is back. Please try again.",
     "retry": "Try again",
     "sideList": "Side column widgets",
     "mainList": "Main column widgets"

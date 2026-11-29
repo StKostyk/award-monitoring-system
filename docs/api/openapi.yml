@@ -3067,6 +3067,46 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Analytics]
+      summary: Change the caller's colour scheme or some dashboard layouts
+      description: >
+        Changes only what the body names, in one statement, and keeps the rest (9.4.9): a `colorScheme` replaces
+        the stored scheme, a dashboard key with a layout replaces that dashboard's layout, a dashboard key with
+        `null` restores its default; a missing `colorScheme` or dashboard stays as stored (`SYSTEM` and the defaults
+        for a person without a saved choice). The app saves this way, so a scheme picked on a page loaded before
+        another device saved a layout keeps that layout. Not audited. Validation and 400 as for `PUT`.
+      security:
+        - bearerAuth: []
+      operationId: changeDashboardPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardPreferencesChange'
+            example:
+              layouts:
+                HALL_OF_FAME: null
+                MY_AWARDS:
+                  order: [RANK, KPI]
+                  hidden: []
+      responses:
+        '200':
+          description: The whole stored choice after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardPreferences'
+        '400':
+          description: >-
+            `urn:awards:problem:invalid-parameter`; `parameter` as for `PUT`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /users/me/onboarding:
     get:
@@ -5849,6 +5889,31 @@ components:
           $ref: '#/components/schemas/ColorScheme'
         layouts:
           $ref: '#/components/schemas/DashboardLayouts'
+
+    DashboardPreferencesChange:
+      type: object
+      description: >
+        A change of the scheme or of some dashboards (9.4.9); a property left out keeps its stored value
+      properties:
+        colorScheme:
+          $ref: '#/components/schemas/ColorScheme'
+        layouts:
+          type: object
+          description: A layout replaces the stored layout of its dashboard; `null` restores the default
+          additionalProperties: false
+          properties:
+            MY_AWARDS:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
+            HALL_OF_FAME:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
+            COMMAND_CENTRE:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
 
     ColorScheme:
       type: string

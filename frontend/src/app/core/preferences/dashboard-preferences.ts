@@ -17,6 +17,15 @@ export interface DashboardPreferences {
   layouts: DashboardLayouts;
 }
 
+/** What one save changes: the scheme or one dashboard's layout. */
+export type PreferenceField = 'SCHEME' | DashboardId;
+
+/** A change of the scheme or of some dashboards; a dashboard set to null returns to its default. */
+export interface PreferencesChange {
+  colorScheme?: StoredColorScheme;
+  layouts?: Partial<Record<DashboardId, DashboardLayout | null>>;
+}
+
 /** The widgets of each dashboard in their default order. */
 export const DASHBOARD_WIDGETS: Readonly<Record<DashboardId, readonly string[]>> = {
   MY_AWARDS: [
