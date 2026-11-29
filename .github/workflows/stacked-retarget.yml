@@ -1,0 +1,32 @@
+name: Retarget stacked pull requests
+
+# When a pull request merges, every open pull request based on its branch is moved to the branch it merged into,
+# so a stacked change cannot be merged into a branch that has already left the history of develop.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  retarget:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move stacked pull requests to the merged base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MERGED_HEAD: ${{ github.event.pull_request.head.ref }}
+          MERGED_BASE: ${{ github.event.pull_request.base.ref }}
+          MERGED_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr list --repo "$REPO" --state open --base "$MERGED_HEAD" --json number --jq '.[].number' |
+          while read -r number; do
+            gh pr edit "$number" --repo "$REPO" --base "$MERGED_BASE"
+            gh pr comment "$number" --repo "$REPO" \
+              --body "Base \`$MERGED_HEAD\` merged in #$MERGED_NUMBER; this pull request now targets \`$MERGED_BASE\`."
+            echo "#$number -> $MERGED_BASE"
+          done
