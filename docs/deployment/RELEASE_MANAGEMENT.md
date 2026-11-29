@@ -125,6 +125,12 @@ develop ─┴──────────────────────
 | `bugfix/*` | Bug fixes | develop |
 | `hotfix/*` | Emergency fixes | main + develop |
 
+`main` and `develop` are protected on GitHub against deletion and force pushes, for administrators too
+(`enforce_admins`); merges through pull requests are unchanged. A release is a pull request from `develop` to
+`main`, opened with `.\tools\release.ps1 -Summary '<what it brings>'` (`-DryRun` writes `build/release.md` only): it
+lists the pull requests merged since the last release and flags migrations, Compose, `infra/`, workflow and
+environment-example changes for the deploy. Merging it deploys to the demo server through `deploy-demo`.
+
 ---
 
 ## Release Checklist

@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 # backup.sh       runs crond with BACKUP_CRON (the container's command)
 # backup.sh now   one backup at once: db-T.dump.age, documents-T.tar.age, then manifest-T.json to BACKUP_REMOTE
 set -eu
@@ -67,7 +68,6 @@ run() {
     "$stamp" "${BACKUP_IMAGE_TAG:-unknown}" "$(entry "$db")" "$(entry "$documents")" "$users" "$awards" \
     "$objects" | jq . > "$WORK/$manifest"
   upload "$manifest"
-  mkdir -p "$STATE"
   date +%s > "$STATE/last-success"
   echo "backup: $stamp written ($users users, $awards awards, $objects objects)"
   prune

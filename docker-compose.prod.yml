@@ -77,6 +77,7 @@ services:
       - SPRING_MAIL_PASSWORD=${SMTP_PASSWORD:?set SMTP_PASSWORD}
       - SMTP_STARTTLS_REQUIRED=${SMTP_STARTTLS_REQUIRED:-true}
       - APP_MAIL_FROM=${MAIL_FROM:?set MAIL_FROM}
+      - APP_MAIL_FROM_NAME=${MAIL_FROM_NAME-Award Monitoring System}
       - APP_MAIL_EHLO_HOST=${SITE_ADDRESS:?set SITE_ADDRESS}
       - STORAGE_S3_ENDPOINT=http://minio:9000
       - STORAGE_S3_ACCESS_KEY=${MINIO_APP_USER:?set MINIO_APP_USER}
@@ -149,6 +150,10 @@ services:
       RCLONE_CONFIG_S3_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_S3_SECRET_ACCESS_KEY:?set RCLONE_CONFIG_S3_SECRET_ACCESS_KEY}
     tmpfs:
       - /tmp:size=768m,mode=1777
+    # Kept across the recreation a deploy causes: the health check reads the last success, and the restore
+    # container shares the run lock
+    volumes:
+      - backup_state:/var/lib/backup
     depends_on:
       postgres:
         condition: service_healthy
@@ -211,6 +216,8 @@ volumes:
   caddy_data:
     driver: local
   caddy_config:
+    driver: local
+  backup_state:
     driver: local
 
 networks:

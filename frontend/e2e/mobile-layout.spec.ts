@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 import { expect, test } from './fixtures';
 
-import { SEED, openNewAward, settled, signInAsSeed } from './helpers';
+import { SEED, openNewAward, settled, signInAsSeed, toStep } from './helpers';
 import {
   GDPR_ROUTES,
   PUBLIC_ROUTES,
@@ -125,6 +125,7 @@ test.describe('phone layouts', () => {
     await page.setViewportSize(PORTRAIT);
     await openNewAward(page);
     await page.getByTestId('award-title-uk').fill('Грамота');
+    await toStep(page, 2);
     await page.getByTestId('award-organization').fill('МОН України');
     await context.setOffline(true);
     await expect(page.getByTestId('award-offline-notice')).toBeVisible();
@@ -133,9 +134,11 @@ test.describe('phone layouts', () => {
     await page.setViewportSize(LANDSCAPE);
     await page.setViewportSize(PORTRAIT);
 
-    await expect(page.getByTestId('award-title-uk')).toHaveValue('Грамота');
+    await expect(page.getByTestId('award-organization')).toHaveValue('МОН України');
     await expect(page.getByTestId('award-organization')).toBeFocused();
     await expect(page.getByTestId('award-offline-notice')).toBeVisible();
+    await toStep(page, 1);
+    await expect(page.getByTestId('award-title-uk')).toHaveValue('Грамота');
     await context.setOffline(false);
     await page.getByTestId('award-cancel').click();
     await page.getByTestId('confirm-accept').click();

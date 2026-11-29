@@ -28,8 +28,8 @@ const RING = 2 * Math.PI * 50;
 /**
  * The getting-started card (board Onb-A): a progress ring beside the steps of the account's roles, the next step with
  * a filled button and the later ones with a link to their page, «Сховати список» for good, a line when everything is
- * done (shown once, then the card is gone) and, on My dashboard, the spotlight tour. The administrator and the data
- * protection officer, who have no My dashboard, see it on their landing page.
+ * done (shown once, then the card is gone) and the spotlight tour of the account's roles. The administrator and the
+ * data protection officer, who have no My dashboard, see it on their landing page.
  */
 @Component({
   selector: 'app-onboarding-checklist',
@@ -39,7 +39,7 @@ const RING = 2 * Math.PI * 50;
   styleUrl: './onboarding-checklist.component.scss',
 })
 export class OnboardingChecklistComponent implements OnInit, OnDestroy {
-  /** True on My dashboard, the one page the tour knows. */
+  /** True on the pages the tour's stops are on: My dashboard and the landing pages without it. */
   readonly tour = input(false, { transform: booleanAttribute });
   /** True on a landing page other than My dashboard: the card shows only to accounts without My dashboard. */
   readonly landing = input(false, { transform: booleanAttribute });

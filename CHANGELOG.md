@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Award form in three steps on phones (award, issue, details and documents): Next checks the step, errors lead back to their step, the single page stays on wider screens
 - Review queue: an «In rework» tab lists awards sent back for rework in the reviewer's scope, with who returned them, when, why and the days waiting (9.2.9).
 - Document thumbnails and an in-place viewer for images and PDFs (pages, zoom, download) on the award page, the review queue and shared achievements (SCRUM-195)
 - Demo server on AWS EC2: server user data, uptime workflow every 30 minutes, versioned backup bucket with a put-only account, budget and reboot alarms (SCRUM-134)
@@ -107,6 +108,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- The getting-started tour shows each role its own stops: the award path for employees, the review queue and unit analytics for reviewers, users and compliance for the administrator and the data protection officer.
+- Outgoing mail shows the sender name «Award Monitoring System» (`APP_MAIL_FROM_NAME`).
+- The first visit after sign-in starts the language, brand and sign-in requests while the page loads; Lighthouse reports first and repeat visits separately.
+- Route 53 health check with a mail alarm for the demo server; the uptime workflow runs daily and checks the certificate expiry.
 - A click anywhere on a row of the users table or of the unit comparison tables opens the person or the unit.
 - Shared award page shows the main document on a stage beside the facts, and the review path to the owner and reviewers (9.2.7)
 - Demo mail through Gmail SMTP with an app password instead of Brevo (Feature 9.2)
@@ -161,6 +166,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- Backup health and the restore lock survive a deploy (state on its own volume); a restore names an unreachable remote; mail failures and lockout notices log no e-mail address
 - A secretary or administrator can move a confirmed employee to another department from the user card; the role dialog notes that an extra Employee role does not move the person.
 - User and people searches find names typed with combining marks, and registration, profile and added-person names accept them (stored composed).
 - Back from a person's, request's or delegation's pane at phone width returns to the list at the same scroll position, with the focus on the chosen row.

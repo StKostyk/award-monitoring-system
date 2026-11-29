@@ -15,19 +15,65 @@ import {
 import { MatButton } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-/** One stop of the tour: the element it lights up and the translation keys of its text. */
+import { AuthService } from '../../../core/auth/auth.service';
+import {
+  TokenPermissions,
+  canCreateAwards,
+  canReadCompliance,
+  canReadDirectory,
+  canReadOwnAnalytics,
+  canReadUnitAnalytics,
+  canReview,
+} from '../../../core/auth/permissions';
+
+/** One stop of the tour: the element it lights up, the translation keys of its text and who sees it. */
 export interface TourStop {
-  key: 'search' | 'navigation' | 'newAward' | 'views';
+  key:
+    | 'search'
+    | 'navigation'
+    | 'newAward'
+    | 'myAwards'
+    | 'views'
+    | 'reviews'
+    | 'unitAnalytics'
+    | 'users'
+    | 'compliance';
   selector: string;
+  allowed: (permissions: TokenPermissions) => boolean;
 }
 
-/** The four stops on My dashboard, in order. */
+/** The most stops a tour shows, so that it stays a short introduction. */
+export const MAX_TOUR_STOPS = 6;
+
+const ANYONE = (): boolean => true;
+const WITHOUT_AWARDS = (permissions: TokenPermissions): boolean => !canCreateAwards(permissions);
+
+/** Every stop in tour order; an account sees the ones its permissions allow. */
 export const TOUR_STOPS: readonly TourStop[] = [
-  { key: 'search', selector: '[data-testid="palette-open"]' },
-  { key: 'navigation', selector: '[data-testid="side"] nav' },
-  { key: 'newAward', selector: '[data-testid="dashboard-new-award"]' },
-  { key: 'views', selector: '[data-testid="pane-views"]' },
+  { key: 'search', selector: '[data-testid="palette-open"]', allowed: ANYONE },
+  { key: 'navigation', selector: '[data-testid="side"] nav', allowed: WITHOUT_AWARDS },
+  { key: 'newAward', selector: '[data-testid="dashboard-new-award"]', allowed: canCreateAwards },
+  { key: 'myAwards', selector: '[data-testid="nav-awards"]', allowed: canCreateAwards },
+  { key: 'views', selector: '[data-testid="pane-views"]', allowed: canReadOwnAnalytics },
+  { key: 'reviews', selector: '[data-testid="nav-reviews"]', allowed: canReview },
+  {
+    key: 'unitAnalytics',
+    selector: '[data-testid="nav-unit-analytics"]',
+    allowed: canReadUnitAnalytics,
+  },
+  { key: 'users', selector: '[data-testid="nav-users"]', allowed: canReadDirectory },
+  { key: 'compliance', selector: '[data-testid="nav-compliance"]', allowed: canReadCompliance },
 ];
+
+/**
+ * The stops of one account's tour.
+ *
+ * @param permissions the permissions of the access token
+ * @return the allowed stops in tour order, at most MAX_TOUR_STOPS
+ */
+export function tourStopsFor(permissions: TokenPermissions): TourStop[] {
+  return TOUR_STOPS.filter((stop) => stop.allowed(permissions)).slice(0, MAX_TOUR_STOPS);
+}
 
 /** The space around the lit element. */
 const SPOTLIGHT_GAP = 6;
@@ -48,8 +94,8 @@ interface Box {
 
 /**
  * A spotlight tour over the page: each stop dims the screen around one element and explains it in a bubble with
- * «Крок N з 4», back, next and skip; a stop whose element is not on screen (a phone with the menu closed, a page
- * without charts) shows its bubble in the middle. Escape ends the tour.
+ * «Крок N з M» (the stops of the account's roles), back, next and skip; a stop whose element is not on screen (a
+ * phone with the menu closed, a page without charts) shows its bubble in the middle. Escape ends the tour.
  */
 @Component({
   selector: 'app-onboarding-tour',
@@ -65,7 +111,7 @@ export class OnboardingTourComponent implements OnDestroy {
   /** Emitted once when the tour ends, by the last «Далі», «Пропустити» or Escape. */
   readonly ended = output();
 
-  protected readonly stops = TOUR_STOPS;
+  protected readonly stops = tourStopsFor(inject(AuthService).permissions());
   protected readonly index = signal(0);
   protected readonly stop = computed(() => this.stops[this.index()]);
   protected readonly last = computed(() => this.index() === this.stops.length - 1);

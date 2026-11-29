@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 # restore.sh T    restores the database and the document objects of manifest-T.json, with the private key mounted
 # read-only at /run/backup.key and app stopped. Every check runs before anything is written. The schema is dropped
 # and the dump replayed in one transaction (pg_restore --clean cannot drop the inherited keys of the audit partitions).
@@ -18,13 +19,15 @@ require PGHOST PGDATABASE PGUSER PGPASSWORD MINIO_ENDPOINT MINIO_ACCESS_KEY MINI
 [ -r "$KEY" ] || fail "no key file: mount it with -v ./backup.key:$KEY:ro"
 mkdir -p "$STATE"
 exec 9> "$STATE/lock"
-flock -n 9 || fail "a backup is running in this container: wait for it to finish"
+flock -n 9 || fail "a backup is running: wait for it to finish"
 
 sessions=$(psql -tAq -c "select count(*) from pg_stat_activity where datname = current_database() \
   and pid <> pg_backend_pid() and application_name like 'PostgreSQL JDBC%'")
 [ "$sessions" -eq 0 ] || fail "app is running ($sessions database sessions): stop it first"
 
 start_work
+reach=$(rclone lsf --max-depth 1 "$BACKUP_REMOTE" 2>&1 >/dev/null) \
+  || fail "cannot reach $BACKUP_REMOTE: check the remote and its credentials ($(echo "$reach" | tail -1))"
 rclone copyto "$BACKUP_REMOTE/manifest-$stamp.json" "$WORK/manifest.json" 2>/dev/null || true
 [ -s "$WORK/manifest.json" ] || fail "no manifest for $stamp"
 [ "$(jq -r '[.files[].name] | join(" ")' "$WORK/manifest.json")" = "$db $documents" ] \

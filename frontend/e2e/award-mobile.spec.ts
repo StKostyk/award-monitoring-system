@@ -19,8 +19,10 @@ test.describe('award form on a phone', () => {
     await page.getByTestId('award-title-uk').fill(`Грамота з телефона ${uniqueToken()}`);
     await page.getByTestId('award-category').click();
     await page.getByTestId('category-option-13').click();
+    await page.getByTestId('award-next').click();
     await page.getByTestId('award-organization').fill('Міністерство освіти і науки України');
     await page.getByTestId('award-date').fill(pastDay());
+    await page.getByTestId('award-next').click();
     await page.getByTestId('award-save').click();
     await expect(page.getByTestId('award-form-message')).toContainText('Чернетку збережено');
     expect(

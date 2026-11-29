@@ -1,8 +1,30 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { signal } from '@angular/core';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import { RoleScope, TokenPermissions } from '../../../core/auth/permissions';
 import { translations } from '../../analytics/analytics.testing';
-import { OnboardingTourComponent, placeBubble } from './onboarding-tour.component';
+import {
+  MAX_TOUR_STOPS,
+  OnboardingTourComponent,
+  placeBubble,
+  tourStopsFor,
+} from './onboarding-tour.component';
+
+const EMPLOYEE = ['award:create', 'analytics:read:own'];
+
+function tokenPermissions(granted: string[], roleScopes: RoleScope[] = []): TokenPermissions {
+  return {
+    permissions: granted,
+    roleScopes,
+    heldScopes: roleScopes,
+    delegations: [],
+    hasPermission: (permission: string) => granted.includes(permission),
+    canGrant: () => false,
+  };
+}
 
 describe('OnboardingTourComponent', () => {
   let fixture: ComponentFixture<OnboardingTourComponent>;
@@ -17,7 +39,12 @@ describe('OnboardingTourComponent', () => {
     );
     search.scrollIntoView = vi.fn();
     document.body.appendChild(search);
-    TestBed.configureTestingModule({ imports: [OnboardingTourComponent, translations('en')] });
+    TestBed.configureTestingModule({
+      imports: [OnboardingTourComponent, translations('en')],
+      providers: [
+        { provide: AuthService, useValue: { permissions: signal(tokenPermissions(EMPLOYEE)) } },
+      ],
+    });
     fixture = TestBed.createComponent(OnboardingTourComponent);
     ended = vi.fn<() => void>();
     fixture.componentInstance.ended.subscribe(ended);
@@ -57,11 +84,12 @@ describe('OnboardingTourComponent', () => {
     expect(element('tour-spotlight')?.style.top).toBe('3px');
   });
 
-  it('ac9_5_walks_navigation_new_award_and_the_switch_and_back', () => {
+  it('ac9_5_walks_the_award_stops_and_the_switch_and_back', () => {
     next();
-    expect(element('tour-bubble')?.dataset['stop']).toBe('navigation');
+    expect(element('tour-bubble')?.dataset['stop']).toBe('newAward');
     expect(element('tour-spotlight')).toBeNull();
     next();
+    expect(element('tour-bubble')?.textContent).toContain('In rework');
     next();
     expect(element('tour-count')?.textContent).toContain('Step 4 of 4');
     expect(element('tour-bubble')?.textContent).toContain('Chart / Table');
@@ -94,6 +122,41 @@ describe('OnboardingTourComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
     expect(ended).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('tourStopsFor', () => {
+  const keys = (permissions: TokenPermissions) => tourStopsFor(permissions).map((stop) => stop.key);
+
+  it('ac14_1_teaches_an_employee_the_award_path', () => {
+    expect(keys(tokenPermissions(EMPLOYEE))).toEqual(['search', 'newAward', 'myAwards', 'views']);
+  });
+
+  it('ac14_2_adds_the_review_queue_and_unit_analytics_for_a_reviewer_within_the_limit', () => {
+    const dean = tokenPermissions(
+      [...EMPLOYEE, 'analytics:read:department', 'user:read:scope'],
+      [{ role: 'DEAN', organizationId: 9 }],
+    );
+
+    expect(keys(dean)).toEqual([
+      'search',
+      'newAward',
+      'myAwards',
+      'views',
+      'reviews',
+      'unitAnalytics',
+    ]);
+    expect(keys(dean)).toHaveLength(MAX_TOUR_STOPS);
+  });
+
+  it('ac14_3_gives_the_administrator_and_the_officer_their_sections', () => {
+    expect(keys(tokenPermissions(['user:read:all']))).toEqual(['search', 'navigation', 'users']);
+    expect(keys(tokenPermissions(['user:read:all', 'compliance:read']))).toEqual([
+      'search',
+      'navigation',
+      'users',
+      'compliance',
+    ]);
   });
 });
 

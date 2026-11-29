@@ -194,8 +194,11 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.5 | Move a confirmed employee to another department | 3 | ✅ Done | SCRUM-194 | [#535](https://github.com/StKostyk/award-monitoring-system/issues/535) |
 | 9.2.6 | Document preview on award, review and profile screens | 5 | ✅ Done | SCRUM-195 | [#536](https://github.com/StKostyk/award-monitoring-system/issues/536) |
 | 9.2.7 | Award page with the document stage and review path | 5 | ✅ Done | SCRUM-196 | [#537](https://github.com/StKostyk/award-monitoring-system/issues/537) |
-| 9.2.8 | Open a user from anywhere on the table row | 2 | 👀 In review (6) | SCRUM-197 | [#538](https://github.com/StKostyk/award-monitoring-system/issues/538) |
-| 9.2.9 | In-rework tab for awards sent back by the reviewer | 5 | 👀 In review (6) | SCRUM-198 | [#539](https://github.com/StKostyk/award-monitoring-system/issues/539) |
+| 9.2.8 | Open a user from anywhere on the table row | 2 | ✅ Done | SCRUM-197 | [#538](https://github.com/StKostyk/award-monitoring-system/issues/538) |
+| 9.2.9 | In-rework tab for awards sent back by the reviewer | 5 | ✅ Done | SCRUM-198 | [#539](https://github.com/StKostyk/award-monitoring-system/issues/539) |
+| 9.2.10 | Reliable uptime check for the demo server | 2 | ✅ Done | SCRUM-199 | [#548](https://github.com/StKostyk/award-monitoring-system/issues/548) |
+| 9.2.11 | Sender display name in outgoing mail | 1 | ✅ Done | SCRUM-200 | [#553](https://github.com/StKostyk/award-monitoring-system/issues/553) |
+| 9.2.12 | Award form in steps on phones | 5 | ✅ Done | SCRUM-136 | [#381](https://github.com/StKostyk/award-monitoring-system/issues/381) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |
@@ -208,6 +211,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.3.14 | Review queue shortcuts stop after ticking a checklist item | 1 | ✅ Done | SCRUM-147 | [#412](https://github.com/StKostyk/award-monitoring-system/issues/412) |
 | 9.3.21 | Lighthouse performance below 90 on the signed-in pages | 3 | ✅ Done | SCRUM-148 | [#413](https://github.com/StKostyk/award-monitoring-system/issues/413) |
 | 9.3.22 | Held decision after a revoked role ends at sign-in and the request is orphaned | 2 | ✅ Done | SCRUM-149 | [#414](https://github.com/StKostyk/award-monitoring-system/issues/414) |
+| 9.3.23 | Faster first visit after sign-in on phones | 5 | ✅ Done | SCRUM-201 | [#555](https://github.com/StKostyk/award-monitoring-system/issues/555) |
 | 9.4.1 | Scheme and dashboard layout on the account | 5 | ✅ Done | SCRUM-155 | [#430](https://github.com/StKostyk/award-monitoring-system/issues/430) |
 | 9.4.2 | Widget kit, generated facts and monthly counts | 5 | ✅ Done | SCRUM-156 | [#431](https://github.com/StKostyk/award-monitoring-system/issues/431) |
 | 9.4.3 | Hall of Fame for the rector and the dean, role home | 3 | ✅ Done | SCRUM-157 | [#432](https://github.com/StKostyk/award-monitoring-system/issues/432) |
@@ -246,6 +250,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.11 | UI review fixes: logo mark 9, checklist card, unit switch in place | 3 | ✅ Done | SCRUM-191 | [#513](https://github.com/StKostyk/award-monitoring-system/issues/513) |
 | 9.7.12 | One analytics page | 5 | ✅ Done | SCRUM-192 | [#514](https://github.com/StKostyk/award-monitoring-system/issues/514) |
 | 9.7.13 | Users search matches names typed in decomposed Unicode | 1 | ✅ Done | SCRUM-193 | [#526](https://github.com/StKostyk/award-monitoring-system/issues/526) |
+| 9.7.14 | Onboarding tour tailored per role | 3 | ✅ Done | SCRUM-202 | [#558](https://github.com/StKostyk/award-monitoring-system/issues/558) |
 
 ### Later epics
 | ID | Story | Points | Epic |

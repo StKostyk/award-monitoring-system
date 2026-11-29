@@ -136,6 +136,21 @@
   min-height: 240px;
 }
 
+.award-form__step {
+  margin: 0 0 4px;
+  font: var(--mat-sys-title-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+.award-form__step:focus {
+  outline: none;
+}
+
+.award-form__step:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
 .award-form__owner {
   margin: 0;
   font: var(--mat-sys-body-large);

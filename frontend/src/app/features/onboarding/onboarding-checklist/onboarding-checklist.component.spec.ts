@@ -17,7 +17,10 @@ describe('OnboardingChecklistComponent', () => {
   const granted = signal<string[]>(['analytics:read:own']);
   const auth = {
     profile: signal({ firstName: 'Olena' }),
-    permissions: signal({ hasPermission: (permission: string) => granted().includes(permission) }),
+    permissions: signal({
+      roleScopes: [],
+      hasPermission: (permission: string) => granted().includes(permission),
+    }),
   };
   let fixture: ComponentFixture<OnboardingChecklistComponent>;
   let http: HttpTestingController;

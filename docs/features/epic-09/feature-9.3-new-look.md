@@ -33,7 +33,7 @@ In:
 - Shell: left sidebar from 960 px, a top bar with a drawer and a "+" button below; the Aurora background in the dark
   scheme; the scheme switch in the toolbar; the command palette.
 - Screens: sign-in (Thymeleaf) with a live count of approved awards, registration and password pages, award list,
-  award page with the journey, new award (upload, then the form; the phone steps of 9.2.5 kept), review queue with
+  award page with the journey, new award (upload, then the form; the phone steps of 9.2.12 kept), review queue with
   checklist, shortcuts and undo, and a restyle of every other screen (profile, notifications, delegations, compliance,
   administration, analytics, achievements and their public pages, privacy, error and offline pages).
 
@@ -133,7 +133,7 @@ no story splits at a backend gate. 9.3.4 to 9.3.7 can run in any order once 9.3.
 ### 9.3.5 Award list, award page and new award (SCRUM-142)
 
 - **AC-5.1** (List) Given `/awards`, when it loads, then each row shows level, title, recipient, date and status
-  chip, the status filter chips show their counts, and the filters of 9.2.5 behave as before at 360 and 1280 px.
+  chip, the status filter chips show their counts, and the filters of 9.2.1 behave as before at 360 and 1280 px.
 - **AC-5.2** (Award journey) Given an award with a request, when its page opens, then a "Шлях нагороди" section lists
   submission, every decision with level, reviewer and date, and the current step, from the existing history and
   decision data.
@@ -179,6 +179,28 @@ no story splits at a backend gate. 9.3.4 to 9.3.7 can run in any order once 9.3.
   turn into cards or scroll inside their own container.
 - **AC-7.3** (Checks) Given `e2e/theme.spec.ts` extended to the screens of AC-7.1, when it runs, then axe finds
   nothing serious or critical in either brand and scheme.
+
+### 9.3.23 Faster first visit after sign-in on phones (SCRUM-201)
+
+The demo measured `/awards/new` at 55 on 2026-11-28 because it is the first app page after sign-in, before the service
+worker holds the bundles; the same page scores 84–87 locally once the worker is installed.
+
+- **AC-23.1** (Start-up requests) Given the production build in a Chromium-based browser, when the app starts,
+  then `boot-preload.js` (same origin, `script-src 'self'`, revalidated on every load) adds preloads for the stored
+  language file (`uk` by default) and, online, `brand.json`, the discovery document and the JWKS while the page
+  parses; each is fetched once (the app's own request reuses the preload). WebKit (every iOS browser) does not hand
+  a preload to the app's request and would download each file twice, so the script does nothing there
+  (`navigator.userAgentData` is Chromium-only). `index.prod.html` is `index.html` plus that script line (a unit spec
+  compares them); the development build keeps the plain file (its issuer is `localhost:8080`).
+- **AC-23.2** (Lighter shell, dropped) Measured: the shell's start bundle holds Material form-field (54 kB raw,
+  through the root default `MAT_FORM_FIELD_DEFAULT_OPTIONS`), overlay (44 kB, needed by the menu) and small
+  snack-bar and dialog parts. Moving the form-field default out of root would leave dialogs opened from the root
+  injector without the outline look, for about 12 kB gzip; not done.
+- **AC-23.3** (Measurement) `npm run flow:median` measures each page twice, "no worker" (the service worker
+  blocked, as on a first visit) and "worker" (installed), with separate medians and reports
+  (`build/lighthouse/report-no-worker.html`, `report-worker.html`); `--worker off|on` measures one of them.
+- **AC-23.4** (Result) The medians before and after, locally and on the demo, are recorded in the run notes of
+  manual step 35; target 90.
 
 ## 5. Edge cases
 
@@ -329,7 +351,8 @@ with the seed password; every seed account acknowledges the privacy notice at it
 19. Set `brand.json` to an unknown id, reload. Expected: neutral green brand with the new fonts. (AC-1.2)
 20. DevTools Network on `/awards`, filter by domain. Expected: fonts and icons only from `localhost`. (AC-1.3,
     AC-1.4)
-21. `npm run flow:median` in `tools/lighthouse`. Expected: 90 or above on both pages. (AC-1.6)
+21. `npm run flow:median` in `tools/lighthouse`. Expected: 90 or above on both pages (since 9.3.23 for "no worker"
+    and "worker" separately). (AC-1.6)
 
 ### Detours
 
@@ -366,6 +389,13 @@ with the seed password; every seed account acknowledges the privacy notice at it
     (icon, heading, one sentence, the way back) in every case, not a bare line of text. (9.3.9)
 34. Palette with decomposed text: paste «Мій дашборд» typed as NFD (`'Мій'.normalize('NFD')`, e.g. from macOS) into
     the palette. Expected: «Мій дашборд» is offered as for the typed text. (9.3.9)
+35. On the Compose build, `PLAYWRIGHT_BASE_URL=http://localhost npx playwright test e2e/boot-requests.spec.ts
+    e2e/pwa.spec.ts` in `frontend/` (the gate and CI use the development server and skip both). Expected: green.
+    DevTools Network on a cold load of `/` (signed out, "Disable cache", service worker bypassed) in Chrome, then
+    in Safari or the WebKit of Playwright. Expected: in Chrome `uk.json`, `brand.json`, `openid-configuration` and
+    `jwks` start before `main-*.js` has run and appear once each; in WebKit once each, after `main-*.js`. Then `npm run flow:median` in `tools/lighthouse`, locally and with `LH_BASE_URL` on the demo
+    after the release. Expected: medians of `/awards/new` and `/awards` for "no worker" and "worker" recorded with
+    the Lighthouse version; target 90. (AC-23.1, AC-23.3, AC-23.4)
 
 The expected texts quote the planned wording; the validation replaces them with the merged i18n texts.
 

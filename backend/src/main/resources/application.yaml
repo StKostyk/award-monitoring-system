@@ -185,6 +185,7 @@ app:
     keep-failed: P30D
   mail:
     from: ${APP_MAIL_FROM:awards@chnu.edu.ua}
+    from-name: ${APP_MAIL_FROM_NAME:Award Monitoring System}
   erasure:
     grace-period: ${APP_ERASURE_GRACE_PERIOD:P30D}
     warning-before: ${APP_ERASURE_WARNING_BEFORE:P7D}

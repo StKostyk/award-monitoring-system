@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Thrown when the mail server refused every attempt to send one message; the message names the subject and the
- * recipients only.
+ * number of recipients, never their addresses, so that no address outlives an erasure in the logs.
  */
 public class MailNotDeliveredException extends RuntimeException {
 
@@ -18,6 +18,6 @@ public class MailNotDeliveredException extends RuntimeException {
      * @param cause the error of the last attempt
      */
     public MailNotDeliveredException(String subject, List<String> to, Throwable cause) {
-        super("Email '" + subject + "' to " + to + " was not delivered", cause);
+        super("Email '" + subject + "' to " + to.size() + " recipient(s) was not delivered", cause);
     }
 }

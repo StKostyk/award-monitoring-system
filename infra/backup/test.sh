@@ -12,6 +12,7 @@ SOURCE_DB=award_backup_test_source
 TARGET_DB=award_backup_test_target
 SOURCE_BUCKET=award-backup-test-source
 REMOTE_BUCKET=award-backup-test-remote
+STATE_VOLUME=award-backup-test-state
 PG_USER=${POSTGRES_USER:-postgres}
 PG_PASSWORD=${POSTGRES_PASSWORD:-popqaz}
 MINIO_USER=${MINIO_ROOT_USER:-minioadmin}
@@ -59,6 +60,8 @@ latest() {
 clean() {
   sql -c "drop database if exists $SOURCE_DB" -c "drop database if exists $TARGET_DB" >/dev/null 2>&1 || true
   store "mcli rb --force s/$SOURCE_BUCKET s/$REMOTE_BUCKET" >/dev/null 2>&1 || true
+  docker rm -f award-backup-test-holder >/dev/null 2>&1 || true
+  docker volume rm "$STATE_VOLUME" >/dev/null 2>&1 || true
 }
 
 docker build -q -t "$IMAGE" . >/dev/null
@@ -68,6 +71,7 @@ RECIPIENT=$(echo "$KEY" | sed -n 's/^# public key: //p')
 
 # AC-3.4, AC-3.5: every service of the production override rotates its logs and has a memory limit; the limits
 # leave at least 1.5 GB of an 8 GB host free
+# shellcheck disable=SC2046 # one VAR=x word per required variable
 config=$(cd ../.. && env $(sed -n 's/.*\${\([A-Z0-9_]*\):?.*/\1=x/p' docker-compose.prod.yml | sort -u) \
   docker compose -f docker-compose.yaml -f docker-compose.prod.yml --profile local-mail \
   config --format json) || no "AC-3.4 production configuration"
@@ -80,6 +84,10 @@ echo "$config" | docker run --rm -i "$IMAGE" jq -e \
   '[.services[] | .mem_limit | tonumber] | add <= 6.5 * 1024 * 1024 * 1024' >/dev/null \
   || no "AC-3.5 the limits add up to more than 6.5 GB"
 ok "AC-3.4, AC-3.5 every production service has log rotation and a memory limit, 6.5 GB at most in all"
+echo "$config" | docker run --rm -i "$IMAGE" jq -e \
+  '[.services.backup.volumes[] | select(.type == "volume" and .target == "/var/lib/backup")] | length == 1' \
+  >/dev/null || no "AC-2.3 the backup state is not on a volume"
+ok "AC-2.3 the backup state survives a recreated container on its own volume"
 
 clean
 trap clean EXIT
@@ -148,9 +156,23 @@ out=$(in_backup "$TARGET_DB" "$KEY" "restore.sh 19990101T000000" 2>&1) && no "AC
 echo "$out" | grep -q "no manifest" || no "AC-2.5 missing manifest message: $out"
 ok "AC-2.5 a time without a manifest is refused"
 
+out=$(in_backup "$TARGET_DB" "$KEY" "restore.sh $T" -e BACKUP_REMOTE=s3:award-backup-test-missing 2>&1) \
+  && no "AC-2.5 restore from an unreachable remote"
+echo "$out" | grep -q "cannot reach" || no "AC-2.5 unreachable remote message: $out"
+ok "AC-2.5 a restore from an unreachable remote says so instead of naming a missing manifest"
+
 out=$(in_backup "$TARGET_DB" "$KEY" "restore.sh ../../etc/crontabs/root" 2>&1) && no "AC-2.5 path as time accepted"
 echo "$out" | grep -q "usage: restore.sh" || no "AC-2.5 path as time message: $out"
 ok "AC-2.5 a time that is not YYYYMMDDTHHMMSS is refused"
+
+docker run -d --name award-backup-test-holder -v "$STATE_VOLUME:/var/lib/backup" "$IMAGE" \
+  sh -c 'exec 9> /var/lib/backup/lock && flock 9 && touch /var/lib/backup/held && sleep 60' >/dev/null
+until docker exec award-backup-test-holder test -f /var/lib/backup/held; do :; done
+out=$(in_backup "$TARGET_DB" "$KEY" "restore.sh $T" -v "$STATE_VOLUME:/var/lib/backup" 2>&1) \
+  && no "AC-2.5 restore next to a running backup"
+echo "$out" | grep -q "a backup is running" || no "AC-2.5 running backup message: $out"
+docker rm -f award-backup-test-holder >/dev/null
+ok "AC-2.5 a restore while the backup service runs a backup in another container is refused"
 
 docker exec -d award-postgres sh -c \
   "PGAPPNAME='PostgreSQL JDBC Driver' psql -U $PG_USER -d $TARGET_DB -c 'select pg_sleep(15)'"

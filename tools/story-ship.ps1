@@ -60,6 +60,18 @@ if ($Key -and $branch -notmatch [regex]::Escape($Key)) { throw "Branch $branch d
 if ($Key) { $Title = $Title -replace "^\s*$([regex]::Escape($Key))\s*:\s*", '' }
 $prTitle = if ($Key) { "${Key}: $Title" } else { $Title }
 if (-not (Test-Path $BodyFile)) { throw "No pull request body at $BodyFile" }
+if ($Base -ne 'develop') {
+    $basePr = gh pr list --state all --head $Base --json number,state,baseRefName --limit 1 2>$null | ConvertFrom-Json
+    if ($basePr -and $basePr[0].state -eq 'MERGED') {
+        Write-Host "Base $Base was merged (PR #$($basePr[0].number)); the pull request targets develop."
+        $Base = 'develop'
+    } elseif ($basePr -and $basePr[0].state -eq 'OPEN') {
+        Write-Host "Stacked: $Base is still open as PR #$($basePr[0].number) into $($basePr[0].baseRefName)"
+    }
+}
+git fetch --quiet origin $Base 2>$null
+git show-ref --verify --quiet "refs/heads/$Base"
+$baseRef = if ($LASTEXITCODE) { "origin/$Base" } else { $Base }
 
 if ($SkipGate) {
     if (@(git diff --name-only --merge-base "origin/$Base" -- backend).Count) {
@@ -91,7 +103,15 @@ if (-not $SkipGate) {
             $text -notmatch 'Frontend:.*lint PASS, tests PASS.*, prod build PASS') {
         throw "The last gate run did not pass:`n$text"
     }
-    $backendChanged = @(git diff --name-only $Base -- backend docs/api/openapi.yml) +
+    if (-not $GateFrom -and $text -match 'Tree:\s+(\w+)(.*)') {
+        $tree, $note = $Matches[1], $Matches[2]
+        if ($note -match 'changed') { throw 'Files changed during the last gate run; run .\tools\gate.ps1 again.' }
+        . "$PSScriptRoot\fingerprint.ps1"
+        if ($tree -ne (Get-TreeFingerprint)) {
+            throw 'Code changed after the last gate run (outside docs/ and *.md); run .\tools\gate.ps1 again.'
+        }
+    }
+    $backendChanged = @(git diff --name-only $baseRef -- backend docs/api/openapi.yml) +
         @(git status --porcelain -- backend docs/api/openapi.yml)
     if ($text -match 'Backend:\s+SKIPPED' -and ($backendChanged | Where-Object { $_ })) {
         throw 'The last gate run skipped the backend, but the branch now changes it; run .\tools\gate.ps1 again.'
@@ -114,7 +134,7 @@ if ($resumed) {
 } else {
     git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' *> $null
     $pushed = -not $LASTEXITCODE
-    $mergeBase = git merge-base HEAD $Base
+    $mergeBase = git merge-base HEAD $baseRef
     $local = @(git rev-list "$mergeBase..HEAD")
     if (-not $pushed -and $local.Count) {
         Write-Host "Squash:  $($local.Count) local commit(s) since $Base folded into the story commit"

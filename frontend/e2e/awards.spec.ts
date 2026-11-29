@@ -14,6 +14,7 @@ import {
   signOut,
   storedCopies,
   submitWithoutDocuments,
+  toStep,
   toggleLanguage,
   uniqueToken,
 } from './helpers';
@@ -24,6 +25,7 @@ const { employee } = SEED;
 async function fillComplete(page: Page, title: string, date: string): Promise<void> {
   await page.getByTestId('award-title-uk').fill(title);
   await chooseCategory(page, 13);
+  await toStep(page, 2);
   await page.getByTestId('award-organization').fill('Міністерство освіти і науки України');
   await page.getByTestId('award-date').fill(date);
 }
@@ -86,10 +88,12 @@ test.describe('award drafts and submission on a phone', () => {
 
     await row.locator('a').click();
     await expect(page.getByTestId('award-title-uk')).toHaveValue(title);
+    await toStep(page, 3);
     await page.getByTestId('award-submit').click();
     await expect(page.getByTestId('award-form-error')).toContainText('заповніть категорію');
 
     await chooseCategory(page, 13);
+    await toStep(page, 2);
     await page.getByTestId('award-organization').fill('Міністерство освіти і науки України');
     await page.getByTestId('award-date').fill(pastDay());
     await submitWithoutDocuments(page);
@@ -110,6 +114,7 @@ test.describe('award drafts and submission on a phone', () => {
     await page.getByTestId('award-add').click();
     await page.getByTestId('upload-skip').click();
     await page.getByTestId('award-title-uk').fill(title);
+    await toStep(page, 2);
     await page.getByTestId('award-organization').fill('ЧНУ');
     await expect.poll(() => storedCopies(page)).toBeGreaterThan(0);
 
@@ -184,6 +189,7 @@ test.describe('award drafts and submission on a phone', () => {
     await page.getByTestId('award-add').click();
     await page.getByTestId('upload-skip').click();
     await page.getByTestId('award-title-uk').fill(`Подяка кафедри ${uniqueToken()}`);
+    await toStep(page, 3);
     await page.getByTestId('award-submit').click();
     await expect(page.getByTestId('award-form-error')).toContainText('заповніть категорію');
 
@@ -225,6 +231,8 @@ test.describe('award drafts and submission on a phone', () => {
     await openAwards(page);
     await page.getByTestId('award-add').click();
     await page.getByTestId('upload-skip').click();
+    await page.getByTestId('award-title-uk').fill('Грамота');
+    await toStep(page, 2);
     const date = page.getByTestId('award-date');
     const max = (await date.getAttribute('max')) ?? '';
     expect(max).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -248,9 +256,11 @@ test.describe('award drafts and submission on a phone', () => {
     const chips = page.locator('[data-testid^="category-suggestion-"]');
 
     await page.getByTestId('award-title').fill('Best paper award');
+    await toStep(page, 2);
     await page
       .getByTestId('award-organization')
       .fill('IEEE International Conference on Software Engineering');
+    await toStep(page, 1);
     await expect(chips.first()).toContainText('Міжнародний');
     expect(await chips.count()).toBeLessThanOrEqual(3);
     await chips.first().click();
@@ -262,10 +272,13 @@ test.describe('award drafts and submission on a phone', () => {
     await page.getByTestId('award-title').fill('');
     await chooseCategory(page, 13);
     await page.getByTestId('award-title-uk').fill('Подяка');
-    await page.getByTestId('award-organization').fill('Факультет математики та інформатики ЧНУ');
-    await page.waitForResponse((response) =>
+    await toStep(page, 2);
+    const suggested = page.waitForResponse((response) =>
       response.url().includes('/award-categories/suggestions'),
     );
+    await page.getByTestId('award-organization').fill('Факультет математики та інформатики ЧНУ');
+    await suggested;
+    await toStep(page, 1);
     await expect(page.getByTestId('award-category')).toContainText('Відзнака міністерства');
     await expect(chips).toHaveCount(0);
 
@@ -313,6 +326,7 @@ test.describe('award drafts and submission on a phone', () => {
     await expect(page.getByRole('dialog').getByRole('link', { name: title })).toBeVisible();
     await page.getByTestId('duplicate-cancel').click();
     await expect(page.getByTestId('award-form-message')).toContainText('Чернетку збережено');
+    await toStep(page, 1);
     await expect(page.getByTestId('award-duplicate-warning')).toContainText(title);
 
     await submitWithoutDocuments(page);

@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.common.mail;
 
+import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +44,7 @@ public class MailDelivery {
     private final JavaMailSender mailSender;
     private final MailHtmlRenderer html;
     private final String from;
+    private final String fromName;
     private final LongConsumer pause;
 
     /**
@@ -51,16 +53,20 @@ public class MailDelivery {
      * @param mailSender the SMTP client
      * @param html the renderer of the HTML part
      * @param from the sender address
+     * @param fromName the display name of the sender; blank sends the bare address
      */
     @Autowired
-    public MailDelivery(JavaMailSender mailSender, MailHtmlRenderer html, @Value("${app.mail.from}") String from) {
-        this(mailSender, html, from, MailDelivery::sleep);
+    public MailDelivery(JavaMailSender mailSender, MailHtmlRenderer html, @Value("${app.mail.from}") String from,
+                        @Value("${app.mail.from-name:}") String fromName) {
+        this(mailSender, html, from, fromName, MailDelivery::sleep);
     }
 
-    MailDelivery(JavaMailSender mailSender, MailHtmlRenderer html, String from, LongConsumer pause) {
+    MailDelivery(JavaMailSender mailSender, MailHtmlRenderer html, String from, String fromName,
+                 LongConsumer pause) {
         this.mailSender = mailSender;
         this.html = html;
         this.from = from;
+        this.fromName = fromName == null ? "" : fromName.strip();
         this.pause = pause;
     }
 
@@ -127,15 +133,15 @@ public class MailDelivery {
                 return;
             } catch (MailException e) {
                 last = e;
-                log.warn("Email '{}' to {} failed (attempt {} of {}): {}", subject, to, attempt, ATTEMPTS,
-                    e.getMessage());
+                log.warn("Email '{}' to {} recipient(s) failed (attempt {} of {}): {}", subject, reachable.size(),
+                    attempt, ATTEMPTS, e.getMessage());
                 if (attempt < ATTEMPTS) {
                     pause.accept(PAUSE_MS[attempt - 1]);
                 }
             }
         }
-        log.error("Email '{}' to {} was not delivered", subject, to);
-        throw new MailNotDeliveredException(subject, to, last);
+        log.error("Email '{}' to {} recipient(s) was not delivered", subject, reachable.size());
+        throw new MailNotDeliveredException(subject, reachable, last);
     }
 
     private static boolean isReachable(String address) {
@@ -146,7 +152,11 @@ public class MailDelivery {
         MimeMessage message = mailSender.createMimeMessage();
         try {
             MimeMessageHelper headers = new MimeMessageHelper(message, UTF_8);
-            headers.setFrom(from);
+            if (fromName.isEmpty()) {
+                headers.setFrom(from);
+            } else {
+                headers.setFrom(from, fromName);
+            }
             headers.setTo(to.toArray(String[]::new));
             headers.setSubject(subject);
             MimeBodyPart text = new MimeBodyPart();
@@ -158,7 +168,7 @@ public class MailDelivery {
                 message.setHeader(LIST_UNSUBSCRIBE, "<" + html.preferencesUrl() + ">");
             }
             message.saveChanges();
-        } catch (MessagingException e) {
+        } catch (MessagingException | UnsupportedEncodingException e) {
             throw new MailPreparationException(e);
         }
         return message;

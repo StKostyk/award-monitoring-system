@@ -10,6 +10,8 @@
     "Done", the BACKLOG row "✅ Done" and the local branch is deleted; these row edits are left in the new branch.
     Then Jira and GitHub of the story move to In Progress, its tracker row is marked and the PRD section of the
     story (the "### ... (<KEY>)" heading up to the next heading) is printed.
+    Without a tracker row and without -Summary, summary, points and epic come from Jira (tracker-sync show),
+    the summary from the -GitHub issue title when Jira cannot be read; -Points and -Epic given win.
     For an unplanned story (-Summary, -Points, -Epic, -GitHub) the tracker and BACKLOG rows are added on the new
     branch, numbered from a leading number in -Summary ("4.2.7 Stabilise ..."), the PRD heading of the story
     ("### 6.2.3 ...") or after the last started story of the epic. A number picks the tracker of its feature (also
@@ -65,6 +67,18 @@ function New-Slug([string]$title) {
 }
 
 $row = Find-StoryRow $Key
+if (-not $row -and -not $Summary -and $GitHub) {
+    $jira = $null
+    try { $jira = & "$PSScriptRoot\tracker-sync.ps1" show -Jira $Key | ConvertFrom-Json } catch { Write-Warning $_ }
+    $source = if ($jira.Summary) { 'Jira' } else { 'the issue' }
+    $Summary = if ($jira.Summary) { $jira.Summary } else {
+        Invoke-WithRetry { gh issue view $GitHub --json title -q .title }
+    }
+    if (-not $Summary) { throw "Cannot read the summary of $Key or issue #$GitHub" }
+    if ($jira.Points -and -not $PSBoundParameters.ContainsKey('Points')) { $Points = [int]$jira.Points }
+    if ($jira.Epic -and -not $Epic) { $Epic = $jira.Epic }
+    Write-Host "Summary: $Summary ($Points points, epic $Epic; from $source)"
+}
 if ($Summary -and -not ($Epic -and $GitHub)) { throw '-Summary needs -Epic and -GitHub' }
 $number = ''
 if ($Summary -match '^\s*(\d+\.\d+\.\d+)\s+') { $number = $Matches[1] }
