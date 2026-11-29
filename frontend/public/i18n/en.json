@@ -176,11 +176,31 @@
         },
         "newAward": {
           "title": "New award",
-          "text": "Adds an award: fill in the details, attach a document and send it for review."
+          "text": "Fill in the details, attach the document and send it for review. A draft can be finished later."
+        },
+        "myAwards": {
+          "title": "My awards",
+          "text": "Awards by status. The reviewer approves an award or returns it with a comment to «In rework»; an approved one can be shown to colleagues or publicly."
         },
         "views": {
           "title": "Chart / Table",
           "text": "Every chart can be read as a table with the same numbers."
+        },
+        "reviews": {
+          "title": "Reviews",
+          "text": "Awards of your unit waiting for your decision: approve, or return with a comment, and the owner is notified. A deputy can review while you are away."
+        },
+        "unitAnalytics": {
+          "title": "Analytics",
+          "text": "Approved awards of your unit by department, category and year, and how the unit compares."
+        },
+        "users": {
+          "title": "Users",
+          "text": "Accounts and their roles. A click on a row opens the person."
+        },
+        "compliance": {
+          "title": "Compliance",
+          "text": "Retention periods, erasure requests and legal holds of personal data."
         }
       }
     }

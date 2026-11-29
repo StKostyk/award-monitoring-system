@@ -81,6 +81,7 @@ one picked option on the canvas; this feature builds the picks.
 | 9.7.9 | First sign-in checklist and spotlight tour (SCRUM-189) | 5 | no | 9.7.8 |
 | 9.7.11 | UI review fixes: logo mark 9, checklist card, unit switch in place (SCRUM-191) | 3 | no | 9.7.9 |
 | 9.7.12 | One analytics page (SCRUM-192) | 5 | no | 9.7.11 |
+| 9.7.14 | Onboarding tour tailored per role (SCRUM-202) | 3 | no | 9.7.9 |
 
 Order 9.7.1 → 9.7.9 as listed. The branches stack and the full gate and e2e run once on the 9.7.9 branch (D1). If time
 runs short before the demo server, 9.7.9 and then 9.7.8 move after the deploy (§11 risk 1).
@@ -297,6 +298,21 @@ Found in the validation (2026-11-25): a «й» or «ї» typed as a base letter 
   name at registration, in a profile change or in an added person, then it passes the name rules (which accept no
   combining mark) and is stored composed.
 
+### 9.7.14 Onboarding tour tailored per role (SCRUM-202)
+
+The tour of 9.7.9 showed every account the same four stops on My dashboard. Each stop now has the permission helper
+of its section (the same as the side menu), so a role learns its own main mechanics; AC-9.5 holds for the controls.
+
+- **AC-14.1** (Employee) Given an account that adds awards, then the stops are search, «Нова нагорода» (details,
+  document, review; a draft can wait), «Мої нагороди» (statuses, return with a comment to «На доопрацюванні»,
+  visibility of an approved award) and the chart / table switch, «Крок N з 4».
+- **AC-14.2** (Reviewer) Given an approval role, then «На розгляді» follows (approve or return with a comment, the
+  owner is notified, a deputy while away) and, with unit analytics, «Аналітика»; the tour has at most 6 stops,
+  a later «Користувачі» stop is left out. Award import stays a checklist step (`IMPORT`), not a tour stop.
+- **AC-14.3** (Without My dashboard) Given the administrator or the data protection officer, then the checklist card
+  on `/admin/users` or `/compliance` offers the tour too: search, navigation and the stops of their sections
+  («Користувачі», «Відповідність»).
+
 ## 5. Edge cases
 
 - Sign-in: the quote list is read once at start; a day change at Kyiv midnight while the page is open changes
@@ -494,9 +510,10 @@ draft wording and get the merged i18n text at the validation.
     «Вітаємо, <ім'я>!», NOTICE done, four open steps (AC-9.1, AC-9.2, AC-9.4).
 21. «Додати» on the first award step, save a draft, back to My dashboard. Expected: `FIRST_AWARD` done (AC-9.2).
 22. «Налаштувати» on visibility. Expected: the privacy panel opens; back on My dashboard the step is done (AC-9.4).
-23. «Показати тур по екрану», go through all four steps. Expected: «Крок N з 4» on search, navigation, «Нова
-    нагорода», the switch (AC-9.5); without a chart on the page (no approved award yet) or with the menu closed on a
-    phone, the step's bubble shows in the middle of the screen. Escape on any step ends the tour.
+23. «Показати тур по екрану», go through all four steps. Expected: «Крок N з 4» on search, «Нова нагорода», «Мої
+    нагороди» with «На доопрацюванні» in its text, the switch (AC-9.5, AC-14.1); without a chart on the page (no
+    approved award yet) or with the menu closed on a phone, the step's bubble shows in the middle of the screen.
+    Escape on any step ends the tour.
 24. `curl -H "Authorization: Bearer <token>" http://localhost/api/v1/users/me/onboarding`. Expected: the steps with
     `done`, `tourSeen: true` (AC-9.3); without the header 401 (AC-9.6).
 25. As `dean.fmi`, `GET /users/me/onboarding`. Expected: `REVIEW_QUEUE` and `DELEGATE` added, `DELEGATE` done after
@@ -580,6 +597,10 @@ draft wording and get the merged i18n text at the validation.
     Expected: the same people as the composed spelling (9.7.13, SCRUM-193; the validation found 10 against 0).
     As `secretary.fmi`, `GET /people?q=` with the same decomposed fragment. Expected: the same people without an
     account as the composed spelling (AC-13.2).
+52. As `dean.fmi` on My dashboard, and as `admin` on `/admin/users` and `gdpr` on `/compliance` (with the checklist
+    card shown: `dismissed` false in `dashboard_preferences.onboarding`), «Показати тур по екрану». Expected: the
+    dean «Крок N з 6» ending on «На розгляді» and «Аналітика»; the administrator search, navigation, «Користувачі»;
+    the officer search, navigation, «Користувачі», «Відповідність»; uk and en (AC-14.2, AC-14.3).
 
 ### Run 2026-11-25
 

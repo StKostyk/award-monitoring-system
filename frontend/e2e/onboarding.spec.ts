@@ -51,7 +51,7 @@ test.describe('getting started', () => {
     expect(storedProgress(email)).toContain('"dismissed": true');
   });
 
-  test('ac9_5_tour_walks_four_steps_and_is_stored_as_seen', async ({ browser }) => {
+  test('ac14_1_employee_tour_walks_the_award_path_and_is_stored_as_seen', async ({ browser }) => {
     const email = await freshEmployee(browser, 'tour');
     const page = await signedInAs(browser, email, FRESH_PASSWORD);
     await dashboardOf(page);
@@ -64,9 +64,10 @@ test.describe('getting started', () => {
     await expect(page.getByTestId('tour-next')).toBeFocused();
 
     await page.getByTestId('tour-next').click();
-    await expect(bubble).toHaveAttribute('data-stop', 'navigation');
-    await page.getByTestId('tour-next').click();
     await expect(bubble).toHaveAttribute('data-stop', 'newAward');
+    await page.getByTestId('tour-next').click();
+    await expect(bubble).toHaveAttribute('data-stop', 'myAwards');
+    await expect(bubble).toContainText('На доопрацюванні');
     await page.getByTestId('tour-back').click();
     await expect(page.getByTestId('tour-count')).toHaveText('Крок 2 з 4');
     await page.getByTestId('tour-next').click();
