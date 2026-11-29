@@ -1,8 +1,8 @@
 # Feature 9.2: Demo deployment and operations
 
 > **Epic**: 9 Production hardening (SCRUM-128) · **Tracker**: `docs/epics/EPIC-09-PRODUCTION-HARDENING-STATUS.md`
-> **Sprint**: 9 (9.2.1 and 9.2.2 in Sprint 8) · **Points**: 19
-> **Status**: Approved 2026-11-10 (9.2.1 done 2026-10-29; sections 9.2.2 to 9.2.5 added 2026-10-30)
+> **Sprint**: 9 (9.2.1 and 9.2.2 in Sprint 8) · **Points**: 44 (19 planned)
+> **Status**: Done 2026-11-29 (validated, §13; approved 2026-11-10; 9.2.1 done 2026-10-29)
 > **Governing docs**: ADR-021 (single host, Compose, Caddy, Brevo, nightly `pg_dump` and MinIO mirror), ADR-017,
 > ADR-019, `docs/deployment/DEMO_DEPLOYMENT.md` §1-3, PRIVACY_BY_DESIGN §5.2 (backups row), Feature 6.1 and 6.2
 > scope (backup procedure states how erased and expired data leave the backups), SECURITY_FRAMEWORK I004,
@@ -94,10 +94,19 @@ not the application.
 | 9.2.2 | Nightly backups with a restore drill | 5 | no | - | SCRUM-132 | #373 |
 | 9.2.3 | Deploy job and production server settings | 3 | no | 9.2.2 (memory of the backup service) | SCRUM-133 | #374 |
 | 9.2.4 | Demo server on AWS EC2 with a smoke test | 3 | no | 9.2.2, 9.2.3 | SCRUM-134 | #375 |
-| 9.2.12 | Award form in steps on phones | 5 | no | 9.2.1 | SCRUM-136 | #381 |
+| 9.2.6 | Dependency upgrade for critical CVEs (D-15) | 2 | no | 9.2.3 | SCRUM-137 | #387 |
+| 9.2.5 | Move a confirmed employee to another department | 3 | no | - | SCRUM-194 | #535 |
+| 9.2.6 | Document preview on award, review and profile screens | 5 | no | - | SCRUM-195 | #536 |
+| 9.2.7 | Award page with the document stage and review path | 5 | no | 9.2.6 | SCRUM-196 | #537 |
 | 9.2.8 | Open a user from anywhere on the table row | 2 | no | - | SCRUM-197 | #538 |
 | 9.2.9 | In-rework tab for awards sent back by the reviewer | 5 | no | - | SCRUM-198 | #539 |
 | 9.2.10 | Reliable uptime check for the demo server | 2 | no | 9.2.4 | SCRUM-199 | #548 |
+| 9.2.11 | Sender display name in outgoing mail | 1 | no | 9.2.4 | SCRUM-200 | #553 |
+| 9.2.12 | Award form in steps on phones | 5 | no | 9.2.1 | SCRUM-136 | #381 |
+
+9.2.5 to 9.2.7 were found on the demo server after 9.2.4 and filed under this feature; their acceptance criteria are
+in the GitHub issues. The award form in steps was planned as 9.2.5 and became 9.2.12. Two stories carry 9.2.6
+(SCRUM-137 and SCRUM-195); both are done and keep their numbers in Jira and GitHub.
 
 Order: 9.2.2 → 9.2.3 → 9.2.4 (server in mid-November, before the code freeze around 2026-11-22) → 9.2.12. 9.2.12 is
 frontend only and can move ahead of 9.2.4 if provisioning waits; the deploy job ships it either way.
@@ -531,7 +540,7 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
     deleted afterwards, `docker compose start app`. Expected: counts match the manifest; sign-in works. (AC-4.4)
 16. AWS Budgets shows the 10 USD alarm; Route 53 shows the health check `award-demo-uptime` healthy and CloudWatch
     (`us-east-1`) the alarm `award-demo-uptime` in OK. On the server `sudo docker stop award-frontend` for 20
-    minutes, then `sudo docker start award-frontend` (or `$dc start frontend` with `dc` as in DEMO_DEPLOYMENT §3;
+    minutes, then `sudo docker start award-frontend` (or `sudo dc start frontend`, DEMO_DEPLOYMENT §3;
     a bare `docker compose start frontend` reads only `docker-compose.yaml` and refuses with "missing dependency
     mailpit"). Expected: an ALARM mail within 15 minutes of the stop and an OK mail after the start. (AC-4.5,
     AC-10.1, AC-10.2)
@@ -612,6 +621,18 @@ Preconditions for 9.2.11: Compose stack from the branch (`docker compose up -d -
 - **Revoked mid-flow (form)**: `secretary.fmi` on step 3 of a draft for a unit; the admin revokes the secretary
   role; "Зберегти чернетку". Expected: the existing refusal of a lost unit scope (`validation-failed` on create
   and update), shown on step 1 at the unit field; other secretaries of the faculty are unaffected.
+- **Restore with `backup` running** (skip `$P stop backup` in step 7). Expected: "a backup is running: wait for it to
+  finish" once a backup holds the lock; the restore container shares `/var/lib/backup` with the service.
+- **Deploy twice** (step 11 twice). Expected: `award-backup` is recreated, `docker compose ps backup` stays
+  `healthy` and `/var/lib/backup/last-success` keeps the time of the last night's run.
+- **Restore from an unreachable remote** (`BACKUP_REMOTE=s3:missing`). Expected: "cannot reach s3:missing: check the
+  remote and its credentials", not "no manifest".
+- **Returned award by URL at 360 px** (`/awards/<id>/edit` of an award sent back). Expected: the returned banner above
+  step 1, «Подати» on step 3 only; submitting again takes it out of the «На доопрацюванні» tab.
+- **Create answer lost on step 3** (the create request aborted in DevTools, then reload). Expected: the restore offer
+  on step 1, one draft after «Зберегти чернетку».
+- **Uploads queued offline, then «Назад»** (step 3 at 360 px, offline, two files added, back to step 2 and forward).
+  Expected: both files still queued and sent once the connection returns.
 
 ### Run notes
 
@@ -720,6 +741,18 @@ demo server main-f077687, step 16 only, commit 3f8bd9f merged via #550, from the
 |---|---|---|
 | 16 | PASS | AWS: budget award-demo-monthly 10 USD; Route 53 16/16 healthy (HTTPS_STR_MATCH issuer); alarm award-demo-uptime OK (us-east-1). Outage cited from 2026-11-28 test (PR #550): stop 13:04:20 UTC, ALARM mail 13:08:14 (under 15 min), start 13:43:04, OK mail 13:44:04; down 39 min, not repeated by decision. Lighthouse 12.8.2 on https://63.178.55.13.sslip.io, median of 3 mobile: /awards 72, /awards/new 55 (login 72); below the target 90 |
 
+### Run 2026-11-29
+
+Compose stack at develop 89babc0 (9.2.12 merged), frontend image rebuilt, `employee.fmi@chnu.edu.ua` (English
+interface), steps 17 to 20. Result: 3 pass, 1 recorded below the target.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 17 | PASS | 360 px: "Step 1 of 3 · Award", Ukrainian and English title and category only (an employee has no recipient choice), "Next", no "Submit", no horizontal scroll (build/mr-17-step1.png); 1280 px: no step header or "Next", every field and "Submit" on one page (mr-17-wide.png) |
+| 18 | PASS | "Next" with empty titles stays on step 1, focus on the Ukrainian title, "Enter a title in Ukrainian or English" (mr-18-error.png); step 2 "Issue" with the header focused, step 3 "Details and documents" with "Submit"; submitted award 2725, "Submitted for review to the faculty secretary." A second award with step 2 empty, "Submit" on step 3: back to step 2, organisation focused, both fields "Required for a submission", banner "To submit, fill in the category, who granted the award and the date." |
+| 19 | PASS | Offline on step 3, "Save draft": "The draft will be saved once the connection returns."; back online "The connection is back and the draft is saved." (award 2726). Draft 2729 with the title, organisation and date of 2725: step 1 shows "This looks like an award you already entered: Грамота кроками mx1wyqzv" (mr-19-duplicate.png). A change on step 2, "Cancel": "You have unsaved changes", "Stay" keeps the step and the value; reload: "Restore unsaved changes?", restored on step 1 with the title, step 2 holds the changed organisation |
+| 20 | BELOW TARGET | Lighthouse 12.8.2, median of 3, mobile, 2.8 GB free (under the 4 GB of the precondition): /awards/new 59 without and 74 with the service worker (56, 62, 59 / 79, 74, 73), accessibility 100, best practices 100; /awards 72 / 75; initial bundle 930.69 kB within the budget. No gain over 9.2.1 (79 locally) or the server run of step 16 (55): the steps render fewer fields, but the form's start-up work stays; recorded as risk R-8 |
+
 ## 11. Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |
@@ -741,3 +774,45 @@ demo server main-f077687, step 16 only, commit 3f8bd9f merged via #550, from the
 - Docs updated in the story that changes them: DEMO_DEPLOYMENT §3 and §4, ADR-021 addendum, PRIVACY_BY_DESIGN §5.2,
   SECURITY_FRAMEWORK I004, the 6.1 and 6.2 PRD backup lines, `CHANGELOG.md [Unreleased]`, the epic tracker and
   `BACKLOG.md`.
+
+## 13. Validation
+
+Validated 2026-11-29 on `develop` 89babc0 (9.2.12 merged) with the fixes below. Gate (`-Full`): 1513 unit and 650
+IT/FT tests, line coverage 98.2 %, Checkstyle, PMD and SpotBugs at 0; frontend lint, 1677 tests, production build
+930.69 kB; `infra/backup/test.sh` 16 of 16. E2E: the full Playwright suite of CI on PR #560 (run 46257409226, the
+merged frontend) and on the validation PR; locally the form, document, offline and phone specs (48 passed, 2 on
+retry). Manual: every step of §10 has a recorded run (steps 1 to 25, the 9.2.4 steps on the public address).
+
+| AC | Evidence | Result |
+|---|---|---|
+| AC-1.1 | §10 run notes (Lighthouse 12.8.2); server medians in step 16 | Below 90, accepted 2026-11-15 |
+| AC-1.2 to AC-1.4 | `award-list.component.spec` ac1_2 (4 specs), `date-format.spec`, `award-mobile.spec` ac1_2; steps 2, 3 | Pass |
+| AC-2.1 to AC-2.5 | `infra/backup/test.sh` (16 checks named by AC) | Pass |
+| AC-2.6 | `JobCatchUpTest` (5), `JobCatchUpIT` (2) | Pass |
+| AC-2.7, AC-2.9 | DEMO_DEPLOYMENT §4, PRIVACY_BY_DESIGN §5.2, SECURITY_FRAMEWORK I004 | Pass |
+| AC-2.8 | §10 drill 2026-11-10, steps 4 to 8 | Pass |
+| AC-3.1 to AC-3.3 | actionlint in the gate; steps 11, 12 (runs 45806595746, 46142774724, 46143039182) | Pass |
+| AC-3.4, AC-3.5 | `test.sh` configuration check; §10 memory table | Pass |
+| AC-3.6 | ADR-021 addendum, `deployment-demo.puml` | Pass |
+| AC-4.1 to AC-4.5 | steps 10, 11, 13 to 16 on 63.178.55.13 | Pass (Lighthouse below 90, accepted) |
+| AC-8.1 to AC-8.3 | `row-link.directive.spec` (7), `unit-comparison.component.spec`, `people.spec` ac1 ac2; steps 21, 22 | Pass |
+| AC-9.1 to AC-9.4 | `ReturnedReviewFT` (4), `rework-list.component.spec` (5), `reviews.spec` 9_2_9; steps 23, 24 | Pass |
+| AC-10.1 to AC-10.4 | `uptime.yml`, `uptime-monitor.sh`; step 16 (alarm mail 3 min 54 s after the stop) | Pass |
+| AC-11.1 to AC-11.3 | `MailDeliveryTest` ac11_1 to ac11_3; step 25 | Pass |
+| AC-12.1 to AC-12.5 | `award-form.component.spec` ac12_* (12), `award-form-steps.spec` (2), `award-mobile.spec`; steps 17 to 19 | Pass |
+| AC-12.6 | step 20: /awards/new 59 / 74 | Recorded, below 90 (R-8) |
+
+**Fixed in the validation.** Every deploy recreates `award-backup` (the manifest records the backend image), and its
+state directory had no volume, so the health check restarted its 26 hours on each deploy and a failing nightly run
+could stay `healthy`: the state and the run lock moved to the volume `backup_state`, which a restore container
+shares, so a restore also refuses while the service runs a backup. A restore from an unreachable remote now says so
+instead of "no manifest". Undelivered mail and the lockout notice no longer log e-mail addresses (PRIVACY_BY_DESIGN
+§5.2 "Application logs"). The frontend image has a `.dockerignore`: the build context sent the local `node_modules`.
+The demo server gets `/usr/local/bin/dc` for Compose calls (DEMO_DEPLOYMENT §3).
+
+**Open findings** (recorded, no test): the «На доопрацюванні» count is read once per visit of `/reviews` and stays
+behind after a return from the queue; a link `?tab=rework&returned=<id>` to an award that has left the tab shows an
+empty pane without a notice; a rollback across a migration is not rehearsed (the runbook asks for a restore); access
+tokens issued after a dump stay valid after its restore until they expire; the catch-up and the nightly erasure rely
+on the row locks without an IT; `DocumentSweeper` runs at 03:30 in the JVM zone (UTC on the server), the other jobs
+in Europe/Kyiv. The refactor sweep's cleanup items are in the tracker's technical notes.

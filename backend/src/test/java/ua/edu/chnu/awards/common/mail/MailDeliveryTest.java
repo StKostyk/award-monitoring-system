@@ -142,13 +142,14 @@ class MailDeliveryTest {
     }
 
     @Test
-    void ac1_3_retriesTwiceThenThrowsWithSubjectAndRecipientsOnly() {
+    void ac1_3_retriesTwiceThenThrowsWithSubjectAndRecipientCountOnly() {
         doThrow(new MailSendException("down")).when(sender).send(any(MimeMessage.class));
 
         assertThatThrownBy(() -> delivery.send("olena@chnu.edu.ua", "Subject", "Secret body"))
             .isInstanceOf(MailNotDeliveredException.class)
             .hasMessageContaining("Subject")
-            .hasMessageContaining("olena@chnu.edu.ua")
+            .hasMessageContaining("1 recipient(s)")
+            .hasMessageNotContaining("olena@chnu.edu.ua")
             .hasMessageNotContaining("Secret body");
 
         verify(sender, times(MailDelivery.ATTEMPTS)).send(any(MimeMessage.class));

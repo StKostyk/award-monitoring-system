@@ -189,7 +189,9 @@ class EventPublicationRegistryIT extends AbstractIntegrationTest {
 
         verify(mailSender, timeout(FAILED_SEND_MS).times(3))
             .send(ArgumentMatchers.<MimeMessage>argThat(sentTo(to)));
-        assertThat(Eventually.equalTo(() -> output.getAll().contains(to + "] was not delivered"), true)).isTrue();
+        assertThat(Eventually.equalTo(() -> output.getAll().contains("1 recipient(s) was not delivered"), true))
+            .isTrue();
+        assertThat(output.getAll()).doesNotContain(to);
         Thread.sleep(QUIET_MS);
         assertThat(output.getAll()).doesNotContain("SimpleAsyncUncaughtExceptionHandler");
         assertThat(incomplete()).isEqualTo(1);

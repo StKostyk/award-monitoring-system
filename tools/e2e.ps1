@@ -335,6 +335,8 @@ try {
     docker rm -f $nginx 2>$null | Out-Null
     if ($container) { docker start award-backend | Out-Null }
     Remove-Item $stateFile -ErrorAction SilentlyContinue
+    # The Docker data disk only grows; build cache older than a week is dropped after every run
+    docker builder prune -f --filter until=168h 2>$null | Out-Null
 }
 
 exit $exit
