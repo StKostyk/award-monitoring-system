@@ -1,10 +1,14 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
+  ElementRef,
   HostListener,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -59,7 +63,7 @@ import { FormCopiesService } from '../../../core/storage/form-copies.service';
 import { kyivToday, yearsBefore } from '../../../shared/date-format';
 import { organizationName } from '../../../shared/organization-name';
 import { StatusPageComponent } from '../../../shared/status-page/status-page.component';
-import { coarsePointer } from '../../../shared/touch';
+import { coarsePointer, narrowScreen } from '../../../shared/touch';
 import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-intl';
 import { PeopleService, Person } from '../../admin/people.service';
 import { AwardDocumentsComponent } from '../award-documents/award-documents.component';
@@ -118,6 +122,20 @@ const KNOWN_PROBLEMS = [
 const SUBMISSION_FIELDS = ['categoryId', 'awardingOrganization', 'awardDate'] as const;
 /** Characters typed before colleagues are searched for. */
 const COLLEAGUE_MIN_LENGTH = 2;
+/** Controls of each step of the form on a phone; the documents sit on the last step. */
+const STEP_FIELDS: readonly (readonly string[])[] = [
+  [
+    'recipient',
+    'recipientOrganizationId',
+    'recipientUserId',
+    'colleague',
+    'title',
+    'titleUk',
+    'categoryId',
+  ],
+  ['awardingOrganization', 'awardDate'],
+  ['descriptionUk', 'description', 'externalUrl'],
+];
 
 type FieldName = keyof AwardForm | 'colleague';
 type RecipientChoice = 'PERSON' | 'UNIT' | 'COLLEAGUE';
@@ -125,6 +143,7 @@ type RecipientChoice = 'PERSON' | 'UNIT' | 'COLLEAGUE';
 @Component({
   selector: 'app-award-form',
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     MatFormField,
     MatLabel,
@@ -166,6 +185,9 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   private readonly language = inject(LanguageService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly people = inject(PeopleService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly changes = inject(ChangeDetectorRef);
 
   private id: number | null = null;
   private owner: string | null = null;
@@ -177,6 +199,10 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
 
   /** The date picker opens as a full-screen dialog on touch screens. */
   readonly touch = coarsePointer();
+  /** Phone screens show the form in steps; the choice is read once, so a rotated phone keeps its layout. */
+  readonly steps = narrowScreen();
+  readonly stepCount = STEP_FIELDS.length;
+  readonly step = signal(1);
   readonly recentDate = signal(false);
   readonly limits = {
     title: TITLE_LIMIT,
@@ -451,6 +477,44 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
       this.form.markAllAsTouched();
     }
     this.restoreOffer.set(null);
+    this.step.set(1);
+  }
+
+  /**
+   * Whether the fields of a step are rendered: always on a wide screen, only the current step on a phone.
+   *
+   * @param step the step, from 1
+   * @return true when its fields are shown
+   */
+  shown(step: number): boolean {
+    return !this.steps || this.step() === step;
+  }
+
+  /** Moves to the next step when the fields of this one are valid, otherwise focuses the first invalid field. */
+  next(): void {
+    const index = this.step() - 1;
+    for (const name of STEP_FIELDS[index]) {
+      this.form.get(name)?.markAsTouched();
+    }
+    if (this.stepInvalid(index)) {
+      this.focusLater(() => this.invalidField(index));
+      return;
+    }
+    this.showStep(index + 2, true);
+  }
+
+  /** Enter in a field: the next step on a phone before the last one, otherwise «Зберегти чернетку». */
+  enter(): void {
+    if (this.shown(this.stepCount)) {
+      this.save();
+    } else {
+      this.next();
+    }
+  }
+
+  /** Moves to the previous step without validation. */
+  back(): void {
+    this.showStep(this.step() - 1, true);
   }
 
   discard(): void {
@@ -480,6 +544,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     this.titleNeeded.set(false);
     if (this.form.invalid || this.unitMissing()) {
       this.form.markAllAsTouched();
+      this.showFirstError();
       return;
     }
     if (!this.connectivity.linked()) {
@@ -497,6 +562,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     this.clearMarkedErrors();
     if (this.saving() || this.form.invalid || this.unitMissing()) {
       this.form.markAllAsTouched();
+      this.showFirstError();
       return throwError(() => new Error('The draft cannot be saved'));
     }
     this.start();
@@ -523,6 +589,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     if (this.unitMissing() || this.form.invalid || missing.length) {
       this.form.markAllAsTouched();
       this.problem.set(missing.length ? 'awards.problems.award-incomplete' : null);
+      this.showFirstError();
       return;
     }
     if (this.documentCount() > 0) {
@@ -581,6 +648,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
       this.pending.set(false);
       this.titleNeeded.set(this.form.hasError('titleRequired'));
       this.form.markAllAsTouched();
+      this.showFirstError();
       return;
     }
     this.persist('awards.messages.reconnected');
@@ -863,6 +931,62 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
       }
     }
     this.problem.set(this.problemKey(error));
+    this.showFirstError();
+  }
+
+  /** On a phone, moves to the first step that holds a field in error and focuses that field. */
+  private showFirstError(): void {
+    const index = STEP_FIELDS.findIndex((_, step) => this.stepInvalid(step));
+    if (!this.steps || index < 0) {
+      return;
+    }
+    if (index + 1 === this.step()) {
+      this.focusLater(() => this.invalidField(index));
+      return;
+    }
+    this.showStep(index + 1, false);
+  }
+
+  private stepInvalid(index: number): boolean {
+    const fields = STEP_FIELDS[index].some((name) => this.form.get(name)?.invalid);
+    return fields || (index === 0 && (this.form.hasError('titleRequired') || this.unitMissing()));
+  }
+
+  private showStep(step: number, header: boolean): void {
+    const target = Math.min(Math.max(step, 1), this.stepCount);
+    const marked = STEP_FIELDS[target - 1].map((name) => {
+      const control = this.form.get(name);
+      return { control, errors: control?.errors ?? null, value: control?.value };
+    });
+    this.step.set(target);
+    this.focusLater(() => {
+      for (const { control, errors, value } of marked) {
+        if (control && errors && control.value === value) {
+          control.setErrors(errors);
+        }
+      }
+      this.changes.markForCheck();
+      return header
+        ? this.host.nativeElement.querySelector('[data-testid="award-step"]')
+        : this.invalidField(target - 1);
+    });
+  }
+
+  private invalidField(index: number): HTMLElement | null {
+    const root = this.host.nativeElement;
+    for (const name of STEP_FIELDS[index]) {
+      const element = root.querySelector<HTMLElement>(`[formcontrolname="${name}"]`);
+      if (element && this.form.get(name)?.invalid) {
+        return element.matches('mat-radio-group')
+          ? element.querySelector<HTMLElement>('input:checked, input')
+          : element;
+      }
+    }
+    return index === 0 ? root.querySelector('[data-testid="award-title-uk"]') : null;
+  }
+
+  private focusLater(target: () => HTMLElement | null): void {
+    afterNextRender(() => target()?.focus(), { injector: this.injector });
   }
 
   private goPending(evenIfPristine: boolean): void {

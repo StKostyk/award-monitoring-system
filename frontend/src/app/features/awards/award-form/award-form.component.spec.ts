@@ -1886,6 +1886,221 @@ describe('AwardFormComponent', () => {
       expect(copies.load('21', 'award-5')).toEqual(expect.objectContaining({ titleUk: 'Копія' }));
     });
   });
+
+  describe('steps on a phone (9.2.12)', () => {
+    let narrow = true;
+
+    beforeEach(() => {
+      narrow = true;
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: narrow && query === '(max-width: 600px)',
+      }));
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    function shown(testId: string): boolean {
+      return fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) !== null;
+    }
+
+    function focused(): string | null {
+      return (document.activeElement as HTMLElement | null)?.getAttribute('data-testid') ?? null;
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('ac12_1_a_phone_shows_the_first_step_only', async () => {
+      await open(null);
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="award-step"]').textContent,
+      ).toContain('awards.form.step.count');
+      expect(shown('award-title-uk')).toBe(true);
+      expect(shown('award-category')).toBe(true);
+      expect(shown('award-organization')).toBe(false);
+      expect(shown('award-url')).toBe(false);
+      expect(shown('award-submit')).toBe(false);
+      expect(shown('award-next')).toBe(true);
+      expect(shown('award-back')).toBe(false);
+      expect(shown('award-save')).toBe(true);
+    });
+
+    it('ac12_2_next_with_an_empty_title_stays_and_focuses_the_title', async () => {
+      await open(null);
+
+      component.next();
+      await settle();
+
+      expect(component.step()).toBe(1);
+      expect(focused()).toBe('award-title-uk');
+    });
+
+    it('ac12_2_next_moves_on_when_the_step_is_valid_and_back_needs_no_validation', async () => {
+      await open(null);
+      type('titleUk', 'Грамота');
+
+      component.next();
+      await settle();
+
+      expect(component.step()).toBe(2);
+      expect(shown('award-organization')).toBe(true);
+      expect(shown('award-title-uk')).toBe(false);
+      expect(focused()).toBe('award-step');
+
+      type('titleUk', '');
+      component.back();
+      await settle();
+
+      expect(component.step()).toBe(1);
+      expect(focused()).toBe('award-step');
+    });
+
+    it('ac12_3_submit_shows_on_the_last_step_only_and_save_on_every_step', async () => {
+      await open(null);
+      fillComplete();
+
+      component.next();
+      await settle();
+      expect(shown('award-submit')).toBe(false);
+      expect(shown('award-save')).toBe(true);
+
+      component.next();
+      await settle();
+      expect(component.step()).toBe(3);
+      expect(shown('award-submit')).toBe(true);
+      expect(shown('award-next')).toBe(false);
+      expect(shown('award-url')).toBe(true);
+    });
+
+    it('ac12_3_a_server_field_error_of_step_1_moves_the_form_there', async () => {
+      service.create.mockReturnValue(
+        throwError(() =>
+          problem('validation-failed', 422, [{ field: 'titleUk', code: 'too-long', message: 'x' }]),
+        ),
+      );
+      await open(null);
+      fillComplete();
+      component.step.set(3);
+      await settle();
+
+      component.save();
+      await settle();
+
+      expect(component.step()).toBe(1);
+      expect(component.form.controls.titleUk.hasError('server')).toBe(true);
+      expect(focused()).toBe('award-title-uk');
+    });
+
+    it('ac12_3_a_submit_without_the_issue_fields_moves_to_step_2', async () => {
+      await open(null);
+      type('titleUk', 'Грамота');
+      type('categoryId', 13);
+      component.step.set(3);
+      await settle();
+
+      component.submit();
+      await settle();
+
+      expect(component.step()).toBe(2);
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(focused()).toBe('award-organization');
+    });
+
+    it('ac12_4_the_value_and_dirty_state_survive_moving_between_steps', async () => {
+      await open(null);
+      type('titleUk', 'Грамота');
+      component.next();
+      await settle();
+      type('awardingOrganization', 'МОН України');
+
+      component.back();
+      await settle();
+      component.next();
+      await settle();
+
+      expect(component.form.controls.titleUk.value).toBe('Грамота');
+      expect(component.form.controls.awardingOrganization.value).toBe('МОН України');
+      expect(component.form.dirty).toBe(true);
+    });
+
+    it('ac12_4_a_restored_copy_opens_on_step_1', async () => {
+      copies.save('21', 'award-new', { ...emptyForm(), titleUk: 'Копія' });
+      await open(null);
+      component.step.set(3);
+
+      component.restore();
+      await settle();
+
+      expect(component.step()).toBe(1);
+      expect(component.form.controls.titleUk.value).toBe('Копія');
+    });
+
+    it('ac12_4_the_documents_stay_mounted_off_their_step_so_queued_uploads_survive', async () => {
+      await open(null);
+      const documents = fixture.nativeElement.querySelector('app-award-documents');
+
+      expect(documents).not.toBeNull();
+      expect(documents.closest('[hidden]')).not.toBeNull();
+      type('titleUk', 'Грамота');
+      component.step.set(3);
+      await settle();
+      expect(fixture.nativeElement.querySelector('app-award-documents')).toBe(documents);
+      expect(documents.closest('[hidden]')).toBeNull();
+    });
+
+    it('ac12_4_suggestions_made_on_step_2_are_shown_there', async () => {
+      service.suggestions.mockReturnValue(
+        of([
+          {
+            id: 13,
+            name: 'Ministry Recognition',
+            nameUk: 'Відзнака міністерства',
+            level: 'NATIONAL',
+            score: 110,
+            reasons: ['KEYWORD'],
+          },
+        ]),
+      );
+      await open(null);
+      vi.useFakeTimers();
+      type('titleUk', 'Грамота');
+      component.step.set(2);
+      type('awardingOrganization', 'Міністерство освіти');
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+      vi.useRealTimers();
+
+      expect(shown('award-organization')).toBe(true);
+      expect(shown('category-suggestion-13')).toBe(true);
+    });
+
+    it('ac12_2_enter_before_the_last_step_moves_on_instead_of_saving', async () => {
+      await open(null);
+      type('titleUk', 'Грамота');
+
+      component.enter();
+      await settle();
+
+      expect(component.step()).toBe(2);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('ac12_5_a_wide_screen_keeps_the_single_page', async () => {
+      narrow = false;
+      await open(null);
+
+      expect(shown('award-step')).toBe(false);
+      expect(shown('award-title-uk')).toBe(true);
+      expect(shown('award-organization')).toBe(true);
+      expect(shown('award-url')).toBe(true);
+      expect(shown('award-submit')).toBe(true);
+      expect(shown('award-next')).toBe(false);
+    });
+  });
 });
 
 function emptyForm() {
