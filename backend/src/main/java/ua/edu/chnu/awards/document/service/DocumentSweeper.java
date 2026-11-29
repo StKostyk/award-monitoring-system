@@ -35,11 +35,11 @@ public class DocumentSweeper implements CatchUpJob {
     private final Clock clock;
 
     /**
-     * One sweep, on {@code app.documents.sweep-cron} (daily at 03:30 by default).
+     * One sweep, on {@code app.documents.sweep-cron} (daily at 04:30 Kyiv time by default, outside the clock change).
      *
      * @return how many objects were removed
      */
-    @Scheduled(cron = "${app.documents.sweep-cron:0 30 3 * * *}")
+    @Scheduled(cron = "${app.documents.sweep-cron:0 30 4 * * *}", zone = "Europe/Kyiv")
     public int sweep() {
         Instant cutoff = clock.instant().minus(properties.sweepAge());
         try {

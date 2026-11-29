@@ -29,7 +29,13 @@ import { DocumentsService } from '../../awards/award-documents/documents.service
 import { AwardsService } from '../../awards/awards.service';
 import { DecisionDialogData } from '../decision-dialog/decision-dialog.component';
 import { HeldDecisionService, ReturnedDecision } from '../held-decision.service';
-import { BatchItemResult, NO_REVIEW_FILTERS, ReviewItem, ReviewsService } from '../reviews.service';
+import {
+  BatchItemResult,
+  DecisionOutcome,
+  NO_REVIEW_FILTERS,
+  ReviewItem,
+  ReviewsService,
+} from '../reviews.service';
 import { ReviewsActions } from '../store/reviews.actions';
 import { reviewsFeature } from '../store/reviews.feature';
 import { ReviewListComponent } from './review-list.component';
@@ -125,6 +131,7 @@ describe('ReviewListComponent', () => {
   const held = {
     heldIds: signal<ReadonlySet<number>>(new Set()),
     returned: new Subject<ReturnedDecision>(),
+    sent: new Subject<DecisionOutcome>(),
     hold: vi.fn(),
   };
   const organizations = {
@@ -190,6 +197,9 @@ describe('ReviewListComponent', () => {
     wide.next({ matches: true, breakpoints: {} });
     reviews.decideBatch.mockReset();
     reviews.item.mockImplementation(() => EMPTY);
+    reviews.returned.mockImplementation(() =>
+      of({ content: [], totalElements: 3, totalPages: 3, size: 1, number: 0 }),
+    );
     dialog.open.mockReset();
   });
 
@@ -521,6 +531,41 @@ describe('ReviewListComponent', () => {
     expect(store.dispatch).toHaveBeenLastCalledWith(
       ReviewsActions.pageChanged({ pageIndex: 0, pageSize: expect.any(Number) as number }),
     );
+  });
+
+  it('9_2_13_ac1_a_sent_decision_reads_the_rework_count_again', async () => {
+    await create();
+    expect(text('review-tab-rework-count')).toBe('3');
+    reviews.returned.mockReturnValue(
+      of({ content: [], totalElements: 4, totalPages: 4, size: 1, number: 0 }),
+    );
+
+    held.sent.next({
+      awardId: 6,
+      status: 'PENDING',
+      requestStatus: 'RETURNED',
+      level: 'FACULTY_SECRETARY',
+      requestVersion: 2,
+    });
+    fixture.detectChanges();
+
+    expect(text('review-tab-rework-count')).toBe('4');
+  });
+
+  it('9_2_13_ac1_a_batch_reads_the_rework_count_again', async () => {
+    await create();
+    load([reviewItem()]);
+    reviews.returned.mockReturnValue(
+      of({ content: [], totalElements: 4, totalPages: 4, size: 1, number: 0 }),
+    );
+    reviews.decideBatch.mockReturnValue(of([{ awardId: 5, outcome: 'DONE' }]));
+    confirmWith();
+    tick('batch-select');
+
+    element().querySelector<HTMLElement>('[data-testid="batch-approve"]')?.click();
+    fixture.detectChanges();
+
+    expect(text('review-tab-rework-count')).toBe('4');
   });
 
   it('ac1_3_shows_the_empty_queue', async () => {

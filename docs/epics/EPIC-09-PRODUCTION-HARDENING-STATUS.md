@@ -117,6 +117,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6g | 9.3.23 Faster first visit after sign-in on phones | 9.3 | 5 | SCRUM-201 | #555 | no | Done |
 | 6h | 9.7.14 Onboarding tour tailored per role | 9.7 | 3 | SCRUM-202 | #558 | no | Done |
 | 6i | 9.2.12 Award form in steps on phones | 9.2 | 5 | SCRUM-136 | #381 | no | Done |
+| 6j | 9.2.13 Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 9.2 | 2 | SCRUM-203 | #563 | no | In review |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.

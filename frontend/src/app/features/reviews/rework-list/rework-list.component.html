@@ -75,6 +75,13 @@
         {{ 'reviews.back' | transloco }}
       </button>
     }
+    @if (gone()) {
+      <app-empty-state
+        icon="check-check"
+        [text]="'reviews.rework.gone' | transloco"
+        data-testid="rework-gone"
+      />
+    }
     @if (current(); as item) {
       <app-pane icon="file-text" [heading]="title(item)" data-testid="rework-card">
         <p class="rework__hint">{{ 'reviews.rework.hint' | transloco }}</p>

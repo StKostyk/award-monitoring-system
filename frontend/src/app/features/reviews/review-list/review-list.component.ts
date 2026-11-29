@@ -196,6 +196,7 @@ export class ReviewListComponent implements OnInit {
 
   constructor() {
     this.heldDecisions.returned.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+    this.heldDecisions.sent.pipe(takeUntilDestroyed()).subscribe(() => this.readReworkCount());
     watchLeftSelection(
       {
         selectedId: this.selectedId,
@@ -222,10 +223,7 @@ export class ReviewListComponent implements OnInit {
       next: (lists) => this.units.set(this.inScope(lists.flat())),
       error: () => this.units.set([]),
     });
-    this.reviews.returned(0, 1).subscribe({
-      next: (page) => this.reworkCount.set(page.totalElements),
-      error: () => this.reworkCount.set(null),
-    });
+    this.readReworkCount();
   }
 
   /**
@@ -393,9 +391,19 @@ export class ReviewListComponent implements OnInit {
       this.select(null);
     }
     this.store.dispatch(ReviewsActions.itemsDecided({ awardIds: done }));
+    if (done.length > 0) {
+      this.readReworkCount();
+    }
     if (failed.length > 0) {
       this.refresh();
     }
+  }
+
+  private readReworkCount(): void {
+    this.reviews.returned(0, 1).subscribe({
+      next: (page) => this.reworkCount.set(page.totalElements),
+      error: () => this.reworkCount.set(null),
+    });
   }
 
   private openTab(tab: string | null): void {
