@@ -38,7 +38,7 @@ function saved(page: Page): Promise<unknown> {
   return page.waitForResponse(
     (response) =>
       response.url().endsWith('/users/me/dashboard-preferences') &&
-      response.request().method() === 'PUT' &&
+      response.request().method() === 'PATCH' &&
       response.ok(),
   );
 }

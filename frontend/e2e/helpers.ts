@@ -325,14 +325,25 @@ export function expireOpenRequests(condition: string): void {
 
 /**
  * Answers the page's preference requests in the browser, starting from the system scheme and no layouts and keeping
- * the last save for the next read, so that a test on a shared seed account can switch the scheme without storing it
+ * each change for the next read, so that a test on a shared seed account can switch the scheme without storing it
  * for the other tests.
  */
 export async function keepPreferencesLocal(page: Page): Promise<void> {
-  let stored: unknown = { colorScheme: 'SYSTEM', layouts: {} };
+  const stored = { colorScheme: 'SYSTEM', layouts: {} as Record<string, unknown> };
   await page.route('**/users/me/dashboard-preferences', (route) => {
-    if (route.request().method() === 'PUT') {
-      stored = route.request().postDataJSON();
+    if (route.request().method() === 'PATCH') {
+      const change = route.request().postDataJSON() as {
+        colorScheme?: string;
+        layouts?: Record<string, unknown>;
+      };
+      stored.colorScheme = change.colorScheme ?? stored.colorScheme;
+      for (const [dashboard, layout] of Object.entries(change.layouts ?? {})) {
+        if (layout === null) {
+          delete stored.layouts[dashboard];
+        } else {
+          stored.layouts[dashboard] = layout;
+        }
+      }
     }
     return route.fulfill({ json: stored });
   });

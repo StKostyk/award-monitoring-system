@@ -94,6 +94,29 @@ class DashboardPreferenceQueriesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void ac1_aMergeWithoutARowInsertsTheSchemeOrTheSystemOne() {
+        assertThat(queries.merge(personId, null, Map.of(), List.of("MY_AWARDS")))
+            .isEqualTo(new DashboardPreferences("SYSTEM", Map.of()));
+    }
+
+    @Test
+    void ac1_ac2_aMergeChangesOnlyTheFieldsItNames() {
+        DashboardLayout fame = new DashboardLayout(List.of("TOP"), List.of());
+        DashboardLayout mine = new DashboardLayout(List.of("RANK"), List.of("KPI"));
+        queries.save(personId, new DashboardPreferences("LIGHT", Map.of("MY_AWARDS", mine, "HALL_OF_FAME", fame)));
+
+        assertThat(queries.merge(personId, "DARK", Map.of(), List.of()))
+            .isEqualTo(new DashboardPreferences("DARK", Map.of("MY_AWARDS", mine, "HALL_OF_FAME", fame)));
+
+        DashboardLayout moved = new DashboardLayout(List.of("KPI", "RANK"), List.of());
+        DashboardPreferences merged = queries.merge(personId, null, Map.of("MY_AWARDS", moved),
+            List.of("HALL_OF_FAME"));
+
+        assertThat(merged).isEqualTo(new DashboardPreferences("DARK", Map.of("MY_AWARDS", moved)));
+        assertThat(queries.find(personId)).contains(merged);
+    }
+
+    @Test
     void ac1_4_theDatabaseRejectsAnUnknownScheme() {
         assertThatThrownBy(() -> jdbc.update("insert into dashboard_preferences (user_id, color_scheme) "
             + "values (?, 'BLUE')", personId)).isInstanceOf(DataIntegrityViolationException.class);

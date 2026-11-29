@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -16,6 +18,8 @@ import { PreferencesActions } from './preferences.actions';
 import { PreferencesEffects } from './preferences.effects';
 import { PreferencesState, initialState, preferencesFeature } from './preferences.feature';
 
+const SCHEME_FAILED = 'Не вдалося зберегти тему';
+
 const STORED: DashboardPreferences = {
   colorScheme: 'DARK',
   layouts: { MY_AWARDS: { order: ['RANK'], hidden: ['KPI'] } },
@@ -26,16 +30,25 @@ describe('PreferencesEffects', () => {
   let effects: PreferencesEffects;
   let store: MockStore;
   const profile = signal<UserProfile | null>(null);
-  const api = { read: vi.fn(), save: vi.fn() };
+  const api = { read: vi.fn(), change: vi.fn() };
   const scheme = { use: vi.fn() };
+  const snackBar = { open: vi.fn() };
 
   beforeEach(() => {
     actions$ = new Subject<Action>();
     profile.set(null);
     api.read.mockReset().mockReturnValue(of(STORED));
-    api.save.mockReset().mockImplementation((value: DashboardPreferences) => of(value));
+    api.change.mockReset().mockReturnValue(of({ colorScheme: 'LIGHT', layouts: STORED.layouts }));
+    snackBar.open.mockReset();
     scheme.use.mockReset();
     TestBed.configureTestingModule({
+      imports: [
+        TranslocoTestingModule.forRoot({
+          langs: { uk: { app: { scheme: { saveFailed: SCHEME_FAILED } } } },
+          translocoConfig: { availableLangs: ['uk'], defaultLang: 'uk' },
+          preloadLangs: true,
+        }),
+      ],
       providers: [
         PreferencesEffects,
         provideMockActions(() => actions$),
@@ -43,6 +56,7 @@ describe('PreferencesEffects', () => {
         { provide: PreferencesService, useValue: api },
         { provide: ColorSchemeService, useValue: scheme },
         { provide: AuthService, useValue: { profile } },
+        { provide: MatSnackBar, useValue: snackBar },
       ],
     });
     effects = TestBed.inject(PreferencesEffects);
@@ -90,16 +104,36 @@ describe('PreferencesEffects', () => {
     expect(scheme.use).toHaveBeenCalledWith('dark');
   });
 
-  it('ac1_1_applies_a_picked_scheme_and_stores_it_with_every_layout', async () => {
+  it('ac1_applies_a_picked_scheme_and_saves_only_the_scheme', async () => {
     effects.applyPicked$.subscribe();
     withState({ status: 'loaded', colorScheme: 'LIGHT', layouts: STORED.layouts });
     const saved = firstValueFrom(effects.save$);
     actions$.next(PreferencesActions.schemePicked({ scheme: 'light' }));
 
     expect(scheme.use).toHaveBeenCalledWith('light');
+    expect(api.change).toHaveBeenCalledWith({ colorScheme: 'LIGHT' });
     expect(await saved).toEqual(
-      PreferencesActions.saved({ preferences: { colorScheme: 'LIGHT', layouts: STORED.layouts } }),
+      PreferencesActions.saved({
+        preferences: { colorScheme: 'LIGHT', layouts: STORED.layouts },
+        field: 'SCHEME',
+      }),
     );
+  });
+
+  it('ac2_saves_only_the_changed_dashboard_and_null_for_a_reset', async () => {
+    withState({ status: 'loaded' });
+    const layout = { order: ['TOP'], hidden: [] };
+    const first = firstValueFrom(effects.save$);
+    actions$.next(PreferencesActions.layoutChanged({ dashboard: 'HALL_OF_FAME', layout }));
+    await first;
+    const second = firstValueFrom(effects.save$);
+    actions$.next(PreferencesActions.layoutChanged({ dashboard: 'MY_AWARDS', layout: null }));
+    await second;
+
+    expect(api.change.mock.calls).toEqual([
+      [{ layouts: { HALL_OF_FAME: layout } }],
+      [{ layouts: { MY_AWARDS: null } }],
+    ]);
   });
 
   it('ac1_2_keeps_a_scheme_in_the_browser_only_while_signed_out', () => {
@@ -107,13 +141,13 @@ describe('PreferencesEffects', () => {
     effects.save$.subscribe((action) => results.push(action));
     actions$.next(PreferencesActions.schemePicked({ scheme: 'dark' }));
 
-    expect(api.save).not.toHaveBeenCalled();
+    expect(api.change).not.toHaveBeenCalled();
     expect(results).toEqual([]);
   });
 
-  it('ac1_3_reports_a_failed_save', async () => {
+  it('ac3_reports_a_failed_layout_save_without_a_scheme_notice', async () => {
     withState({ status: 'loaded' });
-    api.save.mockReturnValue(
+    api.change.mockReturnValue(
       throwError(
         () =>
           new HttpErrorResponse({
@@ -125,12 +159,42 @@ describe('PreferencesEffects', () => {
     const failed = firstValueFrom(effects.save$);
     actions$.next(PreferencesActions.layoutChanged({ dashboard: 'MY_AWARDS', layout: null }));
 
-    expect(await failed).toEqual(PreferencesActions.saveFailed({ problem: 'invalid-parameter' }));
+    expect(await failed).toEqual(
+      PreferencesActions.saveFailed({ problem: 'invalid-parameter', field: 'MY_AWARDS' }),
+    );
+  });
+
+  it('ac3_restores_the_saved_scheme_and_tells_the_user_when_its_save_fails', async () => {
+    effects.applyConfirmed$.subscribe();
+    withState({ status: 'loaded', colorScheme: 'DARK' });
+    api.change.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const failed = firstValueFrom(effects.save$);
+    actions$.next(PreferencesActions.schemePicked({ scheme: 'light' }));
+    const action = await failed;
+    actions$.next(action);
+
+    expect(action).toEqual(PreferencesActions.saveFailed({ problem: 'network', field: 'SCHEME' }));
+    expect(scheme.use).toHaveBeenLastCalledWith('dark');
+    expect(snackBar.open).toHaveBeenCalledExactlyOnceWith(SCHEME_FAILED, undefined, {
+      duration: 8000,
+    });
+  });
+
+  it('ac3_a_layout_answer_applies_the_confirmed_scheme_without_a_notice', () => {
+    effects.applyConfirmed$.subscribe();
+    withState({ status: 'loaded', colorScheme: 'LIGHT' });
+    actions$.next(PreferencesActions.saveFailed({ problem: 'unknown', field: 'MY_AWARDS' }));
+    actions$.next(PreferencesActions.saved({ preferences: STORED, field: 'HALL_OF_FAME' }));
+
+    expect(scheme.use).toHaveBeenCalledTimes(2);
+    expect(scheme.use).toHaveBeenCalledWith('light');
+    expect(snackBar.open).not.toHaveBeenCalled();
   });
 });
 
 describe('preferencesFeature', () => {
   const reducer = preferencesFeature.reducer;
+  const fame = { order: ['TOP'], hidden: [] };
 
   it('ac1_3_keeps_the_loaded_preferences_and_the_changed_layouts', () => {
     const loading = reducer(initialState, PreferencesActions.signedIn());
@@ -151,10 +215,7 @@ describe('preferencesFeature', () => {
 
     const moved = reducer(
       picked,
-      PreferencesActions.layoutChanged({
-        dashboard: 'HALL_OF_FAME',
-        layout: { order: ['TOP'], hidden: [] },
-      }),
+      PreferencesActions.layoutChanged({ dashboard: 'HALL_OF_FAME', layout: fame }),
     );
 
     expect(Object.keys(moved.layouts)).toEqual(['MY_AWARDS', 'HALL_OF_FAME']);
@@ -164,16 +225,77 @@ describe('preferencesFeature', () => {
       PreferencesActions.layoutChanged({ dashboard: 'MY_AWARDS', layout: null }),
     );
 
-    expect(reset.layouts).toEqual({ HALL_OF_FAME: { order: ['TOP'], hidden: [] } });
+    expect(reset.layouts).toEqual({ HALL_OF_FAME: fame });
+    expect(reset.pending).toEqual({ SCHEME: 1, HALL_OF_FAME: 1, MY_AWARDS: 1 });
+    expect(reducer(reset, PreferencesActions.loadFailed()).status).toBe('failed');
+    expect(reducer(reset, PreferencesActions.signedOut())).toEqual(initialState);
+  });
 
-    const failed = reducer(reset, PreferencesActions.saveFailed({ problem: 'unknown' }));
+  it('ac3_a_failed_save_rolls_back_only_its_field_and_keeps_the_queued_edits', () => {
+    const loaded = reducer(initialState, PreferencesActions.loaded({ preferences: STORED }));
+    const edited = [
+      PreferencesActions.schemePicked({ scheme: 'light' }),
+      PreferencesActions.layoutChanged({ dashboard: 'MY_AWARDS', layout: null }),
+      PreferencesActions.layoutChanged({ dashboard: 'HALL_OF_FAME', layout: fame }),
+    ].reduce(reducer, loaded);
 
-    expect(failed.saveProblem).toBe('unknown');
-    expect(
-      reducer(failed, PreferencesActions.saved({ preferences: STORED })).saveProblem,
-    ).toBeNull();
-    expect(reducer(failed, PreferencesActions.loadFailed()).status).toBe('failed');
-    expect(reducer(failed, PreferencesActions.signedOut())).toEqual(initialState);
+    const schemeFailed = reducer(
+      edited,
+      PreferencesActions.saveFailed({ problem: 'network', field: 'SCHEME' }),
+    );
+
+    expect(schemeFailed).toMatchObject({
+      colorScheme: 'DARK',
+      layouts: { HALL_OF_FAME: fame },
+      saveProblem: null,
+    });
+
+    const layoutFailed = reducer(
+      schemeFailed,
+      PreferencesActions.saveFailed({ problem: 'network', field: 'MY_AWARDS' }),
+    );
+
+    expect(layoutFailed).toMatchObject({
+      layouts: { MY_AWARDS: STORED.layouts.MY_AWARDS, HALL_OF_FAME: fame },
+      saveProblem: 'network',
+    });
+
+    const confirmed = reducer(
+      layoutFailed,
+      PreferencesActions.saved({
+        preferences: { colorScheme: 'DARK', layouts: { ...STORED.layouts, HALL_OF_FAME: fame } },
+        field: 'HALL_OF_FAME',
+      }),
+    );
+
+    expect(confirmed).toMatchObject({
+      layouts: { ...STORED.layouts, HALL_OF_FAME: fame },
+      pending: {},
+      saveProblem: null,
+    });
+  });
+
+  it('ac1_a_confirmed_save_brings_in_the_fields_of_another_device_but_keeps_a_pending_edit', () => {
+    const loaded = reducer(initialState, PreferencesActions.loaded({ preferences: STORED }));
+    const edited = [
+      PreferencesActions.schemePicked({ scheme: 'light' }),
+      PreferencesActions.schemePicked({ scheme: 'system' }),
+    ].reduce(reducer, loaded);
+
+    const first = reducer(
+      edited,
+      PreferencesActions.saved({
+        preferences: { colorScheme: 'LIGHT', layouts: { HALL_OF_FAME: fame } },
+        field: 'SCHEME',
+      }),
+    );
+
+    expect(first).toMatchObject({
+      colorScheme: 'SYSTEM',
+      layouts: { HALL_OF_FAME: fame },
+      pending: { SCHEME: 1 },
+    });
+    expect(first.layouts.MY_AWARDS).toBeUndefined();
   });
 });
 

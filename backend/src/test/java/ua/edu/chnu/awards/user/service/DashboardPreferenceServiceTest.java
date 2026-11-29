@@ -139,6 +139,43 @@ class DashboardPreferenceServiceTest {
         assertThat(Dashboard.MY_AWARDS.holds(null)).isFalse();
     }
 
+    @Test
+    void ac1_aSchemeChangePassesNoLayout() {
+        DashboardPreferences merged = new DashboardPreferences("DARK",
+            Map.of("MY_AWARDS", new DashboardLayout(List.of("RANK"), List.of())));
+        when(queries.merge(5L, "DARK", Map.of(), List.of())).thenReturn(merged);
+
+        assertThat(service.change(5L, new DashboardPreferences("DARK", null))).isEqualTo(merged);
+    }
+
+    @Test
+    void ac2_aLayoutChangeKeepsTheSchemeAndSplitsSetFromReset() {
+        Map<String, DashboardLayout> change = new HashMap<>();
+        change.put("HALL_OF_FAME", new DashboardLayout(List.of("TOP"), null));
+        change.put("MY_AWARDS", null);
+        DashboardPreferences merged = new DashboardPreferences("LIGHT", Map.of());
+        when(queries.merge(5L, null, Map.of("HALL_OF_FAME", new DashboardLayout(List.of("TOP"), List.of())),
+            List.of("MY_AWARDS"))).thenReturn(merged);
+
+        assertThat(service.change(5L, new DashboardPreferences(null, change))).isEqualTo(merged);
+    }
+
+    @Test
+    void ac2_aChangeIsValidatedLikeAReplacement() {
+        assertThatThrownBy(() -> service.change(5L, new DashboardPreferences("BLUE", null)))
+            .isInstanceOfSatisfying(ApiProblemException.class, problem ->
+                assertThat(problem.toProblem().getProperties()).containsEntry("parameter", "colorScheme"));
+        Map<String, DashboardLayout> unknown = new HashMap<>();
+        unknown.put("ADMIN", null);
+        assertThatThrownBy(() -> service.change(5L, new DashboardPreferences(null, unknown)))
+            .isInstanceOfSatisfying(ApiProblemException.class, problem ->
+                assertThat(problem.toProblem().getProperties()).containsEntry("parameter", "layouts"));
+        assertThatThrownBy(() -> service.change(5L, new DashboardPreferences(null,
+            Map.of("COMMAND_CENTRE", new DashboardLayout(List.of("TOP", "TOP"), List.of())))))
+            .isInstanceOf(ApiProblemException.class);
+        verify(queries, never()).merge(anyLong(), any(), any(), any());
+    }
+
     private void assertRejected(DashboardPreferences request, String field) {
         assertThatThrownBy(() -> service.update(5L, request))
             .isInstanceOfSatisfying(ApiProblemException.class, problem -> {
