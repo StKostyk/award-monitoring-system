@@ -328,7 +328,9 @@ Preconditions: `docker compose up -d --build` from the branch with the dev seed 
 accounts `rector`, `dean.fmi`, `secretary.fmi`, `lecturer.fmi`, `employee.fmi` (approved awards), `e2e.employee`
 (none), `admin`, `gdpr` with the seed password; Mailpit at `http://localhost:8025`; Chrome at `http://localhost` and a second browser profile; a
 department of the Faculty of Mathematics and Informatics with no award in the current year (the seed's `NO_AWARDS`
-highlight on `/analytics/units/{fmi}`; if none, return its only current-year award first).
+highlight on `/analytics/units/{fmi}`; if none, insert an empty department under the faculty with psql, register
+one member in it, and restart `award-backend` and then `award-frontend` so the organisation tree and the proxy pick
+it up). Each reminder step (37, 38, 41) needs its own such department, since a reminder blocks it for 7 days.
 
 1. Sign in as `rector`, open `/`. Expected: redirect to `/hall-of-fame`, university numbers, K1 with delta against the
    same months of last year, naming the months and this year's count for them («N за січень–<last complete month>
@@ -480,6 +482,20 @@ Compose stack of `develop` at e26580c (includes 9.4.8), dev seed, step 31 only. 
 | Step | Result | Evidence |
 |---|---|---|
 | 31 | PASS | employee.fmi: sign-in lands on /dashboard, no nav-home, approved awards 2020-2026 on the page; from /achievements the side-menu logo (link «ChNU Awards», href /) opens /dashboard. dean.fmi: sign-in lands on /hall-of-fame, no nav-home, the logo from /achievements opens /hall-of-fame |
+
+### Run 2026-11-29
+
+Compose stack from feature/SCRUM-204-preferences-per-field 51e954a with APP_EVENTS_RETRY_INTERVAL/AFTER=PT1M; empty departments RUNA/RUNB/RUNC (100-102, FMI) with members run94a/b/c created for 37, 38 and 41 (every seed department of FMI has awards this year); backend restarted once to load them. Result: 7 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 35 | PASS | two contexts as lecturer.fmi on /dashboard: first moved LATEST up, PATCH {layouts} 200; stale second picked Темна, PATCH body {colorScheme: DARK} only, 200; first reloaded: LATEST before IN_PROGRESS kept, html data-color-scheme=dark |
+| 36 | PASS | lecturer.fmi offline, hid RANK, «Готово»: alert «Не вдалося зберегти налаштування дашборду; повернуто останній збережений вигляд…», RANK back; offline scheme pick: snack bar «Не вдалося зберегти тему…», theme stayed dark; online Світла sent {colorScheme: LIGHT} 200, after reload RANK shown and LATEST order kept, theme light |
+| 37 | PASS | secretary.fmi, RUNA (dept 100): first «Надіслати» reached the server (202) but the answer was dropped (route abort): dialog problem «Немає зʼєднання із сервером. Спробуйте ще раз.»; second press 409, dialog closed, card «Нагадано 29.11.2026»; Mailpit one mail to run94a 22:50:09 |
+| 38 | PASS | secretary.fmi, two tabs on /command-centre, RUNB (dept 101) dialog open in both: first send 202 and closed, second send 409 and closed with the card «Нагадано 29.11.2026»; Mailpit one mail to run94b |
+| 39 | PASS | signed out: http://localhost/command-centre → sign-in as secretary.fmi → /command-centre «Командний центр»; /hall-of-fame → sign-in as employee.fmi → /forbidden «Доступ заборонено» |
+| 40 | PASS | employee.fmi: five text exports through the API 200, sixth 429 at 22:51:29; «Експорт для резюме» → «Текст» in the app: 429, alert «Не вдалося експортувати список.», button enabled; after the minute the same choice 200 and downloaded awards-cv-2026-11-29.txt |
+| 41 | PASS | Mailpit stopped, secretary.fmi reminded RUNC (dept 102, run94c) 22:46:30: 202 at once; log 20:46:42Z ERROR «Нагадування про нагороди / Awards reminder … was not delivered»; Mailpit started 22:47:42, the retry delivered one mail 22:48:40 naming the department, 2026 and the sender; card «Нагадано 29.11.2026»; PT1M retry settings |
 
 ## 11. Risks
 
