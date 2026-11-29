@@ -150,9 +150,22 @@ test.describe('command centre', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByTestId('reminder-recipient').click();
     await page.getByRole('option', { name: new RegExp(`^${lastName} `) }).click();
-    const sent = page.waitForResponse((response) => response.url().endsWith('/reminders'));
+    let accepted = 0;
+    await page.route(
+      '**/reminders',
+      async (route) => {
+        accepted = (await route.fetch()).status();
+        await route.abort('connectionreset');
+      },
+      { times: 1 },
+    );
     await dialog.getByTestId('reminder-send').click();
-    expect((await sent).status()).toBe(202);
+    await expect(dialog.getByTestId('reminder-problem')).toBeVisible();
+    expect(accepted).toBe(202);
+
+    const repeated = page.waitForResponse((response) => response.url().endsWith('/reminders'));
+    await dialog.getByTestId('reminder-send').click();
+    expect((await repeated).status()).toBe(409);
     await expect(dialog).toHaveCount(0);
     await expect(remind).toBeDisabled();
     await expect(remind).toContainText('Нагадано');
