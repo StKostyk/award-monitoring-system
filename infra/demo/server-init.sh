@@ -44,3 +44,11 @@ echo '__DEPLOY_PUBKEY__' > /home/deploy/.ssh/authorized_keys
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 600 /home/deploy/.ssh/authorized_keys
 install -d -m 750 -o deploy -g deploy /opt/award
+
+# dc: the Compose call of the deploy job (both files, both env files) from any directory, shell or sudo
+cat > /usr/local/bin/dc <<'DC'
+#!/bin/sh
+cd /opt/award && exec docker compose -f docker-compose.yaml -f docker-compose.prod.yml \
+  --env-file .env.prod --env-file .env.release "$@"
+DC
+chmod 755 /usr/local/bin/dc

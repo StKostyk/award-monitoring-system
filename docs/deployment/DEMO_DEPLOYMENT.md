@@ -181,10 +181,12 @@ aws budgets create-budget --account-id <account> --budget '{"BudgetName":"award-
 `aws ec2 get-console-output --instance-id <id> --latest`. `.env.prod` goes to `/opt/award` with mode 600, and the GHCR
 token goes in on standard input: `docker login ghcr.io -u <github-user> --password-stdin` as `deploy`.
 
-**Commands on the server.** In `/opt/award` every Compose call names both files and both env files, as the deploy
-job does:
-`dc="docker compose -f docker-compose.yaml -f docker-compose.prod.yml --env-file .env.prod --env-file .env.release"`,
-then `sudo $dc ps`, `sudo $dc start app backup` and so on. A bare `docker compose` reads only `docker-compose.yaml`:
+**Commands on the server.** Every Compose call names both files and both env files, as the deploy job does.
+`server-init.sh` installs `/usr/local/bin/dc`, which changes to `/opt/award` and runs `docker compose -f
+docker-compose.yaml -f docker-compose.prod.yml --env-file .env.prod --env-file .env.release` with the given
+arguments: `sudo dc ps`, `sudo dc start app backup` and so on, in an interactive session, a one-line SSH command or
+under `sudo` (relative paths in the arguments are relative to `/opt/award`). A bare `docker compose` reads only
+`docker-compose.yaml`:
 it knows no `backup` or `caddy` and refuses `start app` or `start frontend` with "missing dependency mailpit"
 (checked with `--dry-run` on 2026-11-28). From the workstation, `tools/demo-ssh.ps1 '<command>'` runs a command as
 root in `/opt/award` and `tools/demo-db.ps1 '<sql>'` (or `-File`) runs SQL in `award-postgres`.
@@ -270,7 +272,10 @@ uploads `db-<T>.dump.age` (`pg_dump -Fc`), then `documents-<T>.tar.age` (every o
 through the MinIO API with the backend's own account), then `manifest-<T>.json` (sizes, SHA-256 of both files,
 counts of users, awards and objects, the backend image). Both files are encrypted with `age` to a public key; the
 server cannot read them. A run that fails at any point uploads no manifest. The health check turns `unhealthy` when
-no run succeeded in the last 26 hours (`docker compose ps backup`).
+no run succeeded in the last 26 hours (`docker compose ps backup`). The time of the last success and the run lock
+live on the volume `backup_state` (`/var/lib/backup`): every deploy recreates the container, since the manifest
+records the backend image, and the health check still measures from the last success; a restore container mounts the
+same volume and refuses to start while the service is running a backup.
 
 | Variable | Server | Rehearsal |
 |---|---|---|
@@ -320,7 +325,7 @@ at most 14 days after the nightly job removed it. A restored database may hold e
 its dump; with `app.jobs.catch-up-on-start` (on in the `production` profile) the backend runs the erasure job, the
 retention job and the document sweep one minute after every start, so they are carried out before the next night.
 
-**Restore** (`P` as in section 2; on the server `P="sudo $dc"` with `dc` as in section 3):
+**Restore** (`P` as in section 2; on the server `P="sudo dc"`, section 3):
 
 ```bash
 $P exec backup rclone lsf s3:<bucket> | grep manifest     # pick the time T

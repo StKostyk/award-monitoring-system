@@ -68,7 +68,6 @@ run() {
     "$stamp" "${BACKUP_IMAGE_TAG:-unknown}" "$(entry "$db")" "$(entry "$documents")" "$users" "$awards" \
     "$objects" | jq . > "$WORK/$manifest"
   upload "$manifest"
-  mkdir -p "$STATE"
   date +%s > "$STATE/last-success"
   echo "backup: $stamp written ($users users, $awards awards, $objects objects)"
   prune

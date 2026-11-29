@@ -150,6 +150,10 @@ services:
       RCLONE_CONFIG_S3_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_S3_SECRET_ACCESS_KEY:?set RCLONE_CONFIG_S3_SECRET_ACCESS_KEY}
     tmpfs:
       - /tmp:size=768m,mode=1777
+    # Kept across the recreation a deploy causes: the health check reads the last success, and the restore
+    # container shares the run lock
+    volumes:
+      - backup_state:/var/lib/backup
     depends_on:
       postgres:
         condition: service_healthy
@@ -212,6 +216,8 @@ volumes:
   caddy_data:
     driver: local
   caddy_config:
+    driver: local
+  backup_state:
     driver: local
 
 networks:

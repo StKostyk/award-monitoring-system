@@ -133,15 +133,15 @@ public class MailDelivery {
                 return;
             } catch (MailException e) {
                 last = e;
-                log.warn("Email '{}' to {} failed (attempt {} of {}): {}", subject, to, attempt, ATTEMPTS,
-                    e.getMessage());
+                log.warn("Email '{}' to {} recipient(s) failed (attempt {} of {}): {}", subject, reachable.size(),
+                    attempt, ATTEMPTS, e.getMessage());
                 if (attempt < ATTEMPTS) {
                     pause.accept(PAUSE_MS[attempt - 1]);
                 }
             }
         }
-        log.error("Email '{}' to {} was not delivered", subject, to);
-        throw new MailNotDeliveredException(subject, to, last);
+        log.error("Email '{}' to {} recipient(s) was not delivered", subject, reachable.size());
+        throw new MailNotDeliveredException(subject, reachable, last);
     }
 
     private static boolean isReachable(String address) {

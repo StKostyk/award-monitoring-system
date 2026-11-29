@@ -11,7 +11,7 @@
 | Feature | Status | Started | Done |
 |---------|--------|---------|------|
 | 9.1 Security hardening (tokens hashed at rest, rate limits by account and address; backend-for-frontend as a stretch) | PRD approved 2026-10-29 ([PRD](../features/epic-09/feature-9.1-security-hardening.md)) | - | - |
-| 9.2 Demo deployment and operations (Lighthouse 90 on the signed-in pages, nightly backups, deploy job, AWS EC2 server, award form in steps on phones) | PRD approved 2026-11-10 ([PRD](../features/epic-09/feature-9.2-demo-deployment.md)) | 2026-10-29 | - |
+| 9.2 Demo deployment and operations (Lighthouse 90 on the signed-in pages, nightly backups, deploy job, AWS EC2 server, award form in steps on phones) | Done 2026-11-29 ([PRD](../features/epic-09/feature-9.2-demo-deployment.md), §13) | 2026-10-29 | 2026-11-29 |
 | 9.3 New look (burgundy and cream light, Aurora dark, Manrope and Onest, Lucide icons, shell with command palette, review queue with undo, every screen restyled) | Done 2026-11-16: 7 planned stories and 5 fixes, 41 points; manual run of §10 34 steps, the three failed steps fixed in 9.3.14, 9.3.21 and 9.3.22 ([PRD](../features/epic-09/feature-9.3-new-look.md)) | 2026-11-15 | 2026-11-16 |
 | 9.4 Dashboards and widget layout (scheme and layout on the account, widget kit, Hall of Fame, «Мої нагороди» with the CV export, Command centre with the department reminder) | PRD approved 2026-11-17, 23 points ([PRD](../features/epic-09/feature-9.4-dashboards.md)) | - | - |
 | 9.5 Page layouts (page kit, My dashboard and unit analytics split, Achievements story feed, Users and Reviews with the item beside the list, university bento, Compliance and delegations split) | Done 2026-11-22: 7 planned stories and 3 fixes, 36 points; manual run of §10 30 steps, the three failed steps fixed in 9.5.8, 9.5.9 and 9.5.10 and passed in the rerun of 2026-11-22 ([PRD](../features/epic-09/feature-9.5-page-layouts.md)) | 2026-11-20 | 2026-11-22 |
@@ -21,8 +21,9 @@
 ## Current focus
 
 Feature 9.7 Done 2026-11-25 (SCRUM-181 to SCRUM-193; manual run 48 of 49, step 41 accepted on e2e). Feature 9.6
-Done 2026-11-26 (SCRUM-174 to SCRUM-180; manual run 26 of 27, step 25 accepted on a unit spec). Next: the 9.4
-close-out and the demo server 9.2.4 (SCRUM-134).
+Done 2026-11-26 (SCRUM-174 to SCRUM-180; manual run 26 of 27, step 25 accepted on a unit spec). Feature 9.2 Done
+2026-11-29 (13 stories, SCRUM-131 to SCRUM-200 and SCRUM-136; every manual step run). Next: the release to `main`,
+then the 9.4 close-out.
 
 ## Scope
 
@@ -115,7 +116,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6f | 9.2.11 Sender display name in outgoing mail | 9.2 | 1 | SCRUM-200 | #553 | no | Done |
 | 6g | 9.3.23 Faster first visit after sign-in on phones | 9.3 | 5 | SCRUM-201 | #555 | no | Done |
 | 6h | 9.7.14 Onboarding tour tailored per role | 9.7 | 3 | SCRUM-202 | #558 | no | Done |
-| 6i | 9.2.12 Award form in steps on phones | 9.2 | 5 | SCRUM-136 | #381 | no | In review |
+| 6i | 9.2.12 Award form in steps on phones | 9.2 | 5 | SCRUM-136 | #381 | no | Done |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.
@@ -142,6 +143,7 @@ Kickoff defaults, confirmed or changed in the feature PRDs.
 | 2026-11-25 | Feature 9.7 validated: AC-10.1 to 10.3 (9.7.10) written into the PRD from #509; a revoked role signs the holder out, so manual steps 37 and 39 expect the sign-in page; the neutral brand of the interface needs the frontend brand file as well as `APP_BRAND`; one fix story 9.7.13 (SCRUM-193) for user search with decomposed Unicode | Scenario steps follow the security doc and DEMO_DEPLOYMENT; the search gap was confirmed through the API | 9.7 PRD §Validation, §10 Run 2026-11-25, PR #525 |
 | 2026-11-25 | Feature 9.7 Done: 9.7.13 normalises names to NFC in the user and people searches and before the name rules at registration, in the profile and for added people (the rules accept no combining mark, so no stored name needs a migration); manual step 41 accepted on e2e `privacy-notice.spec` ac1_8 | Seed accounts had acknowledged notice 1.1 and consent rows are append-only, so the redirect cannot be walked by hand on the local stack | 9.7 PRD §9.7.13, §Validation, PR #528 |
 | 2026-11-26 | Feature 9.6 validated and Done (manual step 25 accepted on `highlights.component.spec` ac4_5: the seed always gives at least nine university highlights): tests added for AC-1.7 (field label clear of the outline), AC-5.1 (Hall of Fame hero) and AC-7.1 (award facts beside the journey); the deviations of #495-#497 accepted (sparkline on the approved tile only, hero ring of months begun, year widgets paired from 960 px, last channel refused on the client); ACs reworded by 9.7 checked against the merged code | Every AC needs a named test; the 9.7 stories reworked several 9.6 screens after the stories merged | 9.6 PRD §Validation |
+| 2026-11-29 | Feature 9.2 validated and Done: 9.2.12 (SCRUM-136, the award form in steps, planned as 9.2.5) built before the release instead of dropped; the backup state moved to a volume (a deploy recreated the service and reset its health check); mail and lockout logs carry no e-mail address; the demo server gets a `dc` wrapper for Compose; e2e evidence from the CI runs of #560 and the validation PR; `/awards/new` 59 / 74 in Lighthouse, recorded under R-8 | The steps were never dropped by decision, only by a renumbering mix-up; an address in a log outlives the erasure of its account | 9.2 PRD §13, §10 Run 2026-11-29 |
 | 2026-11-17 | Feature 9.4 PRD approved: widget order and visibility only (no free grid); the scheme and layouts in `dashboard_preferences` (V052 drops `hidden_widgets`, export format 1.8); facts generated in the browser; the reminder goes to a colleague the sender picks, once a week per department; CV export as PDF and text; `/` opens the dashboard of the highest role | The cut named on 2026-11-14; no head-of-department data exists; no stored text to translate | 9.4 PRD §7 |
 | 2026-11-14 | The "remind head of department" mail and the CV export move to 9.4; the demo server 9.2.4 moves after 9.3, the Epic 2 feature for people without an account and 9.4 | Both sit on 9.4 screens; the demo should show the finished look | 9.3 PRD §7 deviation 1 |
 | 2026-10-29 | Lighthouse 90 sits in Feature 9.2: it is measured against the production build that the deployment ships | Same build, same measurement setup as 8.1 | 8.1 PRD F-2 |
@@ -195,6 +197,12 @@ Kickoff defaults, confirmed or changed in the feature PRDs.
   the review queue, palette and shell; a card-surface and facts-collapse mixin for the nine SCSS copies; one brand
   mark component for the shell and the auth layout; Playwright clock instead of the fixed waits in
   `review-queue.spec`.
+- 9.2 clean-up candidates (validation sweep, no defect): one scope check and grant mapping for `ReviewQueue` and
+  `ReturnedReviews`; one `ReturnedReviewItem` construction in `ReturnedItemMapper`; a shared `wideLayout()` helper and
+  review title and recipient functions for the review, rework and user lists; `JobCatchUpIT` compares the database
+  clock, not the JVM's; `test.sh` polls instead of its fixed `sleep`s; `set -eu` in `healthcheck.sh`.
+- The Docker data disk only grows: `tools/e2e.ps1` drops build cache older than a week after every run. On
+  2026-11-29 the disk had filled drive E: (137.6 GB, 126.5 GB of it build cache) and Docker no longer started.
 
 ## Documentation quick links
 

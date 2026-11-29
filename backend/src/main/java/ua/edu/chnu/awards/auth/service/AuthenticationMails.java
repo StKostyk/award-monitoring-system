@@ -114,7 +114,7 @@ public class AuthenticationMails {
     @EventListener
     public void onAccountLocked(AccountLocked event) {
         if (event.recipients().isEmpty()) {
-            log.warn("Account {} locked but no administrator address to notify", event.email());
+            log.warn("An account was locked at {} but no administrator address to notify", event.at());
             return;
         }
         delivery.send(event.recipients(), "Обліковий запис заблоковано / Account locked", lockedBody(event));
