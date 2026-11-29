@@ -2,7 +2,7 @@
 
 > **Epic**: 9 Production hardening (SCRUM-128) · **Tracker**: `docs/epics/EPIC-09-PRODUCTION-HARDENING-STATUS.md`
 > **Sprint**: 11 (2026-11-23 to 2026-11-29), started in Sprint 10 · **Points**: 23
-> **Status**: Validated 2026-11-29, pending the manual run of §10 steps 35-41 (Validation)
+> **Status**: Done 2026-11-29 (9 stories, 30 points; every step of §10 run by hand, the last run 2026-11-29 steps 35-41 after 9.4.9)
 > **Governing docs**: ADR-014 and ADR-016 (9.3 addenda: tokens, effect components, chart theme), ADR-015 (NgRx per
 > feature), ADR-006 addendum (notifications from committed events), `docs/frontend/UI_GUIDELINES.md` §1-8,
 > `DATA_DICTIONARY.md` §1.8 `dashboard_preferences` and §5.1 `notifications`, `openapi.yml` `GET /analytics/me`,
@@ -519,8 +519,8 @@ Compose stack from feature/SCRUM-204-preferences-per-field 51e954a with APP_EVEN
 
 ## Validation (2026-11-29)
 
-Result: **PASSED WITH NOTES**, pending the manual run of §10 for steps 35-41 (35 and 36 after the fix of F1 and
-F2). Stories 9.4.1 to 9.4.8 merged
+Result: **PASSED WITH NOTES**; F1 and F2 fixed by 9.4.9 (#568, issue #567 closed), the manual run of §10 steps
+35-41 passed 7 of 7 on 2026-11-29 (#569), feature Done 2026-11-29. Stories 9.4.1 to 9.4.8 merged
 (#436-#440, #451, #454, #473; issues #430-#434, #450, #453, #471 closed). Runs of §10: 2026-11-19 steps 1-30 pass,
 2026-11-21 steps 32-34 pass, step 31 failed on the logo link, fixed by 9.4.8 and passed on 2026-11-29. Features 9.5 to 9.7 reworked
 several 9.4 widgets (H1 records, P2 race, the level map, the KPI card); the evidence below names the tests of the
