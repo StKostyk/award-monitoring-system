@@ -79,7 +79,9 @@ docker run --rm httpd:2.4-alpine htpasswd -nbB -C 12 "" 'the-demo-password' | tr
 ```
 
 Without `DEMO_PASSWORD_HASH` the seed creates nothing. The seed only inserts: a new hash later does not change
-the password of accounts that already exist.
+the password of accounts that already exist. To change it, set the new hash in `.env.prod` and in the database:
+`update users set password_hash = '<hash>' where email_address like '%@demo.example'` (through
+`tools/demo-db.ps1 -File`, so the `$` signs are not expanded by a shell).
 
 **University brand.** The frontend image ships the ChNU brand (`brand/brand.json` with `"id": "chnu"`, the crimson
 theme and the ChNU names). Until the university approves the use of its own logo, the ChNU brand carries mark 9

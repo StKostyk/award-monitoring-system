@@ -1,5 +1,6 @@
 import { Browser, Page, expect, test } from './fixtures';
 import {
+  DEMO_PASSWORD,
   FRESH_PASSWORD,
   SEED,
   freshEmployee,
@@ -143,6 +144,23 @@ test.describe('Hall of Fame', () => {
     await page.goto('/hall-of-fame');
     await expect(page).toHaveURL(/\/forbidden$/);
   });
+
+  for (const [account, path, landing] of [
+    [SEED.dean, '/hall-of-fame', /\/hall-of-fame$/],
+    [SEED.employee, '/hall-of-fame', /\/forbidden$/],
+    [SEED.secretary, '/command-centre', /\/command-centre$/],
+  ] as const) {
+    test(`ac3_4 a signed-out link to ${path} takes ${account} to ${landing.source} after sign-in`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(/localhost:8080\/login/);
+      await page.fill('#username', account);
+      await page.fill('#password', DEMO_PASSWORD);
+      await page.click('button[type="submit"]');
+      await expect(page).toHaveURL(landing);
+    });
+  }
 
   test('ac5_2 the year bars and the running year label stay inside the pane at 360 px in English', async ({
     page,

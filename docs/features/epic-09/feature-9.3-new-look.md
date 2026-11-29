@@ -460,6 +460,19 @@ with the session is named after the next sign-in», `sign-in-notice.service.spec
 with the orphaned secretary-level request left to 4.2 (overdue at the deadline, taken over by the dean); step 21
 (SCRUM-148, PR #417) under the AC-1.6 decision above.
 
+### Run 2026-11-29 (step 35)
+
+Compose build of `develop` with SCRUM-203 (PR #564), 2.9 GB free (the runs of 2026-11-16 had 3.9 to 6.5 GB),
+so the local numbers are a lower bound; the demo server (`main` after release #562) measured from the same machine
+with `LH_BASE_URL` and `employee.fmi@demo.example`. Result: pass for the specs; target 90 reached on the demo for
+`/login` and `/awards/new` with the worker only.
+
+| Part | Result | Evidence |
+|---|---|---|
+| `e2e.ps1 -Compose` | PASS | `boot-requests.spec` and `pwa.spec`: 6 passed |
+| Lighthouse 12.8.2, median of 3 | below target | `/login` 99; `/awards/new` no worker 70 (70, 71, 61), worker 81 (81, 79, 82); `/awards` no worker 75 (69, 75, 76), worker 75 (79, 75, 75); accessibility 100 |
+| Demo server, Lighthouse 12.8.2, median of 3 | below target | `/login` 91 (100, 90, 91); `/awards/new` no worker 70 (70, 70, 69), worker 90 (91, 90, 84); `/awards` no worker 80 (77, 80, 81), worker 86 (79, 86, 87); accessibility 100; best practices 100, `/awards` with the worker 96 (`errors-in-console`); the pages lose on total blocking time |
+
 ## 11. Risks
 
 | Risk | Likelihood | Impact | Mitigation |
