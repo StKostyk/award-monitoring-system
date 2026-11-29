@@ -85,6 +85,11 @@ export class ReworkListComponent implements OnInit {
     }
     return this.wide() ? (this.items()[0] ?? null) : null;
   });
+  /** True when the award in `?returned=` is not in the loaded page, e.g. after its owner submitted it again. */
+  readonly gone = computed(
+    () =>
+      this.selectedId() !== null && !this.loading() && !this.failed() && this.current() === null,
+  );
 
   ngOnInit(): void {
     this.load();

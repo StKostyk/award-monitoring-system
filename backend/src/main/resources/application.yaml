@@ -164,7 +164,7 @@ app:
     bucket: ${STORAGE_BUCKET:award-documents}
     max-file-size: 10MB
     max-files-per-award: 10
-    sweep-cron: ${APP_DOCUMENTS_SWEEP_CRON:0 30 3 * * *}
+    sweep-cron: ${APP_DOCUMENTS_SWEEP_CRON:0 30 4 * * *}
     sweep-age: ${APP_DOCUMENTS_SWEEP_AGE:24h}
     user-quota: ${APP_DOCUMENTS_USER_QUOTA:50MB}
     upload-rate: ${APP_DOCUMENTS_UPLOAD_RATE:20}

@@ -1328,6 +1328,7 @@
       "title": "Sent back for rework",
       "empty": "No award is waiting for rework",
       "loadFailed": "The list could not be loaded.",
+      "gone": "This award is not on this page of the list: it may have been submitted again. Pick an award from the list.",
       "retry": "Try again",
       "hint": "Read only: the award comes back to the queue once its owner submits it again.",
       "person": "Person",

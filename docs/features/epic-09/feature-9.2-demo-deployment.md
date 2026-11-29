@@ -577,11 +577,14 @@ Preconditions for 9.2.8: Compose stack from the branch, `admin` and `dean.iptcs`
 Preconditions for 9.2.9: Compose stack from the branch, `employee.fmi` and `secretary.fmi` (local seed).
 
 23. As `employee.fmi`, submit a university award; as `secretary.fmi`, open it from `/reviews` and return it with
-    the comment "Додайте скан наказу". Expected: the chip "На доопрацюванні" counts it; `?tab=rework` lists it with
-    «0 дн.», the pane names the secretary, the date and the comment, and has no decision buttons. (AC-9.1, AC-9.3)
+    the comment "Додайте скан наказу". Expected: about 10 s after the return (when «Скасувати» lapses), without a
+    reload, the chip "На доопрацюванні" counts it (9.2.13); `?tab=rework` lists it with «0 дн.», the pane names the
+    secretary, the date and the comment, and has no decision buttons. (AC-9.1, AC-9.3)
 24. As `employee.fmi`, submit the award again. Expected: as `secretary.fmi`, the award is gone from the tab and
-    back in the queue; the count went down by one. At 360 px and in English and dark mode, the tab reads
-    "In rework" and scrolls only vertically; with nothing returned the empty state shows. (AC-9.2, AC-9.4)
+    back in the queue; the count went down by one; the old link `/reviews?tab=rework&returned=<id>` shows the
+    notice «Цієї нагороди немає на цій сторінці списку…» under «До черги розгляду» (9.2.13). At 360 px and in English and dark
+    mode, the tab reads "In rework" and scrolls only vertically; with nothing returned the empty state shows.
+    (AC-9.2, AC-9.4)
 
 Preconditions for 9.2.11: Compose stack from the branch (`docker compose up -d --build app`), Mailpit.
 
@@ -810,9 +813,9 @@ instead of "no manifest". Undelivered mail and the lockout notice no longer log 
 §5.2 "Application logs"). The frontend image has a `.dockerignore`: the build context sent the local `node_modules`.
 The demo server gets `/usr/local/bin/dc` for Compose calls (DEMO_DEPLOYMENT §3).
 
-**Open findings** (recorded, no test): the «На доопрацюванні» count is read once per visit of `/reviews` and stays
-behind after a return from the queue; a link `?tab=rework&returned=<id>` to an award that has left the tab shows an
-empty pane without a notice; a rollback across a migration is not rehearsed (the runbook asks for a restore); access
-tokens issued after a dump stay valid after its restore until they expire; the catch-up and the nightly erasure rely
-on the row locks without an IT; `DocumentSweeper` runs at 03:30 in the JVM zone (UTC on the server), the other jobs
-in Europe/Kyiv. The refactor sweep's cleanup items are in the tracker's technical notes.
+**Open findings** (recorded, no test): a rollback across a migration is not rehearsed (the runbook asks for a
+restore); access tokens issued after a dump stay valid after its restore until they expire; the catch-up and the
+nightly erasure rely on the row locks without an IT. Fixed in 9.2.13 (SCRUM-203): the «На доопрацюванні» count is read
+again after every sent decision and batch; a link `?tab=rework&returned=<id>` to an award that has left the tab shows
+a notice; `DocumentSweeper` runs at 04:30 Europe/Kyiv (was 03:30 in the JVM zone, UTC on the server), outside the
+clock change, like the other nightly jobs. The refactor sweep's cleanup items are in the tracker's technical notes.
