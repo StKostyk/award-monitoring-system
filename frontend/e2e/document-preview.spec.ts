@@ -10,6 +10,7 @@ import {
   settled,
   signedInAs,
   sql,
+  toStep,
   toggleLanguage,
   twoPagePdf,
   uniqueToken,
@@ -145,6 +146,7 @@ test.describe('9.2.6 document preview', () => {
     await page.setViewportSize({ width: PHONE_WIDTH, height: 740 });
     await openNewAward(page);
     await page.getByTestId('award-title-uk').fill(`Phone preview ${uniqueToken()}`);
+    await toStep(page, 3);
     await page
       .getByTestId('documents-input')
       .setInputFiles({ name: 'diploma.pdf', mimeType: 'application/pdf', buffer: twoPagePdf() });

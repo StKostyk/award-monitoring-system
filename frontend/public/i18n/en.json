@@ -393,7 +393,17 @@
         "failed": "The draft could not be loaded.",
         "denied": "You have no access to this draft."
       },
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "step": {
+        "count": "Step {{n}} of {{total}}",
+        "names": {
+          "1": "Award",
+          "2": "Issue",
+          "3": "Details and documents"
+        },
+        "next": "Next",
+        "back": "Back"
+      }
     },
     "documents": {
       "title": "Documents",

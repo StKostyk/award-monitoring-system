@@ -43,7 +43,7 @@ In:
   addendum for AWS EC2.
 - 9.2.4: the demo server on EC2 (`m7i-flex.large`, `eu-central-1`), the backup bucket, a budget alarm, an uptime
   check, the runbook's manual verification against the public address and one restore on the server.
-- 9.2.5: the award form in three steps on phones.
+- 9.2.12: the award form in three steps on phones.
 
 Out:
 
@@ -94,12 +94,12 @@ not the application.
 | 9.2.2 | Nightly backups with a restore drill | 5 | no | - | SCRUM-132 | #373 |
 | 9.2.3 | Deploy job and production server settings | 3 | no | 9.2.2 (memory of the backup service) | SCRUM-133 | #374 |
 | 9.2.4 | Demo server on AWS EC2 with a smoke test | 3 | no | 9.2.2, 9.2.3 | SCRUM-134 | #375 |
-| 9.2.5 | Award form in steps on phones | 5 | no | 9.2.1 | SCRUM-136 | #381 |
+| 9.2.12 | Award form in steps on phones | 5 | no | 9.2.1 | SCRUM-136 | #381 |
 | 9.2.8 | Open a user from anywhere on the table row | 2 | no | - | SCRUM-197 | #538 |
 | 9.2.9 | In-rework tab for awards sent back by the reviewer | 5 | no | - | SCRUM-198 | #539 |
 | 9.2.10 | Reliable uptime check for the demo server | 2 | no | 9.2.4 | SCRUM-199 | #548 |
 
-Order: 9.2.2 → 9.2.3 → 9.2.4 (server in mid-November, before the code freeze around 2026-11-22) → 9.2.5. 9.2.5 is
+Order: 9.2.2 → 9.2.3 → 9.2.4 (server in mid-November, before the code freeze around 2026-11-22) → 9.2.12. 9.2.12 is
 frontend only and can move ahead of 9.2.4 if provisioning waits; the deploy job ships it either way.
 
 ## 4. Acceptance criteria
@@ -224,26 +224,27 @@ Carried from AC-3.7 of Feature 8.1, restricted to the two pages of F-2.
   `infra/demo/uptime-monitor.sh`) raises the CloudWatch alarm `award-demo-uptime`, which mails me through SNS, when
   the document does not come back (9.2.10). The workflow `uptime` stays as a daily and manual fallback.
 
-### 9.2.5 Award form in steps on phones (SCRUM-136)
+### 9.2.12 Award form in steps on phones (SCRUM-136)
 
-- **AC-5.1** (Steps) Given a screen of at most 600 px when the application starts (`NARROW_SCREEN`, read once),
+- **AC-12.1** (Steps) Given a screen of at most 600 px when the application starts (`NARROW_SCREEN`, read once),
   when `/awards/new` or `/awards/:id/edit` opens, then the form shows three steps with a step header
   "Крок n з 3" / "Step n of 3" and the step name: 1 "Нагорода" / "Award" (recipient, unit, both titles,
   category), 2 "Видача" / "Issue" (awarding organisation, date), 3 "Опис і документи" / "Details and documents"
-  (both descriptions, link, documents); only the fields of the current step are rendered.
-- **AC-5.2** (Moving) Given a step, then "Далі" / "Next" marks the step's fields touched and moves on only when
+  (both descriptions, link, documents); only the fields of the current step are rendered. On `/awards/new` the
+  steps follow the document step of 9.3 («Заповнити без документа» or a saved file), which stays as it is.
+- **AC-12.2** (Moving) Given a step, then "Далі" / "Next" marks the step's fields touched and moves on only when
   they are valid, otherwise focuses the first invalid field; "Назад" / "Back" moves back without validation; the
   step header is focused after a move; the browser back button leaves the form as before (steps add no history
   entries).
-- **AC-5.3** (Save and submit) Given any step, then "Зберегти чернетку" / "Save draft" is available as on the
+- **AC-12.3** (Save and submit) Given any step, then "Зберегти чернетку" / "Save draft" is available as on the
   single page; "Подати" / "Submit" is shown on step 3 only. When the server refuses a save or submit with field
   errors, the form moves to the first step holding a field in error and shows the errors there.
-- **AC-5.4** (Behaviour kept) Given the steps, then draft restore, the offline save and the offline notices, the
+- **AC-12.4** (Behaviour kept) Given the steps, then draft restore, the offline save and the offline notices, the
   duplicate warning (shown on step 1 under the titles), category suggestions, the returned-award banner, the
   unsaved-changes guard and the document upload of a saved draft behave as on the single page; the form value and
   its dirty state survive moving between steps.
-- **AC-5.5** (Wide screens) Given a screen wider than 600 px, then the form is the single page of today, unchanged.
-- **AC-5.6** (Lighthouse) Given the Compose build, when `npm run flow:median` runs in `tools/lighthouse`, then the
+- **AC-12.5** (Wide screens) Given a screen wider than 600 px, then the form is the single page of today, unchanged.
+- **AC-12.6** (Lighthouse) Given the Compose build, when `npm run flow:median` runs in `tools/lighthouse`, then the
   median performance of `/awards/new` is recorded in §10 with the Lighthouse version; target 90, accessibility and
   best practices at 90 or above, the initial bundle within the `angular.json` budget.
 
@@ -356,13 +357,13 @@ None new or changed. The smoke test and the uptime check use `/.well-known/openi
 
 - **D-1** The award form keeps its single page in 9.2.1. Its eight Material fields cost about 800 ms of blocking
   time in one task; a deferred lower half does not help, because on the Lighthouse phone (412 x 823) the lower
-  fields are on screen and render straight after the first ones. Steps on phones follow in 9.2.5.
+  fields are on screen and render straight after the first ones. Steps on phones follow in 9.2.12.
 - **D-2** Status, unit, visibility and delay labels of the award list are styled spans (`.app-chip`, the look of a
   Material chip), not `mat-chip` components: the labels are not interactive.
 - **D-3** The shell stays on default change detection: `OnPush` gave no measurable gain, and its template binds
   state of child references (`drawer.opened`, `routerLinkActive`) that does not mark it for check.
 
-AC-1.1 is not met: the scores in §10 stay under 90; 9.2.5 continues it for the form.
+AC-1.1 is not met: the scores in §10 stay under 90; 9.2.12 continues it for the form.
 
 - **D-4** (ADR-021) Backups are logical: `pg_dump -Fc` and an archive of the objects through the MinIO API, not
   volume snapshots. They restore across PostgreSQL minor versions and a new `MINIO_KMS_SECRET_KEY`, and the same
@@ -386,8 +387,15 @@ AC-1.1 is not met: the scores in §10 stay under 90; 9.2.5 continues it for the 
 - **D-10** `m7i-flex.large` (8 GB) instead of the 4 GB `t3.medium` assumed on 2026-10-11: the stack's limits add up
   to more than 4 GB with ClamAV (about 1.2 GB) and the backend (1 to 2 GB), and the flex size is free-plan
   eligible for accounts created after 2025-07-15, so the sign-up credits pay for it.
-- **D-11** (9.2.5) Steps are three blocks of one form group under `@switch`, not `mat-stepper`: the stepper renders
+- **D-11** (9.2.12) Steps are three blocks of one form group under `@switch`, not `mat-stepper`: the stepper renders
   every step's content projection and adds its own animations and header, which is what the step split saves.
+  Each block is `@if (!steps || step() === n)`, so the wide page keeps one copy of the markup. A field that renders
+  again validates its control and drops the errors a server answer or a refused submit marked while its step was
+  hidden; moving to a step keeps that step's errors and puts them back once it has rendered. The layout is read
+  when the form opens (`narrowScreen()`), so a phone rotated on the form keeps it. The documents block is the one
+  exception to rendering a step only when shown: it stays mounted and hidden, so uploads in flight or queued offline
+  survive a move. The category suggestions show on step 1 and, on a phone, also on step 2 under the organisation
+  that prompts them. Enter in a field moves to the next step until the last one, where it saves the draft.
 - **D-12** (9.2.3) The backend gets a fixed address (`172.26.255.10`, outside the network's dynamic range
   `172.26.0.0/17`) in the production override: the frontend's nginx resolves `app` once at start, so a backend
   recreated by a deploy or a restore came back on another address and every API call answered 502 (seen in the
@@ -459,11 +467,11 @@ None.
 | AC-3.4, AC-3.5 | - | - | `docker compose config` check in `test.sh` (every service has `logging` and `mem_limit`) | - | 9 |
 | AC-3.6 | - | - | `puml-check.ps1` if the deployment diagram changes | - | doc review |
 | AC-4.1 to AC-4.5 | - | - | - | - | 10 to 16 |
-| AC-5.1, AC-5.2 | `AwardFormComponent` spec: steps at narrow width, Next with invalid fields, Back, focus | - | - | `award-form-steps.spec.ts` (Playwright, 360 px): create a draft through three steps | 17, 18 |
-| AC-5.3 | spec: server field error on step 1 while on step 3 | - | - | same spec: submit on step 3 | 18 |
-| AC-5.4 | existing specs run at narrow width too (draft restore, offline, duplicates, suggestions, guard) | - | - | existing award form specs stay green at 1280 px | 19 |
-| AC-5.5 | spec: wide screen renders all fields | - | - | existing specs | 17 |
-| AC-5.6 | - | - | `npm run flow:median` | - | 20 |
+| AC-12.1, AC-12.2 | `AwardFormComponent` spec: steps at narrow width, Next with invalid fields, Back, focus | - | - | `award-form-steps.spec.ts` (Playwright, 360 px): create a draft through three steps | 17, 18 |
+| AC-12.3 | spec: server field error on step 1 while on step 3 | - | - | same spec: submit on step 3 | 18 |
+| AC-12.4 | existing specs run at narrow width too (draft restore, offline, duplicates, suggestions, guard) | - | - | existing award form specs stay green at 1280 px | 19 |
+| AC-12.5 | spec: wide screen renders all fields | - | - | existing specs | 17 |
+| AC-12.6 | - | - | `npm run flow:median` | - | 20 |
 
 ## 10. Manual verification
 
@@ -532,18 +540,20 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
     and `/awards/new` recorded with the Lighthouse version; target 90 (9.3 AC-1.6, accepted below 90 on the
     development machine on 2026-11-15).
 
-Preconditions for 9.2.5: Compose stack from the branch, `employee.fmi` and `secretary.fmi` (local seed).
+Preconditions for 9.2.12: Compose stack from the branch, `employee.fmi` and `secretary.fmi` (local seed).
 
-17. DevTools at 360 px, `http://localhost/awards/new` as `employee.fmi`. Expected: "Крок 1 з 3 · Нагорода" with the
-    titles and the category only; at 1280 px the full single page. (AC-5.1, AC-5.5)
+17. DevTools at 360 px, `http://localhost/awards/new` as `employee.fmi`, «Заповнити без документа». Expected:
+    "Крок 1 з 3 · Нагорода" with the recipient, the titles and the category only, "Далі" and no "Подати"; at
+    1280 px (page reloaded) the full single page. (AC-12.1, AC-12.5)
 18. At 360 px: "Далі" with empty titles. Expected: stays on step 1, the title field is focused with its error. Fill
     step 1, "Далі", fill step 2, "Далі", fill step 3, "Подати". Expected: the submitted page, as on the single page.
-    (AC-5.2, AC-5.3)
+    (AC-12.2, AC-12.3) Then a new award with step 1 filled, "Далі" twice with step 2 empty, "Подати". Expected:
+    the form moves back to step 2 with the organisation field focused and both fields marked.
 19. At 360 px: type a title equal to an existing award's (duplicate warning on step 1); go to step 3; switch the
     network to offline in DevTools; "Зберегти чернетку". Expected: the offline notice; back online, the draft
     saves; navigate away with a change: the unsaved-changes dialog. Reload `/awards/new`: the restore offer, and
-    the restored value on all steps. (AC-5.4)
-20. `npm run flow:median` in `tools/lighthouse`. Expected: median performance of `/awards/new` recorded. (AC-5.6)
+    the restored value on all steps. (AC-12.4)
+20. `npm run flow:median` in `tools/lighthouse`. Expected: median performance of `/awards/new` recorded. (AC-12.6)
 
 Preconditions for 9.2.8: Compose stack from the branch, `admin` and `dean.iptcs` (local seed), window at 1280 px.
 
@@ -617,7 +627,7 @@ median of three runs (performance / accessibility / best practices):
 Single runs after the change: `/awards` 77, 79, 82; `/awards/new` 74, 79, 80. Target 90 not reached: the gain on
 `/awards` (blocking time of the list tasks from about 1 200 to 800 ms in the profile) is within three points of the
 spread between runs. `/awards` is limited by the rendering of the filter bar and the rows; `/awards/new` by the
-form (D-1, 9.2.5). The best-practices 96 on `/awards` is a 504 the
+form (D-1, 9.2.12). The best-practices 96 on `/awards` is a 504 the
 service worker returns when `/brand/brand.json` exceeds its 3 s freshness timeout during a throttled run; it does
 not occur on every run.
 
@@ -721,12 +731,12 @@ demo server main-f077687, step 16 only, commit 3f8bd9f merged via #550, from the
 | R-5 | A restore drops a legal hold or a cancellation made after the dump | Low | Medium | `restore.sh` lists due requests before the start; I recheck holds before `app` starts |
 | R-6 | Demo mail lands in spam or the relay blocks the sender | Medium | Low | Demo accounts use `@demo.example` (no mail); Gmail SMTP sends as its own address (DMARC aligned; Brevo paused the account on 2026-11-26); a domain with SPF and DKIM stays out of scope |
 | R-7 | Memory limits too tight cause restarts under the demo | Medium | Medium | Limits from measured peaks with 1.5 headroom (AC-3.5); swap; `docker events` checked after the demo rehearsal |
-| R-8 | The award form steps do not reach Lighthouse 90 | Medium | Low | Result recorded either way (AC-5.6); the remaining gap goes to the thesis as a measured limit |
+| R-8 | The award form steps do not reach Lighthouse 90 | Medium | Low | Result recorded either way (AC-12.6); the remaining gap goes to the thesis as a measured limit |
 
 ## 12. Definition of Done
 
 - `.\tools\gate.ps1` green: unit, IT, FT, JaCoCo ≥ 85 %, Checkstyle, PMD and SpotBugs at 0, frontend lint and tests;
-  `infra/backup/test.sh` green for 9.2.2 and 9.2.3; Playwright for 9.2.5.
+  `infra/backup/test.sh` green for 9.2.2 and 9.2.3; Playwright for 9.2.12.
 - The manual steps of each story run and recorded in §10; the 9.2.4 steps on the public address.
 - Docs updated in the story that changes them: DEMO_DEPLOYMENT §3 and §4, ADR-021 addendum, PRIVACY_BY_DESIGN §5.2,
   SECURITY_FRAMEWORK I004, the 6.1 and 6.2 PRD backup lines, `CHANGELOG.md [Unreleased]`, the epic tracker and

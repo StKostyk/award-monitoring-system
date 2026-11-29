@@ -124,6 +124,7 @@ export async function register(email: string, password: string): Promise<void> {
 
 /** Submits the award form and accepts the notice that the award has no documents. */
 export async function submitWithoutDocuments(page: Page): Promise<void> {
+  await toStep(page, 3);
   await page.getByTestId('award-submit').click();
   await expect(page.getByRole('dialog')).toContainText('Ви не додали жодного документа');
   await page.getByTestId('confirm-accept').click();
@@ -136,6 +137,23 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.fill('#username', email);
   await page.fill('#password', password);
   await page.click('button[type="submit"]');
+}
+
+/** Moves the award form on a phone to step n; the single page of a wide screen has no steps and stays. */
+export async function toStep(page: Page, n: number): Promise<void> {
+  const header = page.getByTestId('award-step');
+  if ((await header.count()) === 0) {
+    return;
+  }
+  for (;;) {
+    const current = Number(/\d/.exec(await header.innerText())?.[0]);
+    if (current === n) {
+      return;
+    }
+    const next = current < n ? current + 1 : current - 1;
+    await page.getByTestId(current < n ? 'award-next' : 'award-back').click();
+    await expect(header).toHaveText(new RegExp(`^\\D*${next}\\D`));
+  }
 }
 
 /** Opens the new-award form past its document step, as «Заповнити без документа» does. */

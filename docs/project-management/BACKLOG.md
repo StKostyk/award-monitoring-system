@@ -198,6 +198,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.9 | In-rework tab for awards sent back by the reviewer | 5 | ✅ Done | SCRUM-198 | [#539](https://github.com/StKostyk/award-monitoring-system/issues/539) |
 | 9.2.10 | Reliable uptime check for the demo server | 2 | ✅ Done | SCRUM-199 | [#548](https://github.com/StKostyk/award-monitoring-system/issues/548) |
 | 9.2.11 | Sender display name in outgoing mail | 1 | ✅ Done | SCRUM-200 | [#553](https://github.com/StKostyk/award-monitoring-system/issues/553) |
+| 9.2.12 | Award form in steps on phones | 5 | 👀 In review (Sprint 9) | SCRUM-136 | [#381](https://github.com/StKostyk/award-monitoring-system/issues/381) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |
@@ -249,7 +250,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.11 | UI review fixes: logo mark 9, checklist card, unit switch in place | 3 | ✅ Done | SCRUM-191 | [#513](https://github.com/StKostyk/award-monitoring-system/issues/513) |
 | 9.7.12 | One analytics page | 5 | ✅ Done | SCRUM-192 | [#514](https://github.com/StKostyk/award-monitoring-system/issues/514) |
 | 9.7.13 | Users search matches names typed in decomposed Unicode | 1 | ✅ Done | SCRUM-193 | [#526](https://github.com/StKostyk/award-monitoring-system/issues/526) |
-| 9.7.14 | Onboarding tour tailored per role | 3 | 👀 In review | SCRUM-202 | [#558](https://github.com/StKostyk/award-monitoring-system/issues/558) |
+| 9.7.14 | Onboarding tour tailored per role | 3 | ✅ Done | SCRUM-202 | [#558](https://github.com/StKostyk/award-monitoring-system/issues/558) |
 
 ### Later epics
 | ID | Story | Points | Epic |

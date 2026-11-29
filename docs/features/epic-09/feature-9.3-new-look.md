@@ -33,7 +33,7 @@ In:
 - Shell: left sidebar from 960 px, a top bar with a drawer and a "+" button below; the Aurora background in the dark
   scheme; the scheme switch in the toolbar; the command palette.
 - Screens: sign-in (Thymeleaf) with a live count of approved awards, registration and password pages, award list,
-  award page with the journey, new award (upload, then the form; the phone steps of 9.2.5 kept), review queue with
+  award page with the journey, new award (upload, then the form; the phone steps of 9.2.12 kept), review queue with
   checklist, shortcuts and undo, and a restyle of every other screen (profile, notifications, delegations, compliance,
   administration, analytics, achievements and their public pages, privacy, error and offline pages).
 
@@ -133,7 +133,7 @@ no story splits at a backend gate. 9.3.4 to 9.3.7 can run in any order once 9.3.
 ### 9.3.5 Award list, award page and new award (SCRUM-142)
 
 - **AC-5.1** (List) Given `/awards`, when it loads, then each row shows level, title, recipient, date and status
-  chip, the status filter chips show their counts, and the filters of 9.2.5 behave as before at 360 and 1280 px.
+  chip, the status filter chips show their counts, and the filters of 9.2.1 behave as before at 360 and 1280 px.
 - **AC-5.2** (Award journey) Given an award with a request, when its page opens, then a "Шлях нагороди" section lists
   submission, every decision with level, reviewer and date, and the current step, from the existing history and
   decision data.
