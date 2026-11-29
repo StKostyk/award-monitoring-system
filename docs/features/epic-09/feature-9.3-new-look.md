@@ -389,8 +389,9 @@ with the seed password; every seed account acknowledges the privacy notice at it
     (icon, heading, one sentence, the way back) in every case, not a bare line of text. (9.3.9)
 34. Palette with decomposed text: paste «Мій дашборд» typed as NFD (`'Мій'.normalize('NFD')`, e.g. from macOS) into
     the palette. Expected: «Мій дашборд» is offered as for the typed text. (9.3.9)
-35. On the Compose build, `PLAYWRIGHT_BASE_URL=http://localhost npx playwright test e2e/boot-requests.spec.ts
-    e2e/pwa.spec.ts` in `frontend/` (the gate and CI use the development server and skip both). Expected: green.
+35. `.\tools\e2e.ps1 -Compose` (builds the Compose stack from the working tree and runs `e2e/boot-requests.spec.ts`
+    and `e2e/pwa.spec.ts` on `http://localhost`; the gate and CI use the development server and skip both).
+    Expected: green.
     DevTools Network on a cold load of `/` (signed out, "Disable cache", service worker bypassed) in Chrome, then
     in Safari or the WebKit of Playwright. Expected: in Chrome `uk.json`, `brand.json`, `openid-configuration` and
     `jwks` start before `main-*.js` has run and appear once each; in WebKit once each, after `main-*.js`. Then `npm run flow:median` in `tools/lighthouse`, locally and with `LH_BASE_URL` on the demo
