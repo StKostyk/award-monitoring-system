@@ -47,7 +47,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10d | 3.2.4 Suggestions in the award form | 3.2 | 5 | SCRUM-208 | #574 | no | To do |
 | 10c | 3.2.3 Field extraction with confidence | 3.2 | 5 | SCRUM-207 | #573 | no | To do |
 | 10b | 3.2.2 Document processing after upload | 3.2 | 5 | SCRUM-206 | #572 | no | To do |
-| 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | To do |
+| 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | In review |
 
 Total: 34 points, sprints 3–4.
 

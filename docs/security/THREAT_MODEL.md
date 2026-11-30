@@ -198,6 +198,18 @@ Award evidence uploaded by employees (certificates, diplomas, photos) and kept i
 | **DoS** | D-DOC-02 | Orphaned objects | Failures between storage and database | Storage growth | Object written before the row and removed on rollback; removal after commit on deletion; daily sweep of objects older than 24 h without a row |
 | **Elevation** | E-DOC-01 | Malicious content | Infected PDF or image | Malware on reviewers' machines | `clamd` (INSTREAM over the Compose network, signatures updated by `freshclam`) scans every file after the size check and before the type check and before anything is stored; a finding answers 422 `malware-detected` and writes `DOCUMENT_REJECTED` with the signature; no answer within 30 s or an error answers 503 `scanner-unavailable` (fail closed); `clamav` in the actuator health. Residual: signatures only, no detection of new or targeted payloads |
 
+#### 2.2.5.1 OCR Engine (Feature 3.2, ADR-025)
+
+Certificates that passed the upload checks above are read by Tesseract in the `ocr` container. The engine decodes untrusted images and PDFs with native libraries (Leptonica, poppler).
+
+| **Threat Category** | **Threat ID** | **Threat Description** | **Attack Vector** | **Impact** | **Control** |
+|---------------------|---------------|------------------------|-------------------|------------|-------------|
+| **Elevation** | E-OCR-01 | Exploit in a native decoder | Crafted PNG, JPEG, WEBP or PDF that ClamAV does not know | Code execution in the engine | Separate container: uid 1000, read-only root, `/tmp` tmpfs with `noexec`, all capabilities dropped, `no-new-privileges`; no storage or database credentials; only on `ocr-net` (`internal: true`), so a compromised engine reaches `app` alone and nothing outside the host |
+| **DoS** | D-OCR-01 | Decompression bomb or oversized PDF | 15 000 × 15 000 PNG of a few KB, a PDF with huge or hundreds of pages | Memory exhaustion, a stuck engine | Size checked before reading (10 MB); image dimensions read from the header before any decoding, over 40 megapixels answers 422; PDF pages measured with `pdfinfo` at 300 DPI, only the first two rendered; 25 s per job, then the processes are killed with their descendants (504); 1 CPU and 768 MB for the container |
+| **DoS** | D-OCR-02 | Queue flooding | Many uploads at once | Long waits, backend threads blocked | One job runs and 8 wait; the next request gets 503 `busy` at once; uploads are already limited to 20 a minute per user (D-DOC-01) |
+| **Info Disclosure** | I-OCR-01 | Certificate text leaking from the engine | Logs, files left on disk, an outbound connection | Disclosure of personal data | The engine logs the status and duration of a job only; each job's directory on the tmpfs is deleted afterwards; no route out of `ocr-net`; no published port |
+| **Spoofing** | S-OCR-01 | Forged engine answers | Another container posing as `ocr` | Wrong suggestions in the form | Only `app` and `ocr` are on `ocr-net`; results are suggestions the owner confirms (3.2.4), never decisions |
+
 #### 2.2.6 Review Workflow and Public Achievements (Epic 4)
 
 Reviewers decide on submitted awards; owners may publish approved awards to colleagues or to anyone without an account.

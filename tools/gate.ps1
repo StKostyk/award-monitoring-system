@@ -13,7 +13,9 @@
     when it was merged); -Full runs it regardless. The frontend checks run in a background job while the backend
     verify runs (-Sequential runs them afterwards); every phase prints its duration. When verify fails on one
     integration or functional test class only (no unit failure), that class runs once more and, if it passes, the
-    coverage check follows; the summary names the class as flaky.
+    coverage check follows; the summary names the class as flaky. The OCR engine project (ocr/, ADR-025) gets its
+    static checks with -StaticOnly and its verify (unit tests, the IT against the built image, coverage) in the full
+    run, both only when ocr/ changed since develop or with -Full; its result is the OCR line of the summary.
     When infra/backup/ or docker-compose.prod.yml changed since develop, infra/backup/test.sh runs last (it needs
     the development postgres and minio containers; output in build/gate-backup.log).
     With less than -MinFreeGb of free memory after the static checks the run switches to -Sequential by itself;
@@ -112,10 +114,10 @@ function Format-Elapsed([datetime]$start) {
     return '{0}m{1:00}s' -f [int][math]::Floor($span.TotalMinutes), $span.Seconds
 }
 
-function Invoke-Maven([string[]]$Goals, [string]$Label) {
+function Invoke-Maven([string[]]$Goals, [string]$Label, [string]$Pom = (Join-Path $backend 'pom.xml')) {
     $start = Get-Date
     Write-Host "$(Get-Date -Format 'HH:mm:ss') $Label..." -NoNewline
-    & $mvnw -f (Join-Path $backend 'pom.xml') @Goals *> $log
+    & $mvnw -f $Pom @Goals *> $log
     $ok = $LASTEXITCODE -eq 0
     Write-Host " $(if ($ok) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $start))"
     return $ok
@@ -185,6 +187,24 @@ if ($FrontendOnly) {
     Write-Host 'Fix the violations above, then run the gate again.'
     Exit-Gate 1
 }
+# The OCR engine (ADR-025) is a separate Maven project: static checks with -StaticOnly, verify (unit, the IT
+# against the built image, coverage) in the full run; both only when ocr/ changed since develop or with -Full
+$ocrPom = Join-Path $root 'ocr\pom.xml'
+$ocrChanged = $Full -or [bool](@(git -C $root diff --name-only develop -- ocr) + @(git -C $root status --porcelain -- ocr) |
+    Where-Object { $_ })
+if ($StaticOnly -and $ocrChanged) {
+    $verifyLog = $log
+    $log = Join-Path $logDir 'gate-ocr.log'
+    $ocrStatic = Invoke-Maven @('-o', '-q', 'test-compile', 'checkstyle:check', 'pmd:check', 'spotbugs:check') 'ocr static' $ocrPom
+    if (-not $ocrStatic) {
+        Select-String -Path $log -Pattern '^\[ERROR\] .*\.java|^\[WARN\].*\.java|^\[ERROR\] (High|Medium|Low):' |
+            Select-Object -First 20 | ForEach-Object { $_.Line }
+        Write-Host 'Fix the ocr/ findings above (build/gate-ocr.log, ocr/target/checkstyle-result.xml, pmd.xml).'
+        Exit-Gate 1
+    }
+    $log = $verifyLog
+}
+
 $frontendChecks = {
     param([string]$root, [string]$logDir, [bool]$staticOnly)
     $result = @{ Lines = @() }
@@ -370,6 +390,35 @@ if ($FrontendOnly) {
     }
 }
 
+$ocr = 'SKIPPED (no ocr/ changes since develop; -Full runs it)'
+$ocrOk = $true
+if ($FrontendOnly -and $previous['OCR']) {
+    $ocr = "$($previous['OCR']) (kept, -FrontendOnly)"
+    $ocrOk = $previous['OCR'] -notmatch '^FAIL'
+} elseif ($ocrChanged -and -not $FrontendOnly) {
+    $verifyLog = $log
+    $log = Join-Path $logDir 'gate-ocr.log'
+    $ocrOk = Invoke-Maven @('-o', 'verify') 'ocr verify' $ocrPom
+    $ocrCounts = @(Select-String -Path $log -Pattern 'Tests run: (\d+), Failures: \d+, Errors: \d+, Skipped: \d+\s*$' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value })
+    $ocrCoverage = '?'
+    $ocrReport = Join-Path $root 'ocr\target\site\jacoco\jacoco.csv'
+    if (Test-Path $ocrReport) {
+        $rows = Import-Csv $ocrReport
+        $missed = ($rows | Measure-Object -Property LINE_MISSED -Sum).Sum
+        $covered = ($rows | Measure-Object -Property LINE_COVERED -Sum).Sum
+        if ($missed + $covered -gt 0) { $ocrCoverage = '{0:N1}% lines' -f (100.0 * $covered / ($missed + $covered)) }
+    }
+    $unitCount = if ($ocrCounts.Count -ge 1) { $ocrCounts[0] } else { '?' }
+    $itCount = if ($ocrCounts.Count -ge 2) { $ocrCounts[-1] } else { '0' }
+    $ocr = "$(if ($ocrOk) { 'PASS' } else { 'FAIL (build/gate-ocr.log)' }) ($unitCount unit, $itCount IT, coverage $ocrCoverage)"
+    if (-not $ocrOk) {
+        Select-String -Path $log -Pattern '^\[ERROR\]\s{3}|Tests run:.*(Failures: [1-9]|Errors: [1-9])|violation' |
+            Select-Object -First 20 | ForEach-Object { $_.Line }
+    }
+    $log = $verifyLog
+}
+
 $frontend = 'skipped'
 $frontendOk = $true
 if (-not $SkipFrontend) {
@@ -414,7 +463,7 @@ if ($backupChanged | Where-Object { $_ }) {
     Write-Host " $(if ($backupOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $backupStart))"
 }
 
-$passed = $backendOk -and $frontendOk -and $backupOk
+$passed = $backendOk -and $ocrOk -and $frontendOk -and $backupOk
 $interruption = if (-not $passed) { Get-InterruptionReason }
 if ($interruption) { $backendStatus = "INVALID ($interruption; run the gate again)" }
 
@@ -428,6 +477,7 @@ IT/FT:    $integration
 Coverage: $coverage
 Static:   checkstyle=0, pmd=0, spotbugs=0
 Backend:  $backendStatus
+OCR:      $ocr
 Frontend: $frontend
 Backup:   $backup
 "@
