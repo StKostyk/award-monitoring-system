@@ -318,8 +318,9 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
 3. `.\tools\ocr-bench.ps1 -Fields` (`-Fields` from 3.2.3; about 15 minutes). Expected: `build/ocr-bench.md` with CER
    per condition, p50/p95 time and the go/no-go table, and the field-accuracy share ≥ 70 %. (AC-1.5, AC-3.5)
 4. Sign in as `lecturer.fmi`, `/awards/new`, upload step with the stamped scan as «Грамота». Expected: the edit form
-   opens, «Розпізнаємо документ…», then title, description, issuer and date filled with «Розпізнано NN %»; category
-   suggestions appear. (AC-2.1, AC-2.2, AC-4.1, AC-4.2)
+   opens, «Розпізнаємо документ…», then title, description, issuer and date filled with «Розпізнано · NN %» (the
+   recognised title replaces the one taken from the file name; a title typed by hand stays), a summary line with the
+   count, and category suggestions appear. Editing a field removes its mark. (AC-2.1, AC-2.2, AC-4.1, AC-4.2)
 5. psql: `select processing_status, confidence_score, processed_at, parsed_metadata->'fields' from documents order
    by document_id desc limit 1`. Expected: `COMPLETED` or `MANUAL_REVIEW` matching the lowest field, time under
    30 s after `uploaded_at`. (AC-2.2, AC-3.1, AC-3.4)

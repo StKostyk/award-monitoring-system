@@ -55,6 +55,34 @@ export interface DocumentProcessing {
   processedAt: string | null;
 }
 
+/** One award field recognised on a document. */
+export interface ExtractedField {
+  value: string;
+  /** Between 0 and 1. */
+  confidence: number;
+  /** The confidence is below 0.7. */
+  needsReview: boolean;
+}
+
+/** The award fields recognised on a document; a field not found is absent. */
+export interface ExtractedFields {
+  titleUk?: ExtractedField;
+  descriptionUk?: ExtractedField;
+  awardingOrganization?: ExtractedField;
+  /** An ISO date. */
+  awardDate?: ExtractedField;
+}
+
+/** The result of reading a document, without the recognised text. */
+export interface DocumentExtraction {
+  documentId: number;
+  status: DocumentProcessingStatus;
+  processedAt: string | null;
+  confidence: number | null;
+  source: 'OCR' | 'TEXT_LAYER' | null;
+  fields: ExtractedFields;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DocumentsService {
   private readonly http = inject(HttpClient);
@@ -96,6 +124,16 @@ export class DocumentsService {
    */
   download(id: number): Observable<Blob> {
     return this.http.get(`${this.base}/documents/${id}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Where the reading of a document stands, with the award fields recognised on it.
+   *
+   * @param id the document
+   * @returns the extraction
+   */
+  extraction(id: number): Observable<DocumentExtraction> {
+    return this.http.get<DocumentExtraction>(`${this.base}/documents/${id}/extraction`);
   }
 
   /**
