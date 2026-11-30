@@ -23,7 +23,7 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 /**
- * The three capture conditions of the benchmark applied to a rendered certificate, and the image encoders.
+ * The capture conditions of the benchmark applied to a rendered certificate, and the image encoders.
  */
 public final class ConditionFixture {
 
@@ -70,6 +70,20 @@ public final class ConditionFixture {
         double angle = Math.toRadians((random.nextBoolean() ? 1 : -1) * (1.5 + random.nextDouble() * 2));
         BufferedImage skewed = rotate(stamped, angle);
         addNoise(skewed, random, 14);
+        return skewed;
+    }
+
+    /**
+     * A scan fed in at a fixed skew (3.3.1): the page rotated by the given angle with scanner noise.
+     *
+     * @param page the page
+     * @param degrees the clockwise skew
+     * @param seed the noise seed
+     * @return the skewed scan
+     */
+    public static BufferedImage skewedScan(BufferedImage page, double degrees, long seed) {
+        BufferedImage skewed = rotate(copy(page), Math.toRadians(degrees));
+        addNoise(skewed, new Random(seed), 8);
         return skewed;
     }
 

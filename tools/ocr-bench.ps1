@@ -7,7 +7,14 @@
     read-only root, tmpfs /tmp) and reads 72 synthetic certificates: 12 templates, twice each, in three conditions
     (scan, skewed scan with a stamp and noise, phone-like photo); half of the scans are two-page PDFs. The report
     gives the character error rate per condition, the time per document and the go/no-go of AC-1.5.
-    Runs outside the gate (about 10 to 15 minutes). Needs Docker.
+    Feature 3.3.1 added a fourth condition, scans skewed by 5, 10 or 15 degrees (96 documents), and the comparison
+    of an engine without and with OCR_PREPROCESS (deskew and contrast) against the go/no-go of its AC-1.4.
+    Runs outside the gate (about 15 minutes per engine). Needs Docker.
+
+.PARAMETER Preprocess
+    Compare (default) reads the set with OCR_PREPROCESS off, then on, and adds the comparison; Off or On reads it
+    once with that setting. With -Fields or -Private and no -Preprocess, the set is read once with the engine
+    default (On), so the field figures match what the application receives.
 
 .PARAMETER Export
     Also writes sample inputs (scan, stamped scan, photo, scanned PDF, text-layer PDF, a decompression bomb header)
@@ -31,6 +38,8 @@
 #>
 [CmdletBinding()]
 param(
+    [ValidateSet('Compare', 'Off', 'On')]
+    [string]$Preprocess = 'Compare',
     [string]$Export,
     [string]$Private,
     [switch]$Fields
@@ -50,7 +59,9 @@ if ($Private) {
     }
 }
 
-$properties = @('-Pbench', '-Dtest=NoUnit', '-Dsurefire.failIfNoSpecifiedTests=false')
+if (($Fields -or $Private) -and -not $PSBoundParameters.ContainsKey('Preprocess')) { $Preprocess = 'On' }
+$properties = @('-Pbench', '-Dtest=NoUnit', '-Dsurefire.failIfNoSpecifiedTests=false',
+    "-Docr.bench.preprocess=$($Preprocess.ToLowerInvariant())")
 if ($Export) { $properties += "-Docr.bench.export=$([IO.Path]::GetFullPath((Join-Path (Get-Location) $Export)))" }
 if ($Private) { $properties += "-Docr.bench.private=$fullPrivate" }
 if ($Fields) { $properties += '-Docr.bench.fields=true' }

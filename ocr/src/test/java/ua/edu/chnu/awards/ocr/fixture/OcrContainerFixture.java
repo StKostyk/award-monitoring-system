@@ -33,8 +33,18 @@ public final class OcrContainerFixture {
      *
      * @return the container
      */
-    @SuppressWarnings("resource")
     public static GenericContainer<?> engine() {
+        return engine(Map.of());
+    }
+
+    /**
+     * Creates the container (not started) with extra environment variables, e.g. {@code OCR_PREPROCESS}.
+     *
+     * @param env the variables
+     * @return the container
+     */
+    @SuppressWarnings("resource")
+    public static GenericContainer<?> engine(Map<String, String> env) {
         Path context = Path.of(System.getProperty("ocr.context", "."));
         ImageFromDockerfile image = new ImageFromDockerfile(System.getProperty("ocr.image", "award-ocr:test"), false)
                 .withFileFromPath("Dockerfile", context.resolve("Dockerfile"))
@@ -42,6 +52,7 @@ public final class OcrContainerFixture {
                 .withFileFromPath("src/main", context.resolve("src/main"));
         return new GenericContainer<>(image)
                 .withExposedPorts(PORT)
+                .withEnv(env)
                 .withTmpFs(Map.of("/tmp", "rw,size=256m"))
                 .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig()
                         .withReadonlyRootfs(true).withNanoCPUs(ONE_CPU).withMemory(MEMORY).withMemorySwap(MEMORY))

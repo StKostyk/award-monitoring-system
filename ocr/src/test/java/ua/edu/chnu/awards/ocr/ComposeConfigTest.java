@@ -35,6 +35,8 @@ class ComposeConfigTest {
         assertThat((List<?>) ocr.get("tmpfs")).anySatisfy(mount -> assertThat(mount.toString()).startsWith("/tmp:"));
         Map<String, Object> limits = map(map(map(ocr, "deploy"), "resources"), "limits");
         assertThat(limits).containsEntry("cpus", "1").containsEntry("memory", "768M");
+        assertThat((List<?>) ocr.get("environment"))
+                .anySatisfy(entry -> assertThat(entry.toString()).startsWith("OCR_PREPROCESS=${OCR_PREPROCESS:-"));
     }
 
     @Test

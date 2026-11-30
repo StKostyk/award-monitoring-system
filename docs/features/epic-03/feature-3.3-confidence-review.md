@@ -271,7 +271,7 @@ Written in this PRD's PR, `x-status: planned`:
 
 ### 8.3 Configuration
 
-`OCR_PREPROCESS` (engine, default per the 3.3.1 go), `APP_OCR_CALIBRATION_CRON` (`0 0 5 * * *`), window 180 days,
+`OCR_PREPROCESS` (engine, default `true` after the 3.3.1 go; `false` reads pages as they came), `APP_OCR_CALIBRATION_CRON` (`0 0 5 * * *`), window 180 days,
 minimum 30 rows, error share 5 % as `app.ocr.calibration.*`.
 
 ## 9. Test plan
@@ -303,8 +303,16 @@ accounts `lecturer.fmi` (owner), `secretary.fmi` and `secretary2.fmi` (level 1 r
 Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a minute ahead and
 `app.ocr.calibration.min-reviews` = 3.
 
-1. `.\tools\ocr-bench.ps1` with and without `OCR_PREPROCESS`. Expected: the report's two CER tables, the go/no-go
-   line, rotated 5°/10°/15° documents read with preprocessing. (AC-1.1-1.4)
+1. `.\tools\ocr-bench.ps1` (default `-Preprocess Compare`: one engine without, one with `OCR_PREPROCESS`, about
+   30 min). Expected: `build/ocr-bench.md` with a table per engine (four conditions, the fourth «Scan skewed by 5,
+   10 or 15°»), the comparison table and the AC-1.4 go/no-go line; skewed documents read better with
+   preprocessing. `-Export` also writes `skewed-10.jpg`; uploading it with the default switch gives prefilled
+   fields like `scan.png`. (AC-1.1-1.4)
+
+   Bench of 3.3.1 (2026-11-30, 96 documents per engine, 1 CPU, 768 MB): median CER without and with
+   preprocessing scan 1.4 % → 1.2 %, stamped scan 7.8 % → 6.8 %, photo 1.7 % → 1.4 %, skewed 5/10/15° 29.4 % →
+   1.2 % (worst 96.7 % → 10.3 %); two-page PDFs p95 3.6 s → 4.1 s; no failed reading. AC-1.4: **go**, so
+   `OCR_PREPROCESS` defaults to `true`.
 2. `.\tools\ocr-bench.ps1 -Fields`. Expected: the field share and per-condition figures; `stamped-scan.jpg` never
    titled «Печатка». (AC-2.1-2.4)
 3. As `lecturer.fmi` submit three awards: A from `scan.png` with the filled fields kept; B from `scan.png` with the

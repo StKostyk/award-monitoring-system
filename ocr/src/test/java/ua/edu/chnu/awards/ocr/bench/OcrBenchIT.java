@@ -32,7 +32,9 @@ import ua.edu.chnu.awards.ocr.fixture.PdfFixture;
 
 /**
  * AC-1.5: the synthetic benchmark, run by {@code tools/ocr-bench.ps1} outside the gate. Each of the twelve templates
- * appears twice in each of three conditions (72 documents; half of the scans are two-page PDFs). Writes the
+ * appears twice in each of four conditions (96 documents; half of the scans are two-page PDFs; the fourth condition,
+ * scans skewed by 5, 10 or 15°, came with 3.3.1). With {@code -Docr.bench.preprocess=compare} (3.3.1, AC-1.4) the
+ * set is read by an engine without and one with {@code OCR_PREPROCESS} and the report compares the two. Writes the
  * character error rate per condition and the time per document to {@code build/ocr-bench.md}. With
  * {@code -Docr.bench.private=<dir>} it also reads the files of that directory and writes only aggregates
  * (count, time, confidence, source), never a file name or a text, to {@code build/ocr-bench-private.md}. With
@@ -47,40 +49,122 @@ class OcrBenchIT {
     private static final double SCAN_GO = 0.05;
     private static final double PHOTO_GO = 0.12;
     private static final double SECONDS_GO = 20;
+    private static final double WORSE_LIMIT_POINTS = 0.5;
+    private static final double PREPROCESS_SECONDS_GO = 5;
+    private static final double[] SKEW_DEGREES = {5, 10, 15};
     private static final int[] VARIANTS = {1, 2};
 
     @Test
     void ac15_synthetic_set_meets_the_go_criteria() throws Exception {
         Path out = Path.of(System.getProperty("ocr.bench.out", "../build"));
         Files.createDirectories(out);
-        try (GenericContainer<?> engine = OcrContainerFixture.engine()) {
-            engine.start();
-            String exportDir = System.getProperty("ocr.bench.export", "");
-            if (!exportDir.isBlank()) {
-                exportSamples(Path.of(exportDir));
-            }
-            Map<Condition, List<Sample>> results = new EnumMap<>(Condition.class);
-            for (Condition condition : Condition.values()) {
-                List<Sample> samples = new ArrayList<>();
-                for (int template = 0; template < CertificateFixture.TEMPLATES; template++) {
-                    for (int variant : VARIANTS) {
-                        samples.add(measure(engine, Document.of(condition, template, variant)));
-                    }
-                }
-                results.put(condition, samples);
-            }
-            String report = report(results, engine);
-            Files.writeString(out.resolve("ocr-bench.md"), report, StandardCharsets.UTF_8);
-            if (FIELDS) {
-                writeReadings(out.resolve("ocr-bench-readings.json"), results);
-            }
-            String privateDir = System.getProperty("ocr.bench.private", "");
-            if (!privateDir.isBlank()) {
-                Files.writeString(out.resolve("ocr-bench-private.md"), privateRun(engine, Path.of(privateDir)),
-                        StandardCharsets.UTF_8);
-            }
-            assertThat(results.values().stream().mapToInt(List::size).sum()).isGreaterThanOrEqualTo(60);
+        String exportDir = System.getProperty("ocr.bench.export", "");
+        if (!exportDir.isBlank()) {
+            exportSamples(Path.of(exportDir));
         }
+        Map<Condition, List<Document>> documents = documents();
+        List<Mode> modes = Mode.of(System.getProperty("ocr.bench.preprocess", "off"));
+        Map<Mode, Map<Condition, List<Sample>>> runs = new EnumMap<>(Mode.class);
+        StringBuilder report = new StringBuilder("# OCR benchmark (synthetic set)\n");
+        for (Mode mode : modes) {
+            try (GenericContainer<?> engine = OcrContainerFixture.engine(Map.of("OCR_PREPROCESS", mode.flag))) {
+                engine.start();
+                Map<Condition, List<Sample>> results = measureAll(engine, documents);
+                runs.put(mode, results);
+                report.append(report(results, engine, mode));
+                if (mode == modes.getLast()) {
+                    finishLastRun(out, engine, results);
+                }
+            }
+        }
+        if (runs.size() == Mode.values().length) {
+            report.append(comparison(runs.get(Mode.OFF), runs.get(Mode.ON)));
+        }
+        Files.writeString(out.resolve("ocr-bench.md"), report.toString(), StandardCharsets.UTF_8);
+        assertThat(runs.values().iterator().next().values().stream().mapToInt(List::size).sum())
+                .isGreaterThanOrEqualTo(60);
+    }
+
+    private static Map<Condition, List<Document>> documents() {
+        Map<Condition, List<Document>> documents = new EnumMap<>(Condition.class);
+        for (Condition condition : Condition.values()) {
+            List<Document> list = new ArrayList<>();
+            for (int template = 0; template < CertificateFixture.TEMPLATES; template++) {
+                for (int variant : VARIANTS) {
+                    list.add(Document.of(condition, template, variant));
+                }
+            }
+            documents.put(condition, list);
+        }
+        return documents;
+    }
+
+    private static Map<Condition, List<Sample>> measureAll(GenericContainer<?> engine,
+            Map<Condition, List<Document>> documents) throws Exception {
+        Map<Condition, List<Sample>> results = new EnumMap<>(Condition.class);
+        for (Map.Entry<Condition, List<Document>> entry : documents.entrySet()) {
+            List<Sample> samples = new ArrayList<>();
+            for (Document document : entry.getValue()) {
+                samples.add(measure(engine, document));
+            }
+            results.put(entry.getKey(), samples);
+        }
+        return results;
+    }
+
+    private static void finishLastRun(Path out, GenericContainer<?> engine, Map<Condition, List<Sample>> results)
+            throws Exception {
+        if (FIELDS) {
+            writeReadings(out.resolve("ocr-bench-readings.json"), results);
+        }
+        String privateDir = System.getProperty("ocr.bench.private", "");
+        if (!privateDir.isBlank()) {
+            Files.writeString(out.resolve("ocr-bench-private.md"), privateRun(engine, Path.of(privateDir)),
+                    StandardCharsets.UTF_8);
+        }
+    }
+
+    private static String comparison(Map<Condition, List<Sample>> off, Map<Condition, List<Sample>> on) {
+        StringBuilder md = new StringBuilder("\n## Preprocessing off and on (3.3.1, AC-1.4)\n\n")
+                .append("| Condition | Median CER off | Median CER on | Change (points) |\n|---|---|---|---|\n");
+        double worstChange = Double.NEGATIVE_INFINITY;
+        for (Condition condition : Condition.values()) {
+            double before = 100 * medianCer(off.get(condition));
+            double after = 100 * medianCer(on.get(condition));
+            worstChange = Math.max(worstChange, after - before);
+            md.append(String.format(Locale.ROOT, "| %s | %.1f %% | %.1f %% | %+.1f |%n", condition.label, before,
+                    after, after - before));
+        }
+        double stampedOff = 100 * medianCer(off.get(Condition.STAMPED));
+        double stampedOn = 100 * medianCer(on.get(Condition.STAMPED));
+        double p95TwoPages = CerMetric.percentile(twoPageSeconds(on), 95);
+        boolean improves = stampedOn < stampedOff;
+        boolean noWorse = worstChange <= WORSE_LIMIT_POINTS;
+        boolean fast = p95TwoPages < PREPROCESS_SECONDS_GO;
+        return md.append("\n| Criterion (AC-1.4) | Limit | Measured | Met |\n|---|---|---|---|\n")
+                .append(String.format(Locale.ROOT,
+                        "| Median CER, stamped scans | improves | %.1f %% to %.1f %% | %s |%n",
+                        stampedOff, stampedOn, yes(improves)))
+                .append(String.format(Locale.ROOT, "| Largest median CER increase | ≤ 0.5 points | %+.1f | %s |%n",
+                        worstChange, yes(noWorse)))
+                .append(String.format(Locale.ROOT,
+                        "| p95 time, two pages, preprocessing on | < 5 s | %.1f s | %s |%n", p95TwoPages,
+                        yes(fast)))
+                .append("\n**Result (OCR_PREPROCESS): ").append(improves && noWorse && fast ? "GO" : "NO-GO")
+                .append("**\n").toString();
+    }
+
+    private static double medianCer(List<Sample> samples) {
+        return CerMetric.median(samples.stream().map(Sample::cer).toList());
+    }
+
+    private static List<Double> twoPageSeconds(Map<Condition, List<Sample>> results) {
+        return results.values().stream().flatMap(List::stream).filter(sample -> sample.document().pages() == 2)
+                .map(Sample::seconds).toList();
+    }
+
+    private static String yes(boolean met) {
+        return met ? "yes" : "no";
     }
 
     private static Sample measure(GenericContainer<?> engine, Document document) throws Exception {
@@ -106,13 +190,13 @@ class OcrBenchIT {
         JSON.writeValue(file.toFile(), readings);
     }
 
-    private static String report(Map<Condition, List<Sample>> results, GenericContainer<?> engine)
+    private static String report(Map<Condition, List<Sample>> results, GenericContainer<?> engine, Mode mode)
             throws Exception {
         StringBuilder md = new StringBuilder();
         JsonNode health = JSON.readTree(engine.execInContainer("bash", "-c",
                 "exec 3<>/dev/tcp/127.0.0.1/8090 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && "
                         + "sed '1,/^\\r$/d' <&3").getStdout());
-        md.append("# OCR benchmark (synthetic set)\n\n")
+        md.append("\n## Preprocessing ").append(mode.name().toLowerCase(Locale.ROOT)).append("\n\n")
                 .append("Run ").append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
                 .append(", engine ").append(health.path("engine").path("name").asText()).append(' ')
                 .append(health.path("engine").path("version").asText()).append(" (")
@@ -122,14 +206,12 @@ class OcrBenchIT {
                 .append("| Condition | Documents | Median CER | p90 CER | Worst CER | Failed | p50 s | p95 s |\n")
                 .append("|---|---|---|---|---|---|---|---|\n");
         List<Double> allSeconds = new ArrayList<>();
-        List<Double> twoPageSeconds = new ArrayList<>();
+        List<Double> twoPageSeconds = twoPageSeconds(results);
         Map<Condition, Double> medians = new EnumMap<>(Condition.class);
         for (Map.Entry<Condition, List<Sample>> entry : results.entrySet()) {
             List<Double> cer = entry.getValue().stream().map(Sample::cer).toList();
             List<Double> seconds = entry.getValue().stream().map(Sample::seconds).toList();
             allSeconds.addAll(seconds);
-            entry.getValue().stream().filter(sample -> sample.document().pages() == 2)
-                    .forEach(sample -> twoPageSeconds.add(sample.seconds()));
             medians.put(entry.getKey(), CerMetric.median(cer));
             long failed = entry.getValue().stream().filter(sample -> sample.status() != 200).count();
             md.append(String.format(Locale.ROOT, "| %s | %d | %.1f %% | %.1f %% | %.1f %% | %d | %.1f | %.1f |%n",
@@ -213,6 +295,7 @@ class OcrBenchIT {
         Files.write(dir.resolve("scan.png"), Document.of(Condition.SCAN, 0, 1).bytes());
         Files.write(dir.resolve("stamped-scan.jpg"), Document.of(Condition.STAMPED, 3, 1).bytes());
         Files.write(dir.resolve("photo.jpg"), Document.of(Condition.PHOTO, 5, 1).bytes());
+        Files.write(dir.resolve("skewed-10.jpg"), Document.of(Condition.SKEWED, 0, 2).bytes());
         Files.write(dir.resolve("scanned.pdf"), Document.of(Condition.SCAN, 6, 2).bytes());
         Files.write(dir.resolve("text-layer.pdf"), PdfFixture.textPdf(List.of("ПОЧЕСНА ГРАМОТА",
                 "Міністерство освіти і науки України", "нагороджується Коваленко Олена Петрівна",
@@ -230,12 +313,32 @@ class OcrBenchIT {
     private enum Condition {
         SCAN("Scan"),
         STAMPED("Skewed scan, stamp, noise"),
-        PHOTO("Phone-like photo");
+        PHOTO("Phone-like photo"),
+        SKEWED("Scan skewed by 5, 10 or 15°");
 
         private final String label;
 
         Condition(String label) {
             this.label = label;
+        }
+    }
+
+    private enum Mode {
+        OFF("false"),
+        ON("true");
+
+        private final String flag;
+
+        Mode(String flag) {
+            this.flag = flag;
+        }
+
+        static List<Mode> of(String setting) {
+            return switch (setting.toLowerCase(Locale.ROOT)) {
+                case "compare" -> List.of(OFF, ON);
+                case "on" -> List.of(ON);
+                default -> List.of(OFF);
+            };
         }
     }
 
@@ -264,7 +367,14 @@ class OcrBenchIT {
                 case PHOTO -> new Document("image/jpeg",
                         ConditionFixture.jpeg(ConditionFixture.photo(page.image(), seed), 0.8f), page.truth(), 1,
                         fields);
+                case SKEWED -> new Document("image/jpeg", ConditionFixture.jpeg(ConditionFixture.skewedScan(
+                        page.image(), skew(template, variant), seed), 0.85f), page.truth(), 1, fields);
             };
+        }
+
+        private static double skew(int template, int variant) {
+            int index = template * VARIANTS.length + variant - 1;
+            return (index % 2 == 0 ? 1 : -1) * SKEW_DEGREES[index % SKEW_DEGREES.length];
         }
 
         private static Document twoPageScan(CertificateFixture.Rendered first, Map<String, String> fields,

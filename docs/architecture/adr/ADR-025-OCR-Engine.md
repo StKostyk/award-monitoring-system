@@ -146,11 +146,20 @@ languages; without them the process exits and Compose restarts it.
 - Tests: unit tests with a scripted command runner; `OcrEngineIT` against the built image with the Compose limits;
   `ComposeConfigTest` checks the isolation keys of both Compose files. `.\tools\gate.ps1` runs the `ocr` project
   when `ocr/` changed.
-- Benchmark: `.\tools\ocr-bench.ps1` (synthetic set of 72 certificates from 12 templates in three conditions,
-  OFL fonts under `ocr/src/test/resources/fonts`), result in PRD 3.2 §10.
+- Benchmark: `.\tools\ocr-bench.ps1` (synthetic set of 96 certificates from 12 templates in four conditions, the
+  fourth, scans skewed by 5, 10 or 15°, since 3.3.1; OFL fonts under `ocr/src/test/resources/fonts`), result in
+  PRD 3.2 §10; `-Preprocess Compare` reads the set without and with `OCR_PREPROCESS`, result in PRD 3.3 §10.
 - Page modes: Tesseract's automatic layout (psm 3) first. An image of unknown resolution on which it finds no text
   is read again as one block (psm 6), then as sparse text (psm 11), within the same job deadline; rendered PDF
   pages carry `--dpi 300` and are read once (PRD 3.2 D10, story 3.2.6).
+- Preprocessing (Feature 3.3.1, PRD 3.3 D1; switch `OCR_PREPROCESS`): before Tesseract reads a PNG, JPEG or
+  rendered PDF page, `Preprocessor` stretches the 1st to 99th gray percentile to the full range (`ContrastStretch`)
+  and finds the skew from the projection profile of a copy downscaled to 1000 px, in 0.5° steps up to 15°
+  (`Deskew`); a skew above 0.5° is rotated out. The result is an uncompressed TIFF in the job directory that keeps
+  the resolution the source declared; rendered pages are read as PGM (`PgmUtils`). Pages over 25 megapixels or
+  64 MB decoded, WEBP, a text layer, a passed deadline or any failure read the page as it came, logged without a
+  file name. Pure Java (`java.desktop`), no new package in the image. On by default after the 3.3.1 bench
+  (stamped scans 7.8 % → 6.8 % median CER, scans skewed 5-15° 29.4 % → 1.2 %, no condition worse; PRD 3.3 §10).
 
 ---
 
@@ -161,7 +170,8 @@ languages; without them the process exits and Compose restarts it.
   job only, never a file name or text.
 
 ### Performance Impact
-- One CPU per job; the benchmark records p50/p95 per document and for two-page PDFs.
+- One CPU per job; the benchmark records p50/p95 per document and for two-page PDFs. Preprocessing adds about
+  0.25 s per rendered page (two-page PDFs p95 3.6 s → 4.1 s).
 
 ### Maintainability
 - The same Checkstyle, PMD and SpotBugs rules and the 85 % coverage threshold as the backend.

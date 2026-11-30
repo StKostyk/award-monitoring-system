@@ -29,6 +29,7 @@
     <spotbugs-maven-plugin.version>4.8.6.6</spotbugs-maven-plugin.version>
     <failsafe.includes>**/*IT.java</failsafe.includes>
     <failsafe.excludes>**/OcrBenchIT.java</failsafe.excludes>
+    <ocr.bench.preprocess>off</ocr.bench.preprocess>
     <ocr.image>award-ocr:test</ocr.image>
     <surefireArgLine/>
     <failsafeArgLine/>
@@ -135,6 +136,7 @@
             <api.version>1.44</api.version>
             <ocr.context>${project.basedir}</ocr.context>
             <ocr.bench.out>${project.basedir}/../build</ocr.bench.out>
+            <ocr.bench.preprocess>${ocr.bench.preprocess}</ocr.bench.preprocess>
           </systemPropertyVariables>
         </configuration>
         <executions>
