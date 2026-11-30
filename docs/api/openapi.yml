@@ -1098,6 +1098,22 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: check
+          in: query
+          schema:
+            type: string
+            enum: [MATCHES, CHECK, PENDING, NONE]
+          description: >
+            Planned (3.3.3): the award's document check; `NONE` for awards without a certificate or diploma
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [deadline, check]
+            default: deadline
+          description: >
+            Planned (3.3.3): `check` puts `CHECK` first by `documentConfidence` ascending, then `PENDING`, none and
+            `MATCHES`, each by deadline
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
       responses:
@@ -1801,6 +1817,112 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+
+  /awards/{id}/document-check:
+    get:
+      tags: [Documents]
+      summary: Compare an award with what its documents say
+      description: >
+        Per field (`titleUk`, `awardingOrganization`, `awardDate`) the award's value, the read value with its
+        confidence and threshold, and the result; the award's check and whether the recipient's surname appears in
+        a read document. A draft answers `check` null and no fields. The recognised text is never returned. Same
+        reader rule as the documents of the award (`award:read:own`, story 3.3.4).
+      x-status: planned
+      security:
+        - bearerAuth: []
+      operationId: getDocumentCheck
+      parameters:
+        - $ref: '#/components/parameters/AwardIdParam'
+      responses:
+        '200':
+          description: The document check
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentCheck'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: "`urn:awards:problem:not-found`: unknown, or not readable by the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /documents/{id}/field-flags:
+    put:
+      tags: [Documents]
+      summary: Mark fields the reading got wrong
+      description: >
+        A reviewer who may decide the award's open request at its level names the fields of this document that
+        were read wrong; the set replaces the caller's earlier marks on the document (`ocr_field_reviews`, flagged
+        rows). The marks feed the per-field thresholds (3.3.6). Story 3.3.4.
+      x-status: planned
+      security:
+        - bearerAuth: []
+      operationId: updateDocumentFieldFlags
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FieldFlags'
+      responses:
+        '200':
+          description: The document's marks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldFlags'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: "`urn:awards:problem:document-not-found`: unknown, or its award is not readable by the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: "`urn:awards:problem:request-closed`: no request of the award is open at the caller's level"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: "`validation-failed` with `fields` `not-read`: a field this document did not read"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /ocr/thresholds:
+    get:
+      tags: [Documents]
+      summary: Per-field confidence thresholds
+      description: >
+        The thresholds the nightly job computed from reviewer marks; a field without a row uses the base 0.7
+        (`SYSTEM_ADMIN`, story 3.3.6).
+      x-status: planned
+      security:
+        - bearerAuth: []
+      operationId: listOcrThresholds
+      responses:
+        '200':
+          description: One entry per field
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OcrFieldThreshold'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /documents/{id}/sharing:
     put:
@@ -6576,6 +6698,16 @@ components:
         documentCount:
           type: integer
           format: int64
+        documentCheck:
+          description: Planned (3.3.3) - the award's document check; null without a certificate or diploma
+          oneOf:
+            - $ref: '#/components/schemas/DocumentCheckStatus'
+            - type: 'null'
+        documentConfidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Planned (3.3.3) - the lowest confidence among the compared fields
         delegatedFrom:
           description: The delegator when only a delegation lets the caller review the request
           oneOf:
@@ -6593,6 +6725,98 @@ components:
             Whether the caller may escalate the request: false at the rector's level and when the caller already
             reviews at the next level; set on `GET /awards/{id}/reviewer`, null on queue pages and on `PUT`
             responses
+
+    DocumentCheckStatus:
+      type: string
+      enum: [MATCHES, CHECK, PENDING]
+      description: >
+        `MATCHES` all compared fields match at their thresholds; `CHECK` a field differs, is low or not found, or
+        every certificate failed; `PENDING` a certificate is still being read (3.3.3)
+
+    DocumentCheck:
+      type: object
+      required: [awardId, fields]
+      properties:
+        awardId:
+          type: integer
+          format: int64
+        check:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentCheckStatus'
+            - type: 'null'
+        confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        recipientNamed:
+          type: [boolean, 'null']
+          description: The recipient's surname found in a read document; null without text; never part of `check`
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentCheckField'
+
+    DocumentCheckField:
+      type: object
+      required: [field, threshold, result, flagged]
+      properties:
+        field:
+          type: string
+          enum: [titleUk, awardingOrganization, awardDate]
+        awardValue:
+          type: [string, 'null']
+        readValue:
+          type: [string, 'null']
+        confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        threshold:
+          type: number
+          minimum: 0.7
+          maximum: 0.95
+        result:
+          type: string
+          enum: [MATCH, LOW, DIFFERS, NOT_FOUND]
+        documentId:
+          type: [integer, 'null']
+          format: int64
+          description: The document whose reading counts
+        flagged:
+          type: boolean
+          description: A reviewer marked this reading wrong
+
+    FieldFlags:
+      type: object
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum: [titleUk, descriptionUk, awardingOrganization, awardDate]
+
+    OcrFieldThreshold:
+      type: object
+      required: [field, threshold, reviews, flagged]
+      properties:
+        field:
+          type: string
+          enum: [titleUk, descriptionUk, awardingOrganization, awardDate]
+        threshold:
+          type: number
+          minimum: 0.7
+          maximum: 0.95
+        reviews:
+          type: integer
+          description: Reviewed readings of the window at confidence 0.7 or more
+        flagged:
+          type: integer
+        computedAt:
+          type: [string, 'null']
+          format: date-time
 
     ReturnedReviewItem:
       type: object
