@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.document.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -39,8 +40,13 @@ public record OcrReading(String source, String text, double confidence, int page
      */
     public static OcrReading of(String source, String text, double confidence, int pages, long millis,
                                 Map<String, String> engine) {
-        List<Line> lines = text.lines().map(String::strip).filter(line -> !line.isEmpty())
-            .map(line -> new Line(line, confidence)).toList();
+        String[] pageTexts = text.split("\f", -1);
+        List<Line> lines = new ArrayList<>();
+        for (int i = 0; i < pageTexts.length; i++) {
+            int page = i + 1;
+            pageTexts[i].lines().map(String::strip).filter(line -> !line.isEmpty())
+                .map(line -> new Line(line, confidence, page)).forEach(lines::add);
+        }
         return new OcrReading(source, text, confidence, pages, millis, engine, lines);
     }
 
@@ -49,7 +55,18 @@ public record OcrReading(String source, String text, double confidence, int page
      *
      * @param text       the line
      * @param confidence the mean confidence of its words, 0 to 1
+     * @param page       the page it stands on, from 1
      */
-    public record Line(String text, double confidence) {
+    public record Line(String text, double confidence, int page) {
+
+        /**
+         * A line of the first page.
+         *
+         * @param text       the line
+         * @param confidence the mean confidence of its words, 0 to 1
+         */
+        public Line(String text, double confidence) {
+            this(text, confidence, 1);
+        }
     }
 }
