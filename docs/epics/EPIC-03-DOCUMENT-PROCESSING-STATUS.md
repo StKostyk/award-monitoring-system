@@ -12,12 +12,14 @@
 |---------|--------|---------|------|
 | 3.0 Production configuration (deployment preparation) | Done (3.0.1–3.0.4) | 2026-10-02 | 2026-10-04 |
 | 3.1 Document Upload & Storage | Validated 2026-10-05, passed with notes; fixes merged in 3.1.5, manual run pending ([feature-3.1](../features/epic-03/feature-3.1-document-upload-storage.md) §12) | 2026-10-02 | 2026-10-05 |
-| 3.2 OCR & Intelligent Parsing | Deferred (see decisions) | | |
+| 3.2 OCR & Intelligent Parsing | PRD approved 2026-11-30: 5 stories, 23 points, sprints 12 and 13 ([feature-3.2](../features/epic-03/feature-3.2-ocr-parsing.md)) | 2026-11-30 | |
 | 3.3 Confidence Scoring & Manual Review | Deferred (see decisions) | | |
 
 ## Current focus
 
-Epic kickoff 2026-10-02. Story 3.0.1 (production configuration, ADR-021) is done. Feature 3.1 (stories 3.1.1–3.1.5) is merged and validated; the documentation was synced with the code on 2026-10-05. The epic closes after the manual run of PRD §9 on 2026-10-11.
+Epic kickoff 2026-10-02. Story 3.0.1 (production configuration, ADR-021) is done. Feature 3.1 (stories 3.1.1–3.1.5) is merged and validated; the documentation was synced with the code on 2026-10-05.
+
+OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-209) starts with 3.2.1, the engine container and the synthetic benchmark, which ends with a go/no-go before the processing stories. Feature 3.3 is planned after 3.2. The epic closes after the manual run of PRD §9 on 2026-10-11.
 
 ## Scope
 
@@ -41,6 +43,11 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 8 | 3.1.4 CI fixes after SCRUM-37 | 3.1 | 1 | SCRUM-44 | #133 | no | Done |
 | 9 | 3.1.5 Fixes and refactor sweep from the Feature 3.1 validation | 3.1 | 3 | SCRUM-45 | #135 | no | Done |
 | 10 | 3.1.6 CI fixes: nginx proxy snippet and Kyiv dates | 3.1 | 1 | SCRUM-46 | #140 | no | Done |
+| 10e | 3.2.5 Corrections and learned issuer aliases | 3.2 | 3 | SCRUM-209 | #575 | no | To do |
+| 10d | 3.2.4 Suggestions in the award form | 3.2 | 5 | SCRUM-208 | #574 | no | To do |
+| 10c | 3.2.3 Field extraction with confidence | 3.2 | 5 | SCRUM-207 | #573 | no | To do |
+| 10b | 3.2.2 Document processing after upload | 3.2 | 5 | SCRUM-206 | #572 | no | To do |
+| 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | To do |
 
 Total: 34 points, sprints 3–4.
 
@@ -48,6 +55,7 @@ Total: 34 points, sprints 3–4.
 
 | Date | Decision | Rationale | Reference |
 |------|----------|-----------|-----------|
+| 2026-11-30 | Feature 3.2 PRD approved: Tesseract 5 (`ukr+eng`) in its own container on an internal network, behind an `OcrEngine` port; processing of certificates and diplomas after the commit through the event registry; new status `SKIPPED`; threshold 0.7; rule-based fields with confidence; learning as issuer aliases with a two-owner rule; synthetic benchmark with a go/no-go in 3.2.1, real certificates in a private run recorded as aggregates | Free and self-hosted, no new processor of personal data; ADR-022 criteria 1 and 2 met; a cloud OCR or PaddleOCR stays an adapter if photos miss the target | 3.2 PRD §7 D1-D9 |
 | 2026-10-02 | Epic 3 delivers Feature 3.1 only; Features 3.2 and 3.3 are deferred until after Epic 8 and re-planned then (engine choice: a self-hosted OCR such as Tesseract or a cloud service) | Agreed delivery order "Epic 3 upload only, OCR later"; a paid OCR service conflicts with the no-spend constraint until the server is rented | Delivery plan, ADR-021 |
 | 2026-10-02 | Story 3.0.1 (production configuration) belongs to this epic as Feature 3.0 | Deployment preparation was started after Epic 2; it has no feature of its own | ADR-021 |
 | 2026-10-02 | Feature 3.1: private bucket keyed `awards/<awardId>/<UUID>`, downloads only through the API (audited, award read rule), type from file content, upload and deletion on the owner's draft only, 10 MB per file and 10 files per award, MinIO server-side encryption, ClamAV scanning that fails closed, the form saves a draft before the first upload | Evidence follows the award's access rule; no personal data in object keys; US-003 phone flow and its DoD security review | Feature 3.1 PRD D-1–D-11 |

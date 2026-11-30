@@ -1770,6 +1770,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
 
+  /documents/{id}/extraction:
+    get:
+      tags: [Documents]
+      summary: Read what OCR found in a document
+      x-status: planned
+      description: >
+        Planned in 3.2.2 (status) and 3.2.3 (fields). The processing state and the fields read from a certificate
+        or diploma of an award the caller may read (same rule as the list). While `PENDING` or `PROCESSING` the
+        answer has the status and no fields; the recognised text is never returned (it is in the owner's export
+        only). The award form polls it after an upload (3.2.4) (`award:read:own`).
+      security:
+        - bearerAuth: []
+      operationId: getDocumentExtraction
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: Processing state and extracted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentExtraction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: "`urn:awards:problem:document-not-found`: unknown, or its award is not readable by the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /documents/{id}/sharing:
     put:
       tags: [Documents]
@@ -4525,6 +4558,9 @@ components:
           description: |
             Metadata of the documents of those awards: `document_id`, `award_id`, `file_name`, `file_type`,
             `mime_type`, `file_size`, `uploaded_at`, `api_path`
+            Planned for 1.10 (3.2.2): `processing_status`, `processed_at` and `parsed_metadata` (extracted fields,
+            recognised text, outcome at submission), and a new section `ocr_alias_votes`
+            `{field, recognised, value, created_at}` (3.2.5)
           items:
             type: object
         review_decisions:
@@ -7078,6 +7114,84 @@ components:
           description: >
             The owner's choice to show the document to signed-in colleagues while the approved personal award is
             shared (4.3.8); false by default and after the award returns to `PRIVATE`
+        processing:
+          $ref: '#/components/schemas/DocumentProcessing'
+
+    DocumentProcessing:
+      type: object
+      description: Planned in 3.2.2; required in `Document` once implemented
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/DocumentProcessingStatus'
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    DocumentProcessingStatus:
+      type: string
+      enum: [PENDING, PROCESSING, COMPLETED, MANUAL_REVIEW, FAILED, SKIPPED, VERIFIED]
+      description: >
+        `PENDING` will be read, `PROCESSING` being read, `COMPLETED` every main field at confidence 0.7 or more,
+        `MANUAL_REVIEW` a main field below 0.7 or missing, `FAILED` unreadable or the engine unavailable after
+        three attempts, `SKIPPED` not read (type other than `CERTIFICATE` or `DIPLOMA`, uploaded before 3.2, or
+        OCR switched off), `VERIFIED` checked by a reviewer (Feature 3.3)
+
+    DocumentExtraction:
+      type: object
+      description: Planned in 3.2.2 (status) and 3.2.3 (fields)
+      required: [documentId, status, fields]
+      properties:
+        documentId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/DocumentProcessingStatus'
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: The lowest confidence of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing)
+        source:
+          type: string
+          enum: [OCR, TEXT_LAYER]
+          nullable: true
+        fields:
+          $ref: '#/components/schemas/ExtractedFields'
+
+    ExtractedFields:
+      type: object
+      description: Each field is absent when it was not found or the document is not processed yet
+      properties:
+        titleUk:
+          $ref: '#/components/schemas/ExtractedField'
+        descriptionUk:
+          $ref: '#/components/schemas/ExtractedField'
+        awardingOrganization:
+          $ref: '#/components/schemas/ExtractedField'
+        awardDate:
+          $ref: '#/components/schemas/ExtractedField'
+
+    ExtractedField:
+      type: object
+      required: [value, confidence, needsReview]
+      properties:
+        value:
+          type: string
+          description: The suggested value; an ISO date (`YYYY-MM-DD`) for `awardDate`
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        needsReview:
+          type: boolean
+          description: True when the confidence is below 0.7
 
     DocumentSharingUpdate:
       type: object
