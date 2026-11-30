@@ -14,10 +14,12 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import ua.edu.chnu.awards.award.entity.Award;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
 import ua.edu.chnu.awards.document.repository.DocumentRepository;
 import ua.edu.chnu.awards.organization.service.OrganizationLookup;
+import ua.edu.chnu.awards.user.entity.User;
 
 class ReadingRecorderTest {
 
@@ -31,10 +33,13 @@ class ReadingRecorderTest {
         за сумлінну працю
         Наказ № 12 від 15.03.2024""";
 
+    private static final long OWNER_ID = 3L;
+
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
-        new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), clock), clock);
+        new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
+        clock);
 
     @Test
     void ac2_2_anAttemptMovesTheDocumentToProcessingAndCountsTheAttempts() {
@@ -116,8 +121,12 @@ class ReadingRecorderTest {
     }
 
     private Document document(DocumentProcessingStatus status) {
+        User owner = mock(User.class);
+        when(owner.getId()).thenReturn(OWNER_ID);
+        Award award = mock(Award.class);
+        when(award.getOwner()).thenReturn(owner);
         Document document = Document.builder().storageKey("awards/5/key").mimeType("application/pdf")
-            .processingStatus(status).build();
+            .processingStatus(status).award(award).build();
         ReflectionTestUtils.setField(document, "id", DOCUMENT_ID);
         when(documents.findById(DOCUMENT_ID)).thenReturn(Optional.of(document));
         return document;

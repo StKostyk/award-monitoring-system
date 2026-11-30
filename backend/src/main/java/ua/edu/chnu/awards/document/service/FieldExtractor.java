@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -47,12 +46,11 @@ public class FieldExtractor {
     private static final double ROUNDING = 10_000;
     private static final LocalDate EARLIEST = LocalDate.of(1991, 1, 1);
     private static final ZoneId KYIV = ZoneId.of("Europe/Kyiv");
-    private static final List<String> KINDS = List.of("почесна грамота", "грамота", "подяка", "диплом", "сертифікат",
-        "свідоцтво", "certificate", "diploma", "letter of appreciation");
     private static final Pattern DESCRIPTION_START = Pattern.compile("^(за|for)\\s.*");
     private static final Pattern ORDER = Pattern.compile(".*\\bнаказ.*", Pattern.UNICODE_CHARACTER_CLASS);
 
     private final IssuerMatcher matcher;
+    private final IssuerAliases aliases;
     private final Clock clock;
 
     /**
@@ -62,9 +60,26 @@ public class FieldExtractor {
      * @return the fields found, keyed by {@link #TITLE}, {@link #DESCRIPTION}, {@link #ISSUER} and {@link #DATE}
      */
     public Map<String, Field> extract(List<OcrReading.Line> lines) {
+        return extract(lines, Optional.empty());
+    }
+
+    /**
+     * Extracts the fields from the lines of one document of an owner, with the issuer names learned from
+     * corrections (AC-5.3).
+     *
+     * @param lines   the recognised lines in reading order
+     * @param ownerId the owner of the award
+     * @return the fields found, keyed by {@link #TITLE}, {@link #DESCRIPTION}, {@link #ISSUER} and {@link #DATE}
+     */
+    public Map<String, Field> extract(List<OcrReading.Line> lines, long ownerId) {
+        return extract(lines, Optional.of(ownerId));
+    }
+
+    private Map<String, Field> extract(List<OcrReading.Line> lines, Optional<Long> owner) {
         Map<String, Field> fields = new LinkedHashMap<>();
         int kindLine = kindLine(lines);
-        Optional<Found> issuer = issuer(lines, kindLine);
+        Optional<Found> issuer = issuer(lines, kindLine)
+            .map(found -> owner.map(ownerId -> learned(found, ownerId)).orElse(found));
         title(lines, kindLine, issuer).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
         description(lines).ifPresent(field -> fields.put(DESCRIPTION, field));
         issuer.map(Found::field).ifPresent(field -> fields.put(ISSUER, field.cappedAt(MAX_ISSUER)));
@@ -87,24 +102,11 @@ public class FieldExtractor {
 
     private static int kindLine(List<OcrReading.Line> lines) {
         for (int i = 0; i < lines.size(); i++) {
-            if (kind(lines.get(i).text()).isPresent()) {
+            if (CertificateKindUtils.kind(lines.get(i).text()).isPresent()) {
                 return i;
             }
         }
         return -1;
-    }
-
-    private static Optional<String> kind(String line) {
-        String text = SimilarityUtils.normalise(line);
-        for (String kind : KINDS) {
-            if (text.length() >= kind.length()
-                && (text.length() == kind.length() || !Character.isLetter(text.charAt(kind.length())))
-                && SimilarityUtils.similarity(text.substring(0, kind.length()), kind)
-                    >= IssuerMatcher.MATCH_SIMILARITY) {
-                return Optional.of(sentenceCase(kind + text.substring(kind.length())));
-            }
-        }
-        return Optional.empty();
     }
 
     private Optional<Found> issuer(List<OcrReading.Line> lines, int kindLine) {
@@ -121,7 +123,21 @@ public class FieldExtractor {
             return known;
         }
         OcrReading.Line header = joined(lines.subList(first, kindLine));
-        return Optional.of(new Found(field(header.text(), header.confidence() * FALLBACK), null));
+        return Optional.of(new Found(field(header.text(), header.confidence() * FALLBACK), null, header.confidence()));
+    }
+
+    private Found learned(Found found, long ownerId) {
+        Optional<IssuerAliases.Alias> alias = aliases.lookup(ownerId, SimilarityUtils.normalise(found.field().value()));
+        if (alias.isEmpty()) {
+            return found;
+        }
+        IssuerMatcher.Issuer known = IssuerMatcher.match(alias.get().value(), matcher.issuers())
+            .map(IssuerMatcher.Match::issuer).orElse(null);
+        if (!alias.get().own() && known == null) {
+            return found;
+        }
+        String value = alias.get().own() ? alias.get().value() : known.nominative();
+        return new Found(field(value, found.lineConfidence() * ANCHORED), known, found.lineConfidence());
     }
 
     private static Optional<Found> known(List<OcrReading.Line> lines, int first, int last,
@@ -134,7 +150,8 @@ public class FieldExtractor {
                 Optional<IssuerMatcher.Match> match = IssuerMatcher.match(window.text(), issuers);
                 if (match.isPresent() && match.get().similarity() > bestSimilarity) {
                     IssuerMatcher.Issuer issuer = match.get().issuer();
-                    best = new Found(field(issuer.nominative(), window.confidence() * certainty), issuer);
+                    best = new Found(field(issuer.nominative(), window.confidence() * certainty), issuer,
+                        window.confidence());
                     bestSimilarity = match.get().similarity();
                 }
             }
@@ -153,14 +170,14 @@ public class FieldExtractor {
             return lines.stream()
                 .filter(line -> isCapitalised(line.text()))
                 .findFirst()
-                .map(line -> field(sentenceCase(SimilarityUtils.normalise(line.text())),
+                .map(line -> field(CertificateKindUtils.sentenceCase(SimilarityUtils.normalise(line.text())),
                     line.confidence() * POSITIONAL));
         }
         OcrReading.Line line = lines.get(kindLine);
         if (kindLine + 1 < lines.size() && SimilarityUtils.normalise(line.text()).endsWith(" of")) {
             line = joined(lines.subList(kindLine, kindLine + 2));
         }
-        String kind = kind(line.text()).orElseThrow();
+        String kind = CertificateKindUtils.kind(line.text()).orElseThrow();
         double confidence = line.confidence() * ANCHORED;
         Optional<Found> named = issuer.filter(found -> found.known() != null && found.known().genitive() != null);
         if (named.isEmpty()) {
@@ -223,11 +240,6 @@ public class FieldExtractor {
         return letters > 1 && line.codePoints().filter(Character::isLetter).allMatch(Character::isUpperCase);
     }
 
-    private static String sentenceCase(String text) {
-        String lower = text.toLowerCase(Locale.ROOT);
-        return lower.isEmpty() ? lower : lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
-    }
-
     private static Field field(String value, double confidence) {
         return new Field(value, Math.round(confidence * ROUNDING) / ROUNDING);
     }
@@ -251,6 +263,6 @@ public class FieldExtractor {
         }
     }
 
-    private record Found(Field field, IssuerMatcher.Issuer known) {
+    private record Found(Field field, IssuerMatcher.Issuer known, double lineConfidence) {
     }
 }

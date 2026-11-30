@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import ua.edu.chnu.awards.authz.AccessScope;
+import ua.edu.chnu.awards.award.AwardDocuments;
 import ua.edu.chnu.awards.award.dto.AwardVersionResponse;
 import ua.edu.chnu.awards.award.dto.FieldChange;
 import ua.edu.chnu.awards.award.entity.Award;
@@ -51,9 +52,10 @@ class AwardHistoryTest {
     private final AwardRepository awards = mock(AwardRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final AccessScope access = mock(AccessScope.class);
+    private final AwardDocuments documents = mock(AwardDocuments.class);
     private final AwardHistory history = new AwardHistory(versions, new UserAccounts(users),
         new AwardOwnership(awards, new UserAccounts(users), mock(OrganizationLookup.class), access,
-            mock(ManagedOwners.class)), access);
+            mock(ManagedOwners.class)), access, documents);
     private final Organization department = TestUsers.organization(64L, OrganizationType.DEPARTMENT);
     private final User owner = TestUsers.person(OWNER_ID, "owner@chnu.edu.ua", department);
 
@@ -118,6 +120,7 @@ class AwardHistoryTest {
         assertThat(saved.getSnapshot().status()).isEqualTo(AwardStatus.PENDING);
         assertThat(saved.getSnapshot().impactScore()).isEqualTo(80);
         assertThat(saved.getChangedFields()).containsExactly("status", "impactScore");
+        verify(documents).recordOutcome(award);
     }
 
     @Test

@@ -156,6 +156,19 @@ public class Document {
     }
 
     /**
+     * Adds one entry to the metadata of the reading, keeping the rest.
+     *
+     * @param key   the key
+     * @param value the value
+     */
+    public void addToMetadata(String key, Object value) {
+        Map<String, Object> metadata = parsedMetadata == null ? new LinkedHashMap<>()
+            : new LinkedHashMap<>(parsedMetadata);
+        metadata.put(key, value);
+        parsedMetadata = metadata;
+    }
+
+    /**
      * Whether a signed-in colleague may open the document: it is shown and its award is shared with colleagues.
      *
      * @return true when open to colleagues

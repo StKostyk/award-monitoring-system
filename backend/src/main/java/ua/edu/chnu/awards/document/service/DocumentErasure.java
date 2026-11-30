@@ -15,8 +15,9 @@ import ua.edu.chnu.awards.document.event.ObjectsReleased;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Erasure of the documents of the person's awards, kept or not: the rows go in the transaction, the stored
- * objects once it commits ({@link StoredObjectCleanup}, with {@link DocumentSweeper} for what that misses).
+ * Erasure of the documents of the person's awards, kept or not, and of the person's issuer corrections: the rows
+ * go in the transaction, the stored objects once it commits ({@link StoredObjectCleanup}, with
+ * {@link DocumentSweeper} for what that misses).
  */
 @Component
 @RequiredArgsConstructor
@@ -30,6 +31,7 @@ public class DocumentErasure implements ErasureContributor {
                                where a.user_id = ?)
         returning document_id, storage_key
         """;
+    private static final String DELETE_VOTES = "delete from ocr_alias_votes where user_id = ?";
 
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
@@ -49,6 +51,7 @@ public class DocumentErasure implements ErasureContributor {
         }, context.userId(), context.userId());
         context.erased("documents", ids);
         context.count("documentsDeleted", ids.size());
+        context.count("aliasVotesDeleted", jdbc.update(DELETE_VOTES, context.userId()));
         if (!keys.isEmpty()) {
             events.publishEvent(new ObjectsReleased(keys));
         }

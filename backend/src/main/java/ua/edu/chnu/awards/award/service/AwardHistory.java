@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ua.edu.chnu.awards.authz.AccessScope;
+import ua.edu.chnu.awards.award.AwardDocuments;
 import ua.edu.chnu.awards.award.dto.AwardVersionResponse;
 import ua.edu.chnu.awards.award.dto.FieldChange;
 import ua.edu.chnu.awards.award.dto.UserRef;
@@ -43,6 +44,7 @@ public class AwardHistory {
     private final UserAccounts users;
     private final AwardOwnership ownership;
     private final AccessScope access;
+    private final AwardDocuments documents;
 
     /**
      * Records a new draft as its first version, inside the caller's transaction.
@@ -65,13 +67,15 @@ public class AwardHistory {
     }
 
     /**
-     * Records the submitted award, inside the caller's transaction.
+     * Records the submitted award, and for each read document what the owner did with its suggestions (AC-5.1),
+     * inside the caller's transaction.
      *
      * @param award the award, flushed so that its version number is current
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void submitted(Award award) {
         record(award, VersionAction.SUBMITTED);
+        documents.recordOutcome(award);
     }
 
     /**

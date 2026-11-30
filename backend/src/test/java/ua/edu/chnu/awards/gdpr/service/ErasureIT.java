@@ -95,17 +95,22 @@ class ErasureIT extends AbstractIntegrationTest {
 
     @Test
     void ac5_1_aDueRequestIsCompletedAndAuditedWithTheCounts() {
+        jdbc.update("insert into ocr_alias_votes (field, recognised, value, user_id) values "
+            + "('AWARDING_ORGANIZATION', 'мон україни', 'Міністерство освіти і науки України', ?)", personId);
+
         assertThat(runner.runDue(Instant.now())).isOne();
 
         assertThat(jdbc.queryForObject("select status from erasure_requests where user_id = ?", String.class,
             personId)).isEqualTo("COMPLETED");
         Map<String, Object> counts = jdbc.queryForMap("select new_values ->> 'awardsDeleted' as deleted, "
             + "new_values ->> 'rolesEnded' as roles, new_values ->> 'documentsDeleted' as documents, "
-            + "new_values ->> 'dashboardPreferencesDeleted' as dashboard "
+            + "new_values ->> 'dashboardPreferencesDeleted' as dashboard, new_values ->> 'aliasVotesDeleted' as votes "
             + "from audit_logs where action_type = 'ERASURE_COMPLETED' and entity_id = ?", personId);
         assertThat(counts).containsEntry("deleted", "2").containsEntry("roles", "2").containsEntry("documents", "2")
-            .containsEntry("dashboard", "1");
+            .containsEntry("dashboard", "1").containsEntry("votes", "1");
         assertThat(jdbc.queryForObject("select count(*) from dashboard_preferences where user_id = ?", Integer.class,
+            personId)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from ocr_alias_votes where user_id = ?", Integer.class,
             personId)).isZero();
         assertThat(runner.runDue(Instant.now())).isZero();
     }

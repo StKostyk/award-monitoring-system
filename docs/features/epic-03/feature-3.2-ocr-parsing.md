@@ -135,6 +135,12 @@ preprocessing or the second engine is planned before 3.2.2.
   accuracy work moves to 3.2.5 (learned aliases, a Latin→Cyrillic look-alike fold for kind lines, analysis of the
   real set).
 
+  Rescore 2026-11-30 (3.2.5, same readings): unchanged, 64 %. The look-alike fold (`CertificateKindUtils`) catches
+  kind lines with Latin letters mixed in, but the script-font misses are not letter-for-letter look-alikes
+  (`Pekmopa`, `Hodika`, `Dut agm`), so it moves no bench document. Learned aliases (AC-5.3) act on real use, not on
+  the synthetic set, which has no corrections. AC-3.5 stays NO-GO; better titles need a script-font model or a
+  wider kind search, left for Feature 3.3 planning.
+
 Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
 
 - The issuer list is the classpath resource `backend/src/main/resources/ocr/issuers.txt`, one body per line as
@@ -175,8 +181,9 @@ Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
   normalised recognised text to the submitted value for that owner; one vote per owner and recognised text, the
   latest wins.
 - **AC-5.3** (Alias applied) Given votes, when a later certificate yields the same recognised text, then the owner's
-  own vote applies at once and another owner's value applies when at least two owners voted for it; the suggestion
-  then has rule certainty 1.0.
+  own vote applies at once and another owner's value applies when at least two owners voted for it and it names a
+  known issuer (listed body or university unit, suggested by its canonical name); the suggestion then has rule
+  certainty 1.0. Free text voted by others never reaches a third owner (security review of 3.2.5).
 - **AC-5.4** (Personal data) Given an owner with votes, then the export lists them and erasure of the account
   deletes them; titles, dates and names are never voted on.
 

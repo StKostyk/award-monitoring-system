@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Submitting an award records what happened to each field suggested from its certificate, and a corrected awarding organisation is suggested for the owner's later certificates (3.2.5).
 - Award form fills empty fields from the certificate reading, with a confidence mark per field and a check request below 70 % (3.2.4).
 - Certificate readings suggest the title, description, issuer and date with a confidence each; the document's status follows the weakest required field (3.2.3).
 - Uploaded certificates and diplomas are read by the OCR engine in the background; the processing status and reading are stored on the document (3.2.2)

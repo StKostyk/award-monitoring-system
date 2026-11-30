@@ -20,7 +20,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 |------------|--------------|-------------|
 | **User Domain** | `users`, `user_roles`, `role_delegations`, `organizations`, `dashboard_preferences` | Identity, access control, approval authority lent to a colleague, organizational structure, colour scheme, dashboard layouts and getting-started progress |
 | **Authentication Domain** | `one_time_tokens`, `user_devices`, `oauth2_*` | Email links, known browsers, authorization-server state |
-| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents` | Core business entities for award management |
+| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes` | Core business entities for award management, issuer names learned from corrections |
 | **Workflow Domain** | `award_requests`, `review_decisions`, `review_templates` | Multi-level approval workflow tracking |
 | **Compliance Domain** | `audit_logs`, `consent_records`, `legal_holds`, `erasure_requests`, `retention_runs` | GDPR compliance, audit trails, erasure and retention |
 | **Notification Domain** | `notifications`, `notification_preferences`, `event_publication` | Communication, user preferences, event publication registry |
@@ -538,13 +538,16 @@ The minimum approval level is the lowest role that may give the final approval; 
   "text": "ПОЧЕСНА ГРАМОТА …",
   "fields": {
     "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86}
-  }
+  },
+  "outcome": {"titleUk": "ACCEPTED", "awardingOrganization": "CORRECTED", "awardDate": "ACCEPTED"}
 }
 ```
 
 `text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`; a field not found is absent.
 While an attempt runs only `attempts` is set; a failure stores `attempts` and `error` (the engine's code,
-`unavailable` or `content-missing`). `outcome` at submission follows in 3.2.5.
+`unavailable` or `content-missing`). `outcome` (3.2.5) is added when the award is submitted, once per document:
+per suggested field `ACCEPTED` (submitted value equal to the suggestion after NFC and whitespace normalisation),
+`CORRECTED` or `CLEARED` (submitted empty); a resubmission leaves it unchanged.
 
 **Indexes**:
 - `pk_documents` - Primary key on `document_id`
@@ -604,6 +607,33 @@ While an attempt runs only `attempts` is set; a failure stores `attempts` and `e
 **Relationships**:
 - BELONGS TO `awards` (N:1) via `award_id`
 - BELONGS TO `users` (N:1) via `actor_id`
+
+---
+
+### 2.5 Entity: `ocr_alias_votes`
+
+**Description**: Corrections of the awarding organisation suggested by the reading of a certificate (V057, 3.2.5). When an owner submits an award with another awarding organisation than the one suggested, the normalised suggestion and the submitted value are kept as that owner's vote.
+
+**Business Rules**:
+- One vote per owner and recognised text (`uk_ocr_alias_votes_field_recognised_user`); a newer correction replaces the value and `created_at` (`insert ... on conflict do update`), the latest wins
+- A later reading applies the owner's own vote at once; another owner's value applies once at least two owners voted for it (the value with most owners, then the newest) and only when it names a known issuer (`ocr/issuers.txt` or an active unit), suggested by the canonical name. The suggestion then has rule certainty 1.0
+- `recognised` is the stored suggestion (the canonical name of a known issuer, the header line as read otherwise) after `SimilarityUtils.normalise` (NFC, lower case, one apostrophe, no quotes, single spaces)
+- Only the awarding organisation is voted on; titles, dates and names never are
+- Not audited (no trigger): the submission that caused it is audited
+- Personal data: part of the export (`ocr_alias_votes` since format 1.10) and deleted by the erasure (`DocumentErasure`, order 35, count `aliasVotesDeleted`); the account row is anonymised, not deleted, so the cascade does not apply there
+
+| **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
+|------------|---------------|--------------|-------------|-----------------|-----------------|
+| `vote_id` | `BIGSERIAL` | NO | auto | PK | Identifier |
+| `field` | `VARCHAR(30)` | NO | - | CHECK `ck_ocr_alias_votes_field` (`AWARDING_ORGANIZATION`) | The corrected field |
+| `recognised` | `VARCHAR(500)` | NO | - | - | The suggestion as read, normalised |
+| `value` | `VARCHAR(255)` | NO | - | - | The value submitted instead |
+| `user_id` | `BIGINT` | NO | - | FK→users (`ON DELETE CASCADE`) | The owner who voted |
+| `created_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the vote was cast or last replaced |
+
+**Indexes**: `ocr_alias_votes_pkey`, `uk_ocr_alias_votes_field_recognised_user`, `idx_ocr_alias_votes_field_recognised` on `(field, recognised)`
+
+**Relationships**: BELONGS TO `users` (N:1) via `user_id`
 
 ---
 
@@ -1131,7 +1161,7 @@ Legal basis is that of the change that caused the mail.
 
 | **Entity** | **Relationships** |
 |------------|-------------------|
-| `users` | → organizations (N:1), ← user_roles (1:N), ← one_time_tokens (1:N), ← user_devices (1:N), ← awards (1:N), ← audit_logs (1:N), ← consent_records (1:N), ← legal_holds (1:N), ← erasure_requests (1:N), ← notifications (1:N), ← notification_preferences (1:N) |
+| `users` | → organizations (N:1), ← user_roles (1:N), ← one_time_tokens (1:N), ← user_devices (1:N), ← awards (1:N), ← audit_logs (1:N), ← consent_records (1:N), ← legal_holds (1:N), ← erasure_requests (1:N), ← notifications (1:N), ← notification_preferences (1:N), ← ocr_alias_votes (1:N) |
 | `user_roles` | → users (N:1), → organizations (N:1) |
 | `organizations` | → organizations (N:1, self), ← organizations (1:N), ← users (1:N), ← user_roles (1:N), ← awards (1:N), ← awards (1:N, as recipient) |
 | `one_time_tokens` | → users (N:1) |
@@ -1144,6 +1174,7 @@ Legal basis is that of the change that caused the mail.
 | `review_decisions` | → award_requests (N:1), → users (N:1), → users (N:1, delegator, optional) |
 | `role_delegations` | → users (N:1, delegator), → users (N:1, delegate), → organizations (N:1) |
 | `dashboard_preferences` | → users (1:1) |
+| `ocr_alias_votes` | → users (N:1) |
 | `review_templates` | none (reference data) |
 | `audit_logs` | → users (N:1) |
 | `consent_records` | → users (N:1) |
