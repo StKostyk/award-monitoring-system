@@ -107,9 +107,11 @@ class PersonalDataAssemblerTest {
         assertThat(file.decisionsMade()).isEmpty();
         assertThat(file.notifications()).isEmpty();
         assertThat(file.notificationPreferences()).isEmpty();
+        assertThat(file.ocrAliasVotes()).isEmpty();
         assertThat(file.sectionCounts()).containsOnlyKeys("roles", "delegations", "awards", "award_versions",
             "documents", "review_decisions", "decisions_made", "consent_history", "legal_holds", "erasure_requests",
-            "devices", "activity_log", "notifications", "notification_preferences")
+            "devices", "activity_log", "notifications", "notification_preferences",
+            "ocr_alias_votes")
             .allSatisfy((key, count) -> assertThat(count).isEqualTo(0));
     }
 

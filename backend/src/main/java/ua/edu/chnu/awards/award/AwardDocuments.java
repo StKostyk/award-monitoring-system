@@ -49,4 +49,11 @@ public interface AwardDocuments {
      * @param award the award, locked by the caller
      */
     void hideFromColleagues(Award award);
+
+    /**
+     * Records, for each read document of an award being submitted, what the owner did with the suggested fields.
+     *
+     * @param award the award, locked by the caller
+     */
+    void recordOutcome(Award award);
 }

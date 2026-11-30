@@ -1,12 +1,14 @@
 package ua.edu.chnu.awards.document.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static ua.edu.chnu.awards.support.DocumentTestConstants.PDF;
 import static ua.edu.chnu.awards.support.DocumentTestConstants.file;
 
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Objects;
 
@@ -24,7 +26,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import ua.edu.chnu.awards.award.dto.AwardForm;
+import ua.edu.chnu.awards.award.dto.SubmitRequest;
 import ua.edu.chnu.awards.award.service.AwardService;
+import ua.edu.chnu.awards.award.service.AwardSubmission;
 import ua.edu.chnu.awards.common.event.PublicationRetry;
 import ua.edu.chnu.awards.document.dto.DocumentResponse;
 import ua.edu.chnu.awards.document.entity.DocumentType;
@@ -44,6 +48,9 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
     private static final String OWNER = "it.ocr.owner@chnu.edu.ua";
     private static final FakeOcrEngineFixture ENGINE = new FakeOcrEngineFixture();
     private static final String STATUS = "select processing_status from documents where document_id = ?";
+    private static final String RECOGNISED = "міністерство освіти і науки україни";
+    private static final String CORRECTED = "МОН України";
+    private static final long MINISTRY_CATEGORY = 13L;
 
     @Autowired
     private DocumentUpload upload;
@@ -71,6 +78,9 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private AwardSubmission submission;
 
     private User owner;
     private long awardId;
@@ -103,6 +113,36 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
         jdbc.update("delete from event_publication where event_type like '%DocumentQueued'");
         jdbc.update("delete from awards where user_id = ?", owner.getId());
         userRepository.findByEmailAddressIgnoreCase(OWNER).ifPresent(userRepository::delete);
+    }
+
+    @Test
+    void ac51_ac52_ac53_aCorrectedIssuerIsRecordedAtSubmissionAndSuggestedForTheNextCertificate() {
+        DocumentResponse first = upload.upload(awardId, file("g.pdf", PDF), DocumentType.CERTIFICATE, null);
+        Eventually.equalTo(() -> status(first.id()), "COMPLETED");
+        long version = Objects.requireNonNull(jdbc.queryForObject("select version from awards where award_id = ?",
+            Long.class, awardId));
+        var draft = awardService.update(awardId, new AwardForm(null,
+            "Почесна грамота Міністерства освіти і науки України", null, null, MINISTRY_CATEGORY,
+            " " + CORRECTED, LocalDate.of(2024, 3, 15), null, null, null, version));
+
+        submission.submit(awardId, new SubmitRequest(draft.version(), true));
+
+        assertThat(jdbc.queryForObject("select parsed_metadata -> 'outcome' from documents where document_id = ?",
+            String.class, first.id())).isEqualTo("{\"titleUk\": \"ACCEPTED\", \"awardDate\": \"ACCEPTED\", "
+            + "\"descriptionUk\": \"CLEARED\", \"awardingOrganization\": \"CORRECTED\"}");
+        assertThat(jdbc.queryForList("select value from ocr_alias_votes where user_id = ? and recognised = ?",
+            String.class, owner.getId(), RECOGNISED)).containsExactly(CORRECTED);
+
+        long next = awardService.create(new AwardForm("Друга грамота", null, null, null, null, null, null, null,
+            null, null, null)).id();
+        DocumentResponse second = upload.upload(next, file("h.pdf", PDF), DocumentType.CERTIFICATE, null);
+        Eventually.equalTo(() -> status(second.id()), "COMPLETED");
+        var issuer = documentService.extraction(second.id()).fields().awardingOrganization();
+        assertThat(issuer.value()).isEqualTo(CORRECTED);
+        assertThat(issuer.confidence().doubleValue()).isEqualTo(0.8612);
+        assertThat(personalData.ocrAliasVotes(owner.getId()))
+            .extracting("recognised", "value")
+            .containsExactly(tuple(RECOGNISED, CORRECTED));
     }
 
     @Test

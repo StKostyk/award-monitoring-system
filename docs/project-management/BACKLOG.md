@@ -76,9 +76,9 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.1.6 | CI fixes: nginx proxy snippet and Kyiv dates | 1 | ✅ Done (Sprint 4) | SCRUM-46 | [#140](https://github.com/StKostyk/award-monitoring-system/issues/140) |
 | 3.2.1 | OCR engine container and the synthetic benchmark | 5 | ✅ Done | SCRUM-205 | [#571](https://github.com/StKostyk/award-monitoring-system/issues/571) |
 | 3.2.2 | Document processing after upload | 5 | ✅ Done | SCRUM-206 | [#572](https://github.com/StKostyk/award-monitoring-system/issues/572) |
-| 3.2.3 | Field extraction with confidence | 5 | 👀 In review (Sprint 12) | SCRUM-207 | [#573](https://github.com/StKostyk/award-monitoring-system/issues/573) |
-| 3.2.4 | Suggestions in the award form | 5 | 👀 In review (Sprint 13) | SCRUM-208 | [#574](https://github.com/StKostyk/award-monitoring-system/issues/574) |
-| 3.2.5 | Corrections and learned issuer aliases | 3 | Sprint 13 | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
+| 3.2.3 | Field extraction with confidence | 5 | ✅ Done | SCRUM-207 | [#573](https://github.com/StKostyk/award-monitoring-system/issues/573) |
+| 3.2.4 | Suggestions in the award form | 5 | ✅ Done | SCRUM-208 | [#574](https://github.com/StKostyk/award-monitoring-system/issues/574) |
+| 3.2.5 | Corrections and learned issuer aliases | 3 | 👀 In review (Sprint 13) | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).

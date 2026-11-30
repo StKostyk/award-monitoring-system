@@ -40,7 +40,8 @@ class FieldBench {
         FieldExtractor.DATE);
 
     private final IssuerMatcher matcher = new IssuerMatcher(mock(OrganizationLookup.class));
-    private final FieldExtractor extractor = new FieldExtractor(matcher, Clock.systemDefaultZone());
+    private final FieldExtractor extractor = new FieldExtractor(matcher, mock(IssuerAliases.class),
+        Clock.systemDefaultZone());
 
     @Test
     void ac35SyntheticFieldsReachTheAccuracyShare() throws IOException {

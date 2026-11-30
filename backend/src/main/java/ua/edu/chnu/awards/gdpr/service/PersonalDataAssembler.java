@@ -87,7 +87,8 @@ public class PersonalDataAssembler {
             queries.activity(userId, ACTIVITY_AREAS, SELF_ACTIONS),
             notifications.notificationsOf(userId).stream().map(PersonalDataAssembler::notification).toList(),
             notifications.preferencesOf(userId).stream().map(PersonalDataAssembler::preference).toList(),
-            queries.dashboardPreferences(userId));
+            queries.dashboardPreferences(userId),
+            queries.ocrAliasVotes(userId));
     }
 
     private List<DelegationEntry> delegations(long userId, LocalDate today) {

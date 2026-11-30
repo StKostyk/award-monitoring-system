@@ -3,6 +3,8 @@ package ua.edu.chnu.awards.document.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.text.Normalizer;
@@ -12,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +29,11 @@ class FieldExtractorTest {
     private static final String MINISTRY = "Міністерство освіти і науки України";
     private static final String UNIT = "Кафедра прикладної математики та інформатики";
 
+    private static final long OWNER = 7L;
+    private static final String REGION = "Шаховий клуб «Буковина»";
+
     private FieldExtractor extractor;
+    private IssuerAliases aliases;
 
     @BeforeEach
     void setUp() {
@@ -35,7 +42,8 @@ class FieldExtractorTest {
         when(unit.getNameUk()).thenReturn(UNIT);
         when(organizations.findByActiveTrue()).thenReturn(List.of(unit));
         Clock clock = Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC);
-        extractor = new FieldExtractor(new IssuerMatcher(organizations), clock);
+        aliases = mock(IssuerAliases.class);
+        extractor = new FieldExtractor(new IssuerMatcher(organizations), aliases, clock);
     }
 
     @Test
@@ -147,6 +155,64 @@ class FieldExtractorTest {
 
         assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo("Спілка любителів шахів");
         assertThat(fields.get(FieldExtractor.ISSUER).confidence()).isEqualTo(0.9 * 0.6, within(1e-9));
+    }
+
+    @Test
+    void ac53_applies_a_learned_alias_to_the_recognised_issuer_with_full_rule_certainty() {
+        when(aliases.lookup(OWNER, "спілка любителів шахів"))
+            .thenReturn(Optional.of(new IssuerAliases.Alias(REGION, true)));
+
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines("Спілка  любителів шахів", "ГРАМОТА"),
+            OWNER);
+
+        assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(REGION);
+        assertThat(fields.get(FieldExtractor.ISSUER).confidence()).isEqualTo(0.9, within(1e-9));
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Грамота");
+    }
+
+    @Test
+    void ac53_uses_the_genitive_when_the_alias_names_a_listed_issuer() {
+        when(aliases.lookup(OWNER, "міносвіти")).thenReturn(Optional.of(new IssuerAliases.Alias(MINISTRY, true)));
+
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines("МІНОСВІТИ", "ПОДЯКА"), OWNER);
+
+        assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(MINISTRY);
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Подяка Міністерства освіти і науки України");
+    }
+
+    @Test
+    void ac53_applies_another_owners_value_only_when_it_names_a_known_issuer() {
+        when(aliases.lookup(OWNER, "спілка любителів шахів"))
+            .thenReturn(Optional.of(new IssuerAliases.Alias(REGION, false)));
+        when(aliases.lookup(OWNER, "мон україни"))
+            .thenReturn(Optional.of(new IssuerAliases.Alias("міністерство освіти і науки україни", false)));
+
+        assertThat(extractor.extract(lines("Спілка любителів шахів", "ГРАМОТА"), OWNER).get(FieldExtractor.ISSUER)
+            .value()).isEqualTo("Спілка любителів шахів");
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines("МОН України", "ГРАМОТА"), OWNER);
+        assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(MINISTRY);
+        assertThat(fields.get(FieldExtractor.ISSUER).confidence()).isEqualTo(0.9, within(1e-9));
+    }
+
+    @Test
+    void ac53_keeps_the_suggestion_without_an_alias_or_an_owner() {
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines("Спілка любителів шахів", "ГРАМОТА"),
+            OWNER);
+
+        assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo("Спілка любителів шахів");
+        assertThat(extractor.extract(lines("Спілка любителів шахів", "ГРАМОТА")).get(FieldExtractor.ISSUER).value())
+            .isEqualTo("Спілка любителів шахів");
+        verify(aliases).lookup(OWNER, "спілка любителів шахів");
+        verifyNoMoreInteractions(aliases);
+    }
+
+    @Test
+    void ac35_folds_latin_look_alike_letters_of_a_kind_line() {
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines(MINISTRY, "ГPAMOTA", "Коваленко О. П."));
+
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Грамота Міністерства освіти і науки України");
+        assertThat(extractor.extract(lines("Certificate of merit")).get(FieldExtractor.TITLE).value())
+            .isEqualTo("Certificate of merit");
     }
 
     @Test

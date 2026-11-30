@@ -55,7 +55,8 @@ public class ReadingRecorder {
 
     /**
      * Stores a reading with the fields extracted from it: {@code COMPLETED} when the weakest of title, issuer and
-     * date reaches the threshold, {@code MANUAL_REVIEW} otherwise (AC-3.4).
+     * date reaches the threshold, {@code MANUAL_REVIEW} otherwise (AC-3.4). The issuer names learned from the
+     * corrections apply for the owner of the award (AC-5.3).
      *
      * @param attempt the attempt
      * @param reading what the engine read
@@ -71,7 +72,8 @@ public class ReadingRecorder {
             metadata.put("pages", reading.pages());
             metadata.put("millis", reading.millis());
             metadata.put("text", truncate(reading.text()));
-            Map<String, FieldExtractor.Field> fields = extractor.extract(reading.lines());
+            Map<String, FieldExtractor.Field> fields = extractor.extract(reading.lines(),
+                document.getAward().getOwner().getId());
             Map<String, Map<String, Object>> stored = new LinkedHashMap<>();
             fields.forEach((key, field) -> stored.put(key, Map.of("value", field.value(),
                 "confidence", field.confidence())));

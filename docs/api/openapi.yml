@@ -4512,7 +4512,7 @@ components:
       description: GDPR Article 20 export, format version 1.10; every section is present, possibly empty
       required: [export_metadata, personal_data, roles, delegations, awards, award_versions, documents,
                  review_decisions, decisions_made, consent_history, legal_holds, erasure_requests, devices, activity_log,
-                 notifications, notification_preferences, dashboard_preferences]
+                 notifications, notification_preferences, dashboard_preferences, ocr_alias_votes]
       properties:
         export_metadata:
           type: object
@@ -4558,9 +4558,8 @@ components:
             Metadata of the documents of those awards: `document_id`, `award_id`, `file_name`, `file_type`,
             `mime_type`, `file_size`, `uploaded_at`, `api_path`, `shown_to_colleagues`, and since 1.10
             `processing_status`, `processed_at` and `parsed_metadata` (engine, source, attempts, pages, time,
-            recognised text, extracted fields; null for a document never read). Planned (3.2.5): `outcome` at
-            submission in `parsed_metadata` and a new section `ocr_alias_votes` `{field, recognised, value,
-            created_at}`
+            recognised text, extracted fields, and `outcome` once the award was submitted: `ACCEPTED`, `CORRECTED`
+            or `CLEARED` per suggested field; null for a document never read)
           items:
             type: object
         review_decisions:
@@ -4630,6 +4629,14 @@ components:
             `layouts` (as stored, `{}` when never saved), `onboarding` (since 1.9, 9.7.9: the stored
             getting-started progress `{"done": [...], "dismissed": bool, "tourSeen": bool}` as stored, `{}` when never
             saved), `updated_at` (null when never saved). Format 1.7 carried `hidden_widgets` instead
+        ocr_alias_votes:
+          type: array
+          description: |
+            Since 1.10 (3.2.5): the person's corrections of recognised awarding organisations, used for later
+            readings, newest first: `field` (`AWARDING_ORGANIZATION`), `recognised` (the suggestion as read,
+            normalised), `value` (the submitted name), `created_at`
+          items:
+            type: object
 
     EmailChangeConfirmRequest:
       type: object

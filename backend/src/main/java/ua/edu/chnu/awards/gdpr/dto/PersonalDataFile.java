@@ -21,8 +21,7 @@ import ua.edu.chnu.awards.delegation.entity.DelegationState;
 import ua.edu.chnu.awards.user.entity.AccountStatus;
 
 /**
- * Everything the system holds about one person, in the machine-readable form of GDPR Article 20
- * (PRIVACY_BY_DESIGN section 6.2). Sections without entries are empty lists, never absent.
+ * Everything held about one person, machine-readable (GDPR Article 20); sections without entries are empty lists.
  *
  * @param exportMetadata  when, for whom and in which format version the file was made
  * @param personalData    the profile
@@ -41,6 +40,7 @@ import ua.edu.chnu.awards.user.entity.AccountStatus;
  * @param notifications   in-app notifications and the delivery log of mails, newest first
  * @param notificationPreferences the notification choices the person changed from the default
  * @param dashboardPreferences    scheme, layouts and getting-started progress; defaults when never saved
+ * @param ocrAliasVotes   corrections of recognised issuers the person submitted, used for later readings
  */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record PersonalDataFile(Metadata exportMetadata, PersonalData personalData, List<RoleEntry> roles,
@@ -51,7 +51,8 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
                                List<ErasureRequestEntry> erasureRequests, List<DeviceEntry> devices,
                                List<ActivityEntry> activityLog, List<NotificationEntry> notifications,
                                List<NotificationPreferenceEntry> notificationPreferences,
-                               DashboardPreferenceEntry dashboardPreferences) {
+                               DashboardPreferenceEntry dashboardPreferences,
+                               List<AliasVoteEntry> ocrAliasVotes) {
 
     /**
      * Keeps unmodifiable copies of the sections.
@@ -71,6 +72,7 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
         activityLog = List.copyOf(activityLog);
         notifications = List.copyOf(notifications);
         notificationPreferences = List.copyOf(notificationPreferences);
+        ocrAliasVotes = List.copyOf(ocrAliasVotes);
     }
 
     /**
@@ -94,6 +96,7 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
         counts.put("activity_log", activityLog.size());
         counts.put("notifications", notifications.size());
         counts.put("notification_preferences", notificationPreferences.size());
+        counts.put("ocr_alias_votes", ocrAliasVotes.size());
         return counts;
     }
 
@@ -269,6 +272,18 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
     public record DocumentEntry(long documentId, Long awardId, String fileName, String fileType, String mimeType,
                                 long fileSize, Instant uploadedAt, String apiPath, boolean shownToColleagues,
                                 String processingStatus, Instant processedAt, @JsonRawValue String parsedMetadata) {
+    }
+
+    /**
+     * One correction of a recognised field, kept as the person's vote for later readings.
+     *
+     * @param field      the corrected field
+     * @param recognised the suggestion as read, normalised
+     * @param value      the value submitted instead
+     * @param createdAt  when the vote was cast or last replaced
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record AliasVoteEntry(String field, String recognised, String value, Instant createdAt) {
     }
 
     /**
