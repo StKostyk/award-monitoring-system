@@ -417,10 +417,11 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
   `select recognised, value from ocr_alias_votes order by created_at desc limit 2` shows no vote for the second
   certificate. (AC-7.2)
 - D10 (validation) Repeat step 7 on a third draft with the same scan and correct the suggested alias to another
-  issuer. Expected: a fourth draft suggests the latest issuer. (AC-7.1)
-- D11 (validation) Stop Redis (`docker stop award-redis`) while the form polls. Expected: the form ends with the
-  failure notice after 90 s at most, nothing breaks; after `docker start award-redis` a reopened unsaved draft
-  fills.
+  issuer, as the same owner (a vote applies to its owner until two owners agree). Expected: a fourth draft suggests
+  the latest issuer. (AC-7.1)
+- D11 (validation) Stop Redis (`docker stop award-redis`) while the form polls. Expected: within 90 s the
+  form either fills (reading and polling do not use Redis) or ends with the failure notice, nothing hangs;
+  `/actuator/health` `DOWN` while Redis is stopped; after `docker start award-redis` a reopened unsaved draft fills.
 
 ### Run 2026-11-30 (3.2.1, steps 1-3)
 
@@ -473,6 +474,19 @@ Stack from develop 0bab17c (`award-ocr` with the 3.2.6 engine), API through the 
 | Step | Result | Evidence |
 |---|---|---|
 | 4 (stamped scan) | PASS | `lecturer.fmi` draft 2949, `stamped-scan.jpg` as `CERTIFICATE` (document 471): `MANUAL_REVIEW` 0.00 in 7 s; issuer «Чернівецька обласна державна адміністрація» 77 %, description (the thanks line) 96 %, no date; title «Печатка» 77 % from the all-caps fallback (input for Feature 3.3) |
+
+### Run 2026-11-30
+
+Compose stack on develop 4e5507e (app image rebuilt after #588), default settings; fresh owner mr32.d10 for D10, D5, D7, D8, D11 (lecturer.fmi at its 50 MB quota). Result: 6 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| D5 | PASS | draft 2955, two sessions of mr32.d10, OCR paused: tab A typed + saved title (v2); tab B kept its title, filled issuer, date 05.08.2023, description; B save 409 «Нагороду змінено в іншому вікні», db title from A |
+| D7 | PASS | draft 2956, OCR paused, form polling; sessions revoked (password reset): next poll 401, refresh 400, app at /login; issuer in db unchanged («Org D7 session ends»), no fill |
+| D8 | PASS | draft 2959: upload stored (201, doc 479) and the answer dropped: row «Не вдалося завантажити файл» with retry/remove (3.1); reload lists scan.png once, doc 479 COMPLETED once, retry answers 409, still 1 row |
+| D9 | PASS | award 2950, docs 472 (scan, issuer kept → ACCEPTED) + 473 (stamped, other issuer → CORRECTED): ocr_alias_votes unchanged (1 row, 16:49), no vote for the second certificate |
+| D10 | PASS | fresh owner mr32.d10 (lecturer.fmi at 50 MB quota; votes are per owner): draft 2952 issuer → «(D10 перша)», draft 2953 suggested it, corrected → «(D10 друга)», draft 2954 doc 476 suggests «(D10 друга)»; one vote row, recognised text key |
+| D11 | PASS | draft 2961, Redis stopped while polling (OCR paused then resumed): form filled 3 fields within the wait (reading and polling need no Redis), health 503 DOWN; Redis started, reopened draft filled again (3 marks), doc COMPLETED; step text corrected |
 
 ## 11. Risks
 
