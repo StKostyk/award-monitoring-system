@@ -1,0 +1,256 @@
+package ua.edu.chnu.awards.document.service;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.springframework.stereotype.Component;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Suggests the award fields from the recognised lines of a certificate (AC-3.1 to AC-3.4): each field carries the
+ * confidence of its lines times the certainty of the rule that found it.
+ */
+@Component
+@RequiredArgsConstructor
+public class FieldExtractor {
+
+    /** Key of the title. */
+    public static final String TITLE = "titleUk";
+    /** Key of the description. */
+    public static final String DESCRIPTION = "descriptionUk";
+    /** Key of the awarding organisation. */
+    public static final String ISSUER = "awardingOrganization";
+    /** Key of the award date. */
+    public static final String DATE = "awardDate";
+    /** Longest description suggested. */
+    public static final int MAX_DESCRIPTION = 4000;
+    /** Longest title suggested (the width of {@code awards.title_uk}). */
+    public static final int MAX_TITLE = 500;
+    /** Longest issuer suggested (the width of {@code awards.awarding_organization}). */
+    public static final int MAX_ISSUER = 255;
+
+    private static final double ANCHORED = 1.0;
+    private static final double POSITIONAL = 0.8;
+    private static final double FALLBACK = 0.6;
+    private static final int SIGNATURE_LINES = 3;
+    private static final int HEADER_LINES = 3;
+    private static final double ROUNDING = 10_000;
+    private static final LocalDate EARLIEST = LocalDate.of(1991, 1, 1);
+    private static final ZoneId KYIV = ZoneId.of("Europe/Kyiv");
+    private static final List<String> KINDS = List.of("почесна грамота", "грамота", "подяка", "диплом", "сертифікат",
+        "свідоцтво", "certificate", "diploma", "letter of appreciation");
+    private static final Pattern DESCRIPTION_START = Pattern.compile("^(за|for)\\s.*");
+    private static final Pattern ORDER = Pattern.compile(".*\\bнаказ.*", Pattern.UNICODE_CHARACTER_CLASS);
+
+    private final IssuerMatcher matcher;
+    private final Clock clock;
+
+    /**
+     * Extracts the fields from the lines of one document.
+     *
+     * @param lines the recognised lines in reading order
+     * @return the fields found, keyed by {@link #TITLE}, {@link #DESCRIPTION}, {@link #ISSUER} and {@link #DATE}
+     */
+    public Map<String, Field> extract(List<OcrReading.Line> lines) {
+        Map<String, Field> fields = new LinkedHashMap<>();
+        int kindLine = kindLine(lines);
+        Optional<Found> issuer = issuer(lines, kindLine);
+        title(lines, kindLine, issuer).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
+        description(lines).ifPresent(field -> fields.put(DESCRIPTION, field));
+        issuer.map(Found::field).ifPresent(field -> fields.put(ISSUER, field.cappedAt(MAX_ISSUER)));
+        date(lines).ifPresent(field -> fields.put(DATE, field));
+        return fields;
+    }
+
+    /**
+     * The confidence of a document: the lowest of the title, the issuer and the date, 0 when one is missing.
+     *
+     * @param fields the extracted fields
+     * @return 0 to 1
+     */
+    public static double score(Map<String, Field> fields) {
+        return Stream.of(TITLE, ISSUER, DATE)
+            .mapToDouble(key -> fields.containsKey(key) ? fields.get(key).confidence() : 0)
+            .min()
+            .orElse(0);
+    }
+
+    private static int kindLine(List<OcrReading.Line> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (kind(lines.get(i).text()).isPresent()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static Optional<String> kind(String line) {
+        String text = SimilarityUtils.normalise(line);
+        for (String kind : KINDS) {
+            if (text.length() >= kind.length()
+                && (text.length() == kind.length() || !Character.isLetter(text.charAt(kind.length())))
+                && SimilarityUtils.similarity(text.substring(0, kind.length()), kind)
+                    >= IssuerMatcher.MATCH_SIMILARITY) {
+                return Optional.of(sentenceCase(kind + text.substring(kind.length())));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Found> issuer(List<OcrReading.Line> lines, int kindLine) {
+        if (kindLine == 0) {
+            return Optional.empty();
+        }
+        List<IssuerMatcher.Issuer> issuers = matcher.issuers();
+        if (kindLine < 0) {
+            return known(lines, 0, Math.min(HEADER_LINES, lines.size()), issuers, POSITIONAL);
+        }
+        int first = Math.max(0, kindLine - HEADER_LINES);
+        Optional<Found> known = known(lines, first, kindLine, issuers, ANCHORED);
+        if (known.isPresent()) {
+            return known;
+        }
+        OcrReading.Line header = joined(lines.subList(first, kindLine));
+        return Optional.of(new Found(field(header.text(), header.confidence() * FALLBACK), null));
+    }
+
+    private static Optional<Found> known(List<OcrReading.Line> lines, int first, int last,
+                                         List<IssuerMatcher.Issuer> issuers, double certainty) {
+        Found best = null;
+        double bestSimilarity = 0;
+        for (int start = first; start < last; start++) {
+            for (int end = start + 1; end <= last; end++) {
+                OcrReading.Line window = joined(lines.subList(start, end));
+                Optional<IssuerMatcher.Match> match = IssuerMatcher.match(window.text(), issuers);
+                if (match.isPresent() && match.get().similarity() > bestSimilarity) {
+                    IssuerMatcher.Issuer issuer = match.get().issuer();
+                    best = new Found(field(issuer.nominative(), window.confidence() * certainty), issuer);
+                    bestSimilarity = match.get().similarity();
+                }
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    private static OcrReading.Line joined(List<OcrReading.Line> lines) {
+        String text = lines.stream().map(line -> line.text().strip()).collect(Collectors.joining(" "));
+        double confidence = lines.stream().mapToDouble(OcrReading.Line::confidence).average().orElse(0);
+        return new OcrReading.Line(text, confidence);
+    }
+
+    private static Optional<Field> title(List<OcrReading.Line> lines, int kindLine, Optional<Found> issuer) {
+        if (kindLine < 0) {
+            return lines.stream()
+                .filter(line -> isCapitalised(line.text()))
+                .findFirst()
+                .map(line -> field(sentenceCase(SimilarityUtils.normalise(line.text())),
+                    line.confidence() * POSITIONAL));
+        }
+        OcrReading.Line line = lines.get(kindLine);
+        if (kindLine + 1 < lines.size() && SimilarityUtils.normalise(line.text()).endsWith(" of")) {
+            line = joined(lines.subList(kindLine, kindLine + 2));
+        }
+        String kind = kind(line.text()).orElseThrow();
+        double confidence = line.confidence() * ANCHORED;
+        Optional<Found> named = issuer.filter(found -> found.known() != null && found.known().genitive() != null);
+        if (named.isEmpty()) {
+            return Optional.of(field(kind, confidence));
+        }
+        return Optional.of(field(kind + " " + named.get().known().genitive(),
+            Math.min(confidence, named.get().field().confidence())));
+    }
+
+    private static Optional<Field> description(List<OcrReading.Line> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (DESCRIPTION_START.matcher(SimilarityUtils.normalise(lines.get(i).text())).matches()) {
+                StringBuilder text = new StringBuilder(lines.get(i).text().strip());
+                double sum = lines.get(i).confidence();
+                int count = 1;
+                for (int j = i + 1; j < lines.size() && isContinuation(lines.get(j).text()); j++) {
+                    text.append(' ').append(lines.get(j).text().strip());
+                    sum += lines.get(j).confidence();
+                    count++;
+                }
+                String value = text.length() > MAX_DESCRIPTION ? text.substring(0, MAX_DESCRIPTION) : text.toString();
+                return Optional.of(field(value, sum / count * ANCHORED));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Field> date(List<OcrReading.Line> lines) {
+        LocalDate today = LocalDate.now(clock.withZone(KYIV));
+        Field best = null;
+        double bestCertainty = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            OcrReading.Line line = lines.get(i);
+            Optional<LocalDate> date = CertificateDateUtils.last(line.text(), EARLIEST, today);
+            double certainty = certainty(line.text(), i, lines.size());
+            if (date.isPresent() && certainty > bestCertainty) {
+                best = field(date.get().toString(), line.confidence() * certainty);
+                bestCertainty = certainty;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    private static double certainty(String line, int index, int size) {
+        if (ORDER.matcher(SimilarityUtils.normalise(line)).matches()) {
+            return ANCHORED;
+        }
+        return index >= size - SIGNATURE_LINES ? POSITIONAL : FALLBACK;
+    }
+
+    private static boolean isContinuation(String line) {
+        String text = line.strip();
+        return !text.isEmpty() && Character.isLowerCase(text.codePointAt(0))
+            && !ORDER.matcher(SimilarityUtils.normalise(text)).matches()
+            && CertificateDateUtils.last(text, LocalDate.MIN, LocalDate.MAX).isEmpty();
+    }
+
+    private static boolean isCapitalised(String line) {
+        long letters = line.codePoints().filter(Character::isLetter).count();
+        return letters > 1 && line.codePoints().filter(Character::isLetter).allMatch(Character::isUpperCase);
+    }
+
+    private static String sentenceCase(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        return lower.isEmpty() ? lower : lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
+    }
+
+    private static Field field(String value, double confidence) {
+        return new Field(value, Math.round(confidence * ROUNDING) / ROUNDING);
+    }
+
+    /**
+     * One suggested value.
+     *
+     * @param value      the value; a date as ISO {@code yyyy-MM-dd}
+     * @param confidence 0 to 1
+     */
+    public record Field(String value, double confidence) {
+
+        /**
+         * The field with its value cut to a column width.
+         *
+         * @param length the longest value
+         * @return this field, or a copy with the value cut
+         */
+        public Field cappedAt(int length) {
+            return value.length() > length ? new Field(value.substring(0, length), confidence) : this;
+        }
+    }
+
+    private record Found(Field field, IssuerMatcher.Issuer known) {
+    }
+}

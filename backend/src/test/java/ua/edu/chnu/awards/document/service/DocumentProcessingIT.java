@@ -117,10 +117,15 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
         assertThat(row.get("confidence_score").toString()).isEqualTo("0.8612");
         assertThat(row.get("processed_at")).isNotNull();
         assertThat(row).containsEntry("source", "OCR").containsEntry("attempts", "1");
-        assertThat((String) row.get("text")).startsWith("ПОЧЕСНА ГРАМОТА");
+        assertThat((String) row.get("text")).startsWith("Міністерство освіти і науки України");
         assertThat(ENGINE.reads()).contains("application/pdf");
         assertThat(Eventually.equalTo(this::incomplete, 0L)).isZero();
         assertThat(documentService.extraction(stored.id()).source()).isEqualTo("OCR");
+        var fields = documentService.extraction(stored.id()).fields();
+        assertThat(fields.titleUk().value()).isEqualTo("Почесна грамота Міністерства освіти і науки України");
+        assertThat(fields.awardingOrganization().value()).isEqualTo("Міністерство освіти і науки України");
+        assertThat(fields.awardDate().value()).isEqualTo("2024-03-15");
+        assertThat(fields.descriptionUk().value()).isEqualTo("за сумлінну працю");
     }
 
     @Test

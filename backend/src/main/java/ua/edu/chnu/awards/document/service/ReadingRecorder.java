@@ -33,6 +33,7 @@ public class ReadingRecorder {
 
     private final DocumentRepository documents;
     private final OcrProperties properties;
+    private final FieldExtractor extractor;
     private final Clock clock;
 
     /**
@@ -53,7 +54,8 @@ public class ReadingRecorder {
     }
 
     /**
-     * Stores a reading: {@code COMPLETED} at or above the threshold, {@code MANUAL_REVIEW} below it.
+     * Stores a reading with the fields extracted from it: {@code COMPLETED} when the weakest of title, issuer and
+     * date reaches the threshold, {@code MANUAL_REVIEW} otherwise (AC-3.4).
      *
      * @param attempt the attempt
      * @param reading what the engine read
@@ -69,8 +71,12 @@ public class ReadingRecorder {
             metadata.put("pages", reading.pages());
             metadata.put("millis", reading.millis());
             metadata.put("text", truncate(reading.text()));
-            metadata.put("fields", Map.of());
-            BigDecimal confidence = BigDecimal.valueOf(reading.confidence()).max(BigDecimal.ZERO)
+            Map<String, FieldExtractor.Field> fields = extractor.extract(reading.lines());
+            Map<String, Map<String, Object>> stored = new LinkedHashMap<>();
+            fields.forEach((key, field) -> stored.put(key, Map.of("value", field.value(),
+                "confidence", field.confidence())));
+            metadata.put("fields", stored);
+            BigDecimal confidence = BigDecimal.valueOf(FieldExtractor.score(fields)).max(BigDecimal.ZERO)
                 .min(BigDecimal.ONE).setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP);
             DocumentProcessingStatus status = confidence.compareTo(properties.threshold()) >= 0
                 ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW;
