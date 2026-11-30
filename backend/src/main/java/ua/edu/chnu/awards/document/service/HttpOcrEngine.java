@@ -6,6 +6,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -75,15 +79,56 @@ public class HttpOcrEngine implements OcrEngine {
 
     private OcrReading reading(String body) {
         try {
-            JsonNode json = objectMapper.readTree(body);
-            JsonNode engine = json.path("engine");
-            return new OcrReading(json.path("source").asText(), json.path("text").asText(),
-                json.path("confidence").asDouble(), json.path("pages").size(), json.path("millis").asLong(),
-                Map.of("name", engine.path("name").asText(), "version", engine.path("version").asText(),
-                    "languages", engine.path("languages").asText()));
+            return parse(objectMapper.readTree(body));
         } catch (JsonProcessingException e) {
             throw new OcrRejectedException("invalid-answer", "The engine answered with invalid JSON", e);
         }
+    }
+
+    /**
+     * Maps an answer of {@code /v1/read}.
+     *
+     * @param json the answer
+     * @return the reading with its lines
+     */
+    static OcrReading parse(JsonNode json) {
+        JsonNode engine = json.path("engine");
+        String text = json.path("text").asText();
+        double confidence = json.path("confidence").asDouble();
+        return new OcrReading(json.path("source").asText(), text, confidence, json.path("pages").size(),
+            json.path("millis").asLong(),
+            Map.of("name", engine.path("name").asText(), "version", engine.path("version").asText(),
+                "languages", engine.path("languages").asText()),
+            lines(text, confidence, json.path("pages")));
+    }
+
+    private static List<OcrReading.Line> lines(String text, double confidence, JsonNode pages) {
+        List<OcrReading.Line> lines = new ArrayList<>();
+        String[] pageTexts = text.split("\f", -1);
+        for (int i = 0; i < pageTexts.length; i++) {
+            JsonNode page = pages.path(i);
+            double pageConfidence = page.path("confidence").asDouble(confidence);
+            Deque<JsonNode> words = new ArrayDeque<>();
+            page.path("words").forEach(words::add);
+            pageTexts[i].lines().map(String::strip).filter(line -> !line.isEmpty())
+                .map(line -> line(line, words, pageConfidence))
+                .forEach(lines::add);
+        }
+        return lines;
+    }
+
+    private static OcrReading.Line line(String line, Deque<JsonNode> words, double pageConfidence) {
+        String[] tokens = line.split("\\s+");
+        double sum = 0;
+        for (String token : tokens) {
+            JsonNode word = words.peekFirst();
+            if (word != null && token.equals(word.path("text").asText())) {
+                sum += words.removeFirst().path("confidence").asDouble(pageConfidence);
+            } else {
+                sum += pageConfidence;
+            }
+        }
+        return new OcrReading.Line(line, sum / tokens.length);
     }
 
     private String errorCode(String body) {

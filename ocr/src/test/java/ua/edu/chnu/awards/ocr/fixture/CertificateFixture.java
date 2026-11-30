@@ -103,7 +103,7 @@ public final class CertificateFixture {
         } else {
             ukrainianLines(lines, random, style);
         }
-        return new Certificate(template, variant, landscape, lines);
+        return new Certificate(template, variant, landscape, lines, style.date());
     }
 
     private static void englishLines(List<Line> lines, Random random, Style style) {
@@ -282,14 +282,24 @@ public final class CertificateFixture {
      * @param variant the variant
      * @param landscape the page orientation
      * @param lines the lines in reading order
+     * @param date the award date written on it
      */
-    public record Certificate(int template, int variant, boolean landscape, List<Line> lines) {
+    public record Certificate(int template, int variant, boolean landscape, List<Line> lines, LocalDate date) {
 
         /**
          * Copies the lines.
          */
         public Certificate {
             lines = List.copyOf(lines);
+        }
+
+        /**
+         * The fields a reader should find: the issuer (first line), the kind (second line) and the date.
+         *
+         * @return issuer, kind and ISO date
+         */
+        public Map<String, String> fields() {
+            return Map.of("issuer", lines.get(0).text(), "kind", lines.get(1).text(), "date", date.toString());
         }
     }
 

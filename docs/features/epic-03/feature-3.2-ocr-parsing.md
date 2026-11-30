@@ -129,6 +129,25 @@ preprocessing or the second engine is planned before 3.2.2.
   (missing = 0) and at least 70 % of documents reach 0.9; the share per condition and the exact-match rate per field
   are reported. The private run on real certificates reports the same aggregates only.
 
+  Result 2026-11-30 (3.2.3): **NO-GO**, 64 % of the synthetic documents reach 0.9 (scan 75 %, stamped 42 %, photo
+  75 %; exact match title 78 %, issuer 85 %, date 82 %); real set 0 of 6. The rules ship as measured. Two causes:
+  Tesseract reads the script-font titles of 3 of 12 templates as Latin noise, and stamps cut the order line. The
+  accuracy work moves to 3.2.5 (learned aliases, a Latin→Cyrillic look-alike fold for kind lines, analysis of the
+  real set).
+
+Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
+
+- The issuer list is the classpath resource `backend/src/main/resources/ocr/issuers.txt`, one body per line as
+  `nominative | genitive`; the university's units come from the organisation tree (nominative only).
+- `titleUk` is the document kind in sentence case, followed by the issuer in the genitive when the issuer is known
+  with a genitive form; its confidence is the lower of the two lines.
+- An English certificate keeps the keys `titleUk` and `descriptionUk` with English values (no translation).
+- A date range gives its last day; a year alone gives no date. The signature block is the last three lines.
+- Handwritten parts are not read by Tesseract: descriptions written by hand come out partial and such documents
+  end in `MANUAL_REVIEW`.
+- A field's confidence uses the mean word confidence per line, computed from the engine's words while reading
+  the answer; the words themselves are never stored.
+
 ### 3.2.4 Suggestions in the award form (SCRUM-208)
 
 - **AC-4.1** (Filled after the upload step) Given the upload step saved a draft with a certificate, when the edit

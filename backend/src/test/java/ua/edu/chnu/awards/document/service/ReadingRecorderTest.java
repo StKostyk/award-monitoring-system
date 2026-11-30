@@ -17,6 +17,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
 import ua.edu.chnu.awards.document.repository.DocumentRepository;
+import ua.edu.chnu.awards.organization.service.OrganizationLookup;
 
 class ReadingRecorderTest {
 
@@ -24,9 +25,16 @@ class ReadingRecorderTest {
     private static final int TEXT_LIMIT = 20_000;
     private static final Instant NOW = Instant.parse("2026-11-30T10:00:00Z");
 
+    private static final String CERTIFICATE = """
+        Міністерство освіти і науки України
+        ПОЧЕСНА ГРАМОТА
+        за сумлінну працю
+        Наказ № 12 від 15.03.2024""";
+
     private final DocumentRepository documents = mock(DocumentRepository.class);
+    private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), clock), clock);
 
     @Test
     void ac2_2_anAttemptMovesTheDocumentToProcessingAndCountsTheAttempts() {
@@ -53,26 +61,41 @@ class ReadingRecorderTest {
     }
 
     @Test
-    void ac2_2_aReadingAtTheThresholdCompletesWithItsMetadataAndBelowItNeedsReview() {
+    void ac3_4_aReadingWhoseWeakestFieldReachesTheThresholdCompletesWithItsFields() {
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
-        assertThat(recorder.succeed(attempt(2), reading(0.7, "текст"))).contains(DocumentProcessingStatus.COMPLETED);
+        assertThat(recorder.succeed(attempt(2), reading(0.7, CERTIFICATE)))
+            .contains(DocumentProcessingStatus.COMPLETED);
         assertThat(document.getConfidenceScore()).isEqualByComparingTo("0.7");
         assertThat(document.getProcessedAt()).isEqualTo(NOW);
-        assertThat(document.getParsedMetadata()).containsEntry("source", "OCR").containsEntry("text", "текст")
-            .containsEntry(ReadingRecorder.ATTEMPTS, 2).containsEntry("pages", 1).containsEntry("fields", Map.of())
-            .containsKey("engine");
+        assertThat(document.getParsedMetadata()).containsEntry("source", "OCR").containsEntry("text", CERTIFICATE)
+            .containsEntry(ReadingRecorder.ATTEMPTS, 2).containsEntry("pages", 1).containsKey("engine");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
+        assertThat(fields)
+            .containsEntry(FieldExtractor.DATE, Map.of("value", "2024-03-15", "confidence", 0.7))
+            .containsKeys(FieldExtractor.TITLE, FieldExtractor.DESCRIPTION, FieldExtractor.ISSUER);
 
         Document low = document(DocumentProcessingStatus.PROCESSING);
-        assertThat(recorder.succeed(attempt(1), reading(0.6999, "x"))).contains(DocumentProcessingStatus.MANUAL_REVIEW);
+        assertThat(recorder.succeed(attempt(1), reading(0.6999, CERTIFICATE)))
+            .contains(DocumentProcessingStatus.MANUAL_REVIEW);
         assertThat(low.getConfidenceScore()).isEqualByComparingTo(new BigDecimal("0.6999"));
+    }
+
+    @Test
+    void ac3_4_aReadingWithoutTheRequiredFieldsScoresZeroAndNeedsReview() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        assertThat(recorder.succeed(attempt(1), reading(0.99, "ПОЧЕСНА ГРАМОТА")))
+            .contains(DocumentProcessingStatus.MANUAL_REVIEW);
+        assertThat(document.getConfidenceScore()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
     @Test
     void theTextIsCutAtTheLimitAndTheConfidenceKeptBetweenZeroAndOne() {
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
-        recorder.succeed(attempt(1), reading(1.2, "я".repeat(TEXT_LIMIT + 5)));
+        recorder.succeed(attempt(1), reading(1.2, CERTIFICATE + "\n" + "я".repeat(TEXT_LIMIT + 5)));
 
         assertThat((String) document.getParsedMetadata().get("text")).hasSize(TEXT_LIMIT);
         assertThat(document.getConfidenceScore()).isEqualByComparingTo(BigDecimal.ONE);
@@ -105,6 +128,6 @@ class ReadingRecorderTest {
     }
 
     private static OcrReading reading(double confidence, String text) {
-        return new OcrReading("OCR", text, confidence, 1, 900, Map.of("name", "tesseract"));
+        return OcrReading.of("OCR", text, confidence, 1, 900, Map.of("name", "tesseract"));
     }
 }

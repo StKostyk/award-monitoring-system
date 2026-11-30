@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Certificate readings suggest the title, description, issuer and date with a confidence each; the document's status follows the weakest required field (3.2.3).
 - Uploaded certificates and diplomas are read by the OCR engine in the background; the processing status and reading are stored on the document (3.2.2)
 - OCR engine: Tesseract 5 (Ukrainian and English) in an isolated container on an internal network, with size, pixel, page, time and queue limits, and a synthetic benchmark (3.2.1)
 - Award form in three steps on phones (award, issue, details and documents): Next checks the step, errors lead back to their step, the single page stays on wider screens

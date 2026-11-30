@@ -507,7 +507,7 @@ The minimum approval level is the lowest role that may give the final approval; 
 | `storage_url` | `VARCHAR(2048)` | YES | - | - | Unused: downloads go through `GET /api/v1/documents/{id}`, no pre-signed URLs |
 | `checksum_sha256` | `VARCHAR(64)` | YES | - | UQ with `award_id` | SHA-256 of the content, hex; one copy of a file per award |
 | `parsed_metadata` | `JSONB` | YES | - | - | The reading by the OCR engine (structure below, Feature 3.2); personal data of the owner: in the owner's export, erased with the row, left out of the audit trail (V056) |
-| `confidence_score` | `NUMERIC(5,4)` | YES | - | CK: 0-1 | Confidence of the reading; below 0.7 the status is `MANUAL_REVIEW` (until 3.2.3 the engine's confidence, then the lowest main field) |
+| `confidence_score` | `NUMERIC(5,4)` | YES | - | CK: 0-1 | Confidence of the reading; below 0.7 the status is `MANUAL_REVIEW` (the lowest of `titleUk`, `awardingOrganization` and `awardDate`, 0 when one is missing) |
 | `processing_status` | `VARCHAR(20)` | NO | `'PENDING'` | CK | Reading state (values below); the application writes `PENDING` or `SKIPPED` at upload, V056 moved earlier rows to `SKIPPED` |
 | `processed_at` | `TIMESTAMPTZ` | YES | - | - | When the reading finished (`COMPLETED`, `MANUAL_REVIEW`, `FAILED`) |
 | `uploaded_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | Upload timestamp |
@@ -542,7 +542,7 @@ The minimum approval level is the lowest role that may give the final approval; 
 }
 ```
 
-`text` is the recognised text, at most 20 000 characters; `fields` is empty until field extraction (3.2.3).
+`text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`; a field not found is absent.
 While an attempt runs only `attempts` is set; a failure stores `attempts` and `error` (the engine's code,
 `unavailable` or `content-missing`). `outcome` at submission follows in 3.2.5.
 

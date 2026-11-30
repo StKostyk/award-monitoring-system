@@ -125,7 +125,7 @@ class DocumentProcessingTest {
     }
 
     private static OcrReading reading() {
-        return new OcrReading("OCR", "ПОЧЕСНА ГРАМОТА", 0.86, 1, 6400,
+        return OcrReading.of("OCR", "ПОЧЕСНА ГРАМОТА", 0.86, 1, 6400,
             Map.of("name", "tesseract", "version", "5.3.4", "languages", "ukr+eng"));
     }
 }
