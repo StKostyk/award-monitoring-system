@@ -2,7 +2,7 @@
 
 > **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
 > **Sprint**: 12 to 13 (2026-11-30 to 2026-12-13) · **Points**: 23
-> **Status**: Validated 2026-11-30 with fix story 3.2.7, pending it and the manual run of §10
+> **Status**: Done 2026-11-30 (AC-3.5 no-go recorded, carried into Feature 3.3)
 > **Author**: Stefan Kostyk
 > **Governing docs**: roadmap § Feature 3.2, US-006 (accuracy target, < 30 s, fallback to manual entry, "learns
 > from corrections"), ADR-022 (extraction criteria 1 and 2, step 3), ADR-006 addendum 2026-10-09 (event
@@ -488,6 +488,12 @@ Compose stack on develop 4e5507e (app image rebuilt after #588), default setting
 | D10 | PASS | fresh owner mr32.d10 (lecturer.fmi at 50 MB quota; votes are per owner): draft 2952 issuer → «(D10 перша)», draft 2953 suggested it, corrected → «(D10 друга)», draft 2954 doc 476 suggests «(D10 друга)»; one vote row, recognised text key |
 | D11 | PASS | draft 2961, Redis stopped while polling (OCR paused then resumed): form filled 3 fields within the wait (reading and polling need no Redis), health 503 DOWN; Redis started, reopened draft filled again (3 marks), doc COMPLETED; step text corrected |
 
+### Steps accepted on tests
+
+| Step | Result | Evidence |
+|---|---|---|
+| D4 | Accepted on tests | E2E `award-ocr.spec.ts` "ac4_4 a reload fills again until the draft is saved" (reload before the save fills again, after the save nothing); the after-save half also seen by hand in step 8 |
+
 ## 11. Risks
 
 | Risk | Likelihood | Impact | Mitigation |
@@ -516,6 +522,11 @@ Compose stack on develop 4e5507e (app image rebuilt after #588), default setting
 
 2026-11-30 on `develop` 0bab17c (3.2.1 to 3.2.6 merged). Result: **FAILED**, fix story 3.2.7 (SCRUM-211); the
 feature closes after 3.2.7 and the manual run of §10 (steps 3 and 4 rerun, D9 to D11).
+
+Closed 2026-11-30 on `develop` 1c2e356: 3.2.7 merged (#588); the manual run of §10 complete: steps 1 to 11 and
+D1 to D3, D5 to D11 pass, step 4 passes with the stamped scan after 3.2.6, D4 accepted on the E2E test. Step 3
+stays a recorded no-go for AC-3.5 (64 % against 70 %), carried into Feature 3.3 (deskew and denoise, script-font
+titles, the all-caps fallback reading «Печатка» on stamped scans). Result: **PASSED WITH NOTES**.
 
 Gates: full gate 1 572 unit and 664 IT/FT, coverage 98.2 % lines, Checkstyle, PMD and SpotBugs 0; `ocr` 52 unit and
 7 IT, 95.6 %; frontend lint, 1 723 tests and the production build pass. E2E: 296 of 299 passed, 3 passed on retry (command centre, keyboard entry, person link); the 3 command-centre
