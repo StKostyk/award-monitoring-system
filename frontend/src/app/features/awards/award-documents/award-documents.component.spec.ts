@@ -466,6 +466,19 @@ describe('AwardDocumentsComponent', () => {
     expect(counts).toEqual([1]);
   });
 
+  it('ac4_4_reports_an_uploaded_certificate_to_the_form', async () => {
+    const uploaded = document({ id: 9, processing: { status: 'PENDING', processedAt: null } });
+    service.list.mockReturnValue(of([document()]));
+    service.upload.mockReturnValue(of(new HttpResponse({ body: uploaded })));
+    await render({ awardId: 5, uploads: true });
+    const lists: number[][] = [];
+    component.listChange.subscribe((documents) => lists.push(documents.map((item) => item.id)));
+
+    component.add([file('a.pdf')]);
+
+    expect(lists).toEqual([[1, 9]]);
+  });
+
   it('ac5_3_another_file_replaces_the_attached_document', async () => {
     const replacement = document({ id: 7, fileName: 'scan.pdf', type: 'DIPLOMA' });
     service.list.mockReturnValue(of([document({ type: 'DIPLOMA' }), document({ id: 2 })]));

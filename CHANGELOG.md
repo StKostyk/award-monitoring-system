@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Award form fills empty fields from the certificate reading, with a confidence mark per field and a check request below 70 % (3.2.4).
 - Certificate readings suggest the title, description, issuer and date with a confidence each; the document's status follows the weakest required field (3.2.3).
 - Uploaded certificates and diplomas are read by the OCR engine in the background; the processing status and reading are stored on the document (3.2.2)
 - OCR engine: Tesseract 5 (Ukrainian and English) in an isolated container on an internal network, with size, pixel, page, time and queue limits, and a synthetic benchmark (3.2.1)

@@ -26,6 +26,14 @@ describe('DocumentsService', () => {
     ).toBe('GET');
   });
 
+  it('ac4_1_reads_the_extraction_of_a_document', () => {
+    service.extraction(7).subscribe();
+    expect(
+      http.expectOne((request) => request.url.endsWith('/api/v1/documents/7/extraction')).request
+        .method,
+    ).toBe('GET');
+  });
+
   it('ac2_4_uploads_a_multipart_form_with_progress_events', () => {
     const events: HttpEventType[] = [];
     service

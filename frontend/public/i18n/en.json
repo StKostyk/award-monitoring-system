@@ -383,6 +383,14 @@
     },
     "form": {
       "newTitle": "New award",
+      "ocr": {
+        "reading": "Reading the document…",
+        "failed": "The document could not be read. Fill in the fields yourself.",
+        "recognised": "Recognised · {{percent}} %",
+        "check": "Check",
+        "summary": "Filled from the document: {{filled}}. To check: {{check}}.",
+        "announced": "Fields filled from the document: {{count}}"
+      },
       "editTitle": "Award draft",
       "noCategory": "Not chosen",
       "saveDraft": "Save draft",
