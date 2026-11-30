@@ -331,7 +331,8 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
 5. psql: `select processing_status, confidence_score, processed_at, parsed_metadata->'fields' from documents order
    by document_id desc limit 1`. Expected: `COMPLETED` or `MANUAL_REVIEW` matching the lowest field, time under
    30 s after `uploaded_at`. (AC-2.2, AC-3.1, AC-3.4)
-6. Upload the photo on a new draft. Expected: at least one field «Перевірте» highlighted, the summary names it;
+6. Upload a poor photo (the exported photo scaled to about 55 %, blurred, with noise; the exported one reads clean) on
+   a new draft. Expected: at least one field «Перевірте» highlighted, the summary names it;
    status `MANUAL_REVIEW` when that field is below 0.7. (AC-4.2, AC-3.4)
 7. On the draft of step 4 change the issuer, save, submit. Expected: `outcome` with `CORRECTED` for the issuer;
    one `ocr_alias_votes` row. A new draft with the same certificate suggests the corrected issuer. (AC-5.1-5.3)
@@ -389,6 +390,29 @@ blurs evenly while the stamp covers text lines.
 Private run on real certificates (6 files: 3 PDF, 2 PNG, 1 JPEG; aggregates only, files outside the repository):
 all 6 read with `source` `OCR` (the PDFs have no text layer), time p50 0.7 s, p95 2.7 s; mean confidence 0.74,
 lowest 0.39. Field accuracy on them follows in 3.2.3.
+
+### Run 2026-11-30
+
+container stack from develop 0a0061d (ocr enabled), APP_EVENTS_RETRY_INTERVAL and APP_EVENTS_RETRY_AFTER PT1M during the run, defaults restored after; step 6 text corrected (poor photo); steps 4 and 3 failed, fix story SCRUM-210 (#584). Result: 14 pass, 2 fail.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 1 | PASS | user 1000:1000, ro rootfs, tmpfs /tmp, 1 CPU, 768 MB, port 8090 not published; ocr-net internal with award-backend + award-ocr only |
+| 2 | PASS | scan.png 200 OCR (conf 0.9547, words with confidences, 1.45 s); text-layer.pdf 200 TEXT_LAYER 0.08 s; 15000x15000 bomb 422 unreadable in 7 ms; /health UP after |
+| 3 | FAIL | ocr-bench -Fields (5 min): AC-1.5 GO (median CER scans 1.4 %, photos 1.7 %, p95 two-page 3.6 s); AC-3.5 NO-GO, share 64 % vs 70 % (scan 75, stamped 42, photo 75; titleUk 78, issuer 85, date 82), the figure already in the PRD; stamped part follows SCRUM-210, rest is input for 3.3 |
+| 4 | FAIL | stamped-scan.jpg: engine returns empty text (Tesseract psm 3 'Empty page', psm 11 reads it), doc 433 MANUAL_REVIEW 0.00, no fields; flow itself PASS with scan.png (award 2845): busy text, 4 marks 95-96 %, summary 4, 3 category suggestions, edit drops a mark |
+| 5 | PASS | scan doc 434 COMPLETED 0.9517 in 1.9 s, 4 fields with confidences; stamped doc 433 MANUAL_REVIEW 0.00 (no fields, see step 4) |
+| 6 | PASS | photo degraded by me (1/1.8 scale, blur, noise; the exported photo reads clean at 0.95) doc 437 / award 2848: titleUk 43 % 'Перевірте', summary 'Заповнено 2. Перевірте: 1', MANUAL_REVIEW (score 0 as issuer and date missing) |
+| 7 | PASS | award 2845 issuer changed then submitted: outcome {awardingOrganization CORRECTED, other 3 ACCEPTED}; 1 ocr_alias_votes row (user 10); new draft 2849 + same scan: issuer suggested 'Міністерство освіти України (виправлено)' 0.96 |
+| 8 | PASS | ocr stopped 18:51:05: upload 201 in 0.9 s (award 2851, doc 440 PROCESSING), failed text after 90 s, health ocr DEGRADED / app UP; after start, COMPLETED 51 s later via 1 min retry, ocr UP; after save + reopen: no summary, no marks, title stays 'photo' |
+| 9 | PASS | SUPPORTING_DOCUMENT doc 439 SKIPPED, no processed_at; edit form of award 2850 made 0 extraction requests in 8 s |
+| 10 | PASS | secretary.fmi GET /documents/434/extraction 200 fields, no text key; employee.fmi 404 document-not-found; lecturer export format 1.10 holds parsed_metadata text (7 docs) and ocr_alias_votes section |
+| 11 | PASS | 360 px, dark, en, scan.png (award 2852): summary 'Filled from the document: 4. To check: 0.', 1 announcement, mark 'Recognised · 96 %' readable on step 1 of 3 (screenshot s11-dark-360-en), no horizontal overflow, axe 0 violations |
+| D1 | PASS | award 2854 opened by URL while PROCESSING: busy text, then summary 'полів: 1' after the retry (title set by the draft kept) |
+| D2 | PASS | backend restarted at 18:55 with docs 443-445 PROCESSING: retry after ocr start, 443 and 445 COMPLETED attempts 2, one result each |
+| D3 | PASS | doc 444 deleted (204) while form polled: 0 requests in the next 25 s, no failure message, nothing filled; one console 404 from the poll racing the delete |
+| D6 | PASS | second upload of scan.png on award 2853: 409 duplicate-document (documentId 442), still 1 document |
+| Revoked | PASS | secretary.fmi reads extraction of 434 (200); role revoked: same token 401, fresh sign-in 403; secretary2.fmi still 200; role granted back (new role row 2516) |
 
 ## 11. Risks
 
