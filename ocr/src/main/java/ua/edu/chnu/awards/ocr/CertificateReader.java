@@ -24,6 +24,7 @@ public final class CertificateReader {
     private final JobGate gate;
     private final TesseractReader tesseract;
     private final PdfReader pdfReader;
+    private final Preprocessor preprocessor;
     private final EngineInfo engine;
     private final Path workRoot;
 
@@ -39,7 +40,8 @@ public final class CertificateReader {
         this.limits = limits;
         this.gate = new JobGate(limits.waiting());
         this.tesseract = new TesseractReader(runner, limits.languages());
-        this.pdfReader = new PdfReader(runner, tesseract, limits);
+        this.preprocessor = new Preprocessor(limits.preprocess());
+        this.pdfReader = new PdfReader(runner, tesseract, preprocessor, limits);
         this.engine = engine;
         this.workRoot = workRoot;
     }
@@ -121,7 +123,7 @@ public final class CertificateReader {
                 PdfReader.Pages pages = pdfReader.read(job, input, deadline);
                 return ReadResult.of(pages.source(), pages.pages(), elapsedMillis(started), engine);
             }
-            OcrPage page = tesseract.read(job, input, 1, 0, deadline);
+            OcrPage page = tesseract.read(job, preprocessor.prepare(job, input, deadline), 1, 0, deadline);
             return ReadResult.of(ReadResult.SOURCE_OCR, List.of(page), elapsedMillis(started), engine);
         } catch (IOException e) {
             throw ReadFailure.unreadable("The input could not be stored for the job", e);

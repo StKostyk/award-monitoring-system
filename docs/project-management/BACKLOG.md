@@ -81,7 +81,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.2.5 | Corrections and learned issuer aliases | 3 | ✅ Done | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
 | 3.2.6 | Stamped skewed scans read as empty text | 2 | ✅ Done | SCRUM-210 | [#584](https://github.com/StKostyk/award-monitoring-system/issues/584) |
 | 3.2.7 | Issuer alias votes keyed on the recognised text | 2 | ✅ Done | SCRUM-211 | [#587](https://github.com/StKostyk/award-monitoring-system/issues/587) |
-| 3.3.1 | Deskew and contrast in the OCR engine | 5 | 12 | SCRUM-212 | [#591](https://github.com/StKostyk/award-monitoring-system/issues/591) |
+| 3.3.1 | Deskew and contrast in the OCR engine | 5 | 👀 In review (12) | SCRUM-212 | [#591](https://github.com/StKostyk/award-monitoring-system/issues/591) |
 | 3.3.2 | Script-font titles and stamp words in the extraction | 3 | 12 | SCRUM-213 | [#592](https://github.com/StKostyk/award-monitoring-system/issues/592) |
 | 3.3.3 | Document check of submitted awards in the queue | 5 | 12 | SCRUM-214 | [#593](https://github.com/StKostyk/award-monitoring-system/issues/593) |
 | 3.3.4 | Document check in the review pane with reviewer marks | 5 | 12 | SCRUM-215 | [#594](https://github.com/StKostyk/award-monitoring-system/issues/594) |

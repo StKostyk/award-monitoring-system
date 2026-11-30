@@ -13,9 +13,10 @@ import java.util.Map;
  * @param timeout the time limit of one job
  * @param waiting the jobs that may wait while one runs
  * @param languages the Tesseract languages
+ * @param preprocess whether raster pages are deskewed and stretched before reading (on by default)
  */
 public record EngineLimits(int port, long maxBytes, long maxPixels, int maxPages, Duration timeout, int waiting,
-                           String languages) {
+                           String languages, boolean preprocess) {
 
     private static final int DEFAULT_PORT = 8090;
     private static final long DEFAULT_MAX_BYTES = 10L * 1024 * 1024;
@@ -26,7 +27,8 @@ public record EngineLimits(int port, long maxBytes, long maxPixels, int maxPages
 
     /**
      * Reads the limits from environment variables ({@code OCR_PORT}, {@code OCR_MAX_BYTES}, {@code OCR_MAX_PIXELS},
-     * {@code OCR_MAX_PAGES}, {@code OCR_TIMEOUT_SECONDS}, {@code OCR_QUEUE}, {@code OCR_LANGUAGES}).
+     * {@code OCR_MAX_PAGES}, {@code OCR_TIMEOUT_SECONDS}, {@code OCR_QUEUE}, {@code OCR_LANGUAGES},
+     * {@code OCR_PREPROCESS}).
      *
      * @param env the environment
      * @return the limits
@@ -40,6 +42,7 @@ public record EngineLimits(int port, long maxBytes, long maxPixels, int maxPages
                 Duration.ofSeconds(Long.parseLong(
                         env.getOrDefault("OCR_TIMEOUT_SECONDS", String.valueOf(DEFAULT_TIMEOUT_SECONDS)))),
                 Integer.parseInt(env.getOrDefault("OCR_QUEUE", String.valueOf(DEFAULT_WAITING))),
-                env.getOrDefault("OCR_LANGUAGES", "ukr+eng"));
+                env.getOrDefault("OCR_LANGUAGES", "ukr+eng"),
+                Boolean.parseBoolean(env.getOrDefault("OCR_PREPROCESS", "true")));
     }
 }

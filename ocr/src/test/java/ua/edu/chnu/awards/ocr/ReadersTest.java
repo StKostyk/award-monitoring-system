@@ -221,7 +221,7 @@ class ReadersTest {
     }
 
     private PdfReader pdfReader(FakeRunnerFixture runner) {
-        return new PdfReader(runner, new TesseractReader(runner, "ukr+eng"), limits);
+        return new PdfReader(runner, new TesseractReader(runner, "ukr+eng"), new Preprocessor(false), limits);
     }
 
     private static FakeRunnerFixture probeRunner(String languages) {
@@ -246,7 +246,8 @@ class ReadersTest {
     @Test
     void limits_have_the_adr_defaults_and_read_the_environment() {
         assertThat(limits).isEqualTo(new EngineLimits(8090, 10L * 1024 * 1024, 40_000_000L, 2,
-                Duration.ofSeconds(25), 8, "ukr+eng"));
+                Duration.ofSeconds(25), 8, "ukr+eng", true));
+        assertThat(EngineLimits.fromEnvironment(Map.of("OCR_PREPROCESS", "false")).preprocess()).isFalse();
         assertThat(EngineLimits.fromEnvironment(Map.of("OCR_QUEUE", "3", "OCR_LANGUAGES", "eng")))
                 .extracting(EngineLimits::waiting, EngineLimits::languages).containsExactly(3, "eng");
         assertThat(InputFormat.fromContentType("image/PNG; charset=binary")).contains(InputFormat.PNG);

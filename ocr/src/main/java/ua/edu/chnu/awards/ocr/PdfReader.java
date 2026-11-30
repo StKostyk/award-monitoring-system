@@ -27,6 +27,7 @@ public final class PdfReader {
 
     private final CommandRunner runner;
     private final TesseractReader tesseract;
+    private final Preprocessor preprocessor;
     private final EngineLimits limits;
 
     /**
@@ -34,11 +35,13 @@ public final class PdfReader {
      *
      * @param runner the command runner
      * @param tesseract the image reader for scanned pages
+     * @param preprocessor straightens rendered pages before reading
      * @param limits the page and pixel limits
      */
-    public PdfReader(CommandRunner runner, TesseractReader tesseract, EngineLimits limits) {
+    public PdfReader(CommandRunner runner, TesseractReader tesseract, Preprocessor preprocessor, EngineLimits limits) {
         this.runner = runner;
         this.tesseract = tesseract;
+        this.preprocessor = preprocessor;
         this.limits = limits;
     }
 
@@ -66,7 +69,8 @@ public final class PdfReader {
                 name, RENDER_PREFIX), workDir, deadline);
         List<OcrPage> pages = new ArrayList<>();
         for (String image : renderedPages(workDir)) {
-            pages.add(tesseract.read(workDir, image, pages.size() + 1, RENDER_DPI, deadline));
+            String prepared = preprocessor.prepare(workDir, image, deadline);
+            pages.add(tesseract.read(workDir, prepared, pages.size() + 1, RENDER_DPI, deadline));
         }
         if (pages.isEmpty()) {
             throw ReadFailure.unreadable("The PDF rendered no page");

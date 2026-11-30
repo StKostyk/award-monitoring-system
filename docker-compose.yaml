@@ -140,6 +140,7 @@ services:
       - OCR_PORT=8090
       - OCR_TIMEOUT_SECONDS=25
       - OCR_QUEUE=8
+      - OCR_PREPROCESS=${OCR_PREPROCESS:-true}
     restart: unless-stopped
     networks:
       - ocr-net
