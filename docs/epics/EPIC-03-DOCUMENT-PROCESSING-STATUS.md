@@ -44,9 +44,9 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 9 | 3.1.5 Fixes and refactor sweep from the Feature 3.1 validation | 3.1 | 3 | SCRUM-45 | #135 | no | Done |
 | 10 | 3.1.6 CI fixes: nginx proxy snippet and Kyiv dates | 3.1 | 1 | SCRUM-46 | #140 | no | Done |
 | 10e | 3.2.5 Corrections and learned issuer aliases | 3.2 | 3 | SCRUM-209 | #575 | no | To do |
-| 10d | 3.2.4 Suggestions in the award form | 3.2 | 5 | SCRUM-208 | #574 | no | To do |
+| 10d | 3.2.4 Suggestions in the award form | 3.2 | 5 | SCRUM-208 | #574 | no | In review |
 | 10c | 3.2.3 Field extraction with confidence | 3.2 | 5 | SCRUM-207 | #573 | no | In review |
-| 10b | 3.2.2 Document processing after upload | 3.2 | 5 | SCRUM-206 | #572 | no | In review |
+| 10b | 3.2.2 Document processing after upload | 3.2 | 5 | SCRUM-206 | #572 | no | Done |
 | 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | Done |
 
 Total: 34 points, sprints 3–4.
