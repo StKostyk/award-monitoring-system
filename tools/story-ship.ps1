@@ -99,7 +99,7 @@ if (-not $SkipGate) {
         git merge-base --is-ancestor HEAD $GateFrom
         if ($LASTEXITCODE) { throw "$GateFrom does not contain $branch; the gate run does not cover it." }
     }
-    if ($text -notmatch 'Backend:\s+(PASS|SKIPPED)' -or
+    if ($text -notmatch 'Backend:\s+(PASS|SKIPPED)' -or $text -match 'OCR:\s+FAIL' -or
             $text -notmatch 'Frontend:.*lint PASS, tests PASS.*, prod build PASS') {
         throw "The last gate run did not pass:`n$text"
     }
@@ -115,6 +115,10 @@ if (-not $SkipGate) {
         @(git status --porcelain -- backend docs/api/openapi.yml)
     if ($text -match 'Backend:\s+SKIPPED' -and ($backendChanged | Where-Object { $_ })) {
         throw 'The last gate run skipped the backend, but the branch now changes it; run .\tools\gate.ps1 again.'
+    }
+    $ocrChanged = @(git diff --name-only $baseRef -- ocr) + @(git status --porcelain -- ocr)
+    if ($text -notmatch 'OCR:\s+PASS' -and ($ocrChanged | Where-Object { $_ })) {
+        throw 'The branch changes ocr/, but the last gate run did not pass the ocr verify; run .\tools\gate.ps1 again.'
     }
 }
 

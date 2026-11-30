@@ -113,6 +113,15 @@ services:
     networks: !override
       award-network:
         ipv4_address: 172.26.255.10
+      ocr-net: {}
+
+  # OCR engine (ADR-025): the limits of the base file as plain keys, no port, only on the internal ocr-net
+  ocr:
+    logging: *logging
+    deploy: !reset {}
+    mem_limit: 768m
+    cpus: 1.0
+    image: ${OCR_IMAGE:-award-ocr:prod}
 
   frontend:
     logging: *logging
