@@ -1,0 +1,366 @@
+# Feature 3.2: OCR and intelligent parsing
+
+> **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
+> **Sprint**: 12 to 13 (2026-11-30 to 2026-12-13) · **Points**: 23
+> **Status**: Approved 2026-11-30
+> **Author**: Stefan Kostyk
+> **Governing docs**: roadmap § Feature 3.2, US-006 (accuracy target, < 30 s, fallback to manual entry, "learns
+> from corrections"), ADR-022 (extraction criteria 1 and 2, step 3), ADR-006 addendum 2026-10-09 (event
+> publication registry), ADR-017 (containers), ADR-021 (Compose on the demo server), `DATA_DICTIONARY.md` §2.3
+> `documents` (`parsed_metadata`, `confidence_score`, `processing_status`, threshold 0.7), V006,
+> `state-machine-document.puml`, `THREAT_MODEL.md` §2.2.5, `PRIVACY_IMPACT.md`, Feature 3.1 (upload, ClamAV,
+> content sniffing, upload step), Feature 2.1 (category suggestions from title and organisation),
+> `openapi.yml` `Document`, `/awards/{id}/documents`, `/documents/{id}`; the engine choice of 2026-11-30 (§7 D1)
+
+## 1. Problem and personas
+
+Anastasia (faculty member) photographs or scans a certificate in the upload step of a new award and then types the
+same title, issuer and date into the form. US-003 targets under 5 minutes on a phone; the typing is most of it, and
+long Ukrainian issuer names are where typos come from. Alina (faculty secretary) later corrects those typos during
+review.
+
+The system reads the certificate in its own container, suggests the title, issuer, date and the "за …" clause in
+the draft form with a confidence per field, highlights what needs a second look, and remembers the issuer names
+people correct. Nothing leaves the university's infrastructure; when reading fails or is unsure, the form stays a
+plain form.
+
+## 2. Scope
+
+**In**
+- An OCR engine container (Tesseract 5, `ukr+eng`, poppler) behind an internal HTTP API, no route out, own limits.
+- Processing of `CERTIFICATE` and `DIPLOMA` uploads after the commit, at least once, `PENDING → PROCESSING →
+  COMPLETED | MANUAL_REVIEW | FAILED`; other types and older uploads `SKIPPED`.
+- Rule-based extraction of `title_uk`, `description_uk` (the "за …" clause), `awarding_organization`, `award_date`
+  with a confidence per field and per document.
+- Suggestions in the draft form: empty fields filled, a confidence mark per filled field, low ones highlighted.
+- Corrections at submission recorded per field; issuer aliases learned from them.
+- A synthetic benchmark in the repository (text accuracy and time in 3.2.1, field accuracy in 3.2.3) and a private
+  run on real certificates kept outside the repository, recorded as aggregates only.
+
+**Out**
+- Confidence in the review queue, bulk approval of high-confidence awards, reviewer feedback, the recipient-name
+  check: Feature 3.3.
+- A cloud OCR adapter, PaddleOCR: only if the benchmark fails (§11 risk 1), as a new story behind the same port.
+- Handwriting, tables, more than the first two pages of a PDF, documents attached during resubmission (Epic 4).
+- Model training of any kind; "learns" means issuer aliases (§7 D5).
+
+## 3. Stories
+
+| # | Story | Pts | Parallel | Depends on |
+|---|-------|-----|----------|------------|
+| 3.2.1 | OCR engine container and the synthetic benchmark | 5 | no | - |
+| 3.2.2 | Document processing after upload | 5 | no | 3.2.1 |
+| 3.2.3 | Field extraction with confidence | 5 | no | 3.2.2 |
+| 3.2.4 | Suggestions in the award form | 5 | no | 3.2.3 |
+| 3.2.5 | Corrections and learned issuer aliases | 3 | no | 3.2.4 |
+
+Order 3.2.1 → 3.2.5. 3.2.1 ends with a go/no-go (AC-1.5): on no-go the feature stops after 3.2.1 and the
+preprocessing or the second engine is planned before 3.2.2.
+
+## 4. Acceptance criteria
+
+### 3.2.1 OCR engine container and the synthetic benchmark (SCRUM-205)
+
+- **AC-1.1** (Engine reads an image) Given the `ocr` container, when an internal client posts a PNG, JPEG or WEBP
+  certificate to `POST /v1/read`, then it answers 200 with the recognised text, the words with their confidence
+  (0-1) and boxes per page, `source` `OCR`, the engine and language versions and the time taken.
+- **AC-1.2** (PDF) Given a PDF with a text layer, when it is posted, then the text comes from the layer with
+  `source` `TEXT_LAYER` and confidence 1; given a scanned PDF, then the first two pages are rendered at 300 DPI and
+  read with `source` `OCR`.
+- **AC-1.3** (Limits) Given an input over 10 MB, over 40 megapixels per page, not one of the four formats or not
+  readable, when it is posted, then the engine answers 413, 422 or 415 within 2 s and stays up; a job over 25 s is
+  stopped with 504; one job runs at a time, up to 8 wait, the ninth gets 503.
+- **AC-1.4** (Isolation) Given the Compose stack, then `ocr` runs as a non-root user with a read-only root
+  filesystem, `/tmp` as tmpfs, 1 CPU and 768 MB, only on the internal network `ocr-net` shared with `app`
+  (`internal: true`), with no published port and no storage credentials; `GET /health` reports ready.
+- **AC-1.5** (Benchmark go/no-go) Given the synthetic set (at least 60 certificates from at least 12 templates in
+  three conditions: scan, skewed scan with a stamp and noise, phone-like photo), when `tools/ocr-bench.ps1` runs, then
+  it writes the character error rate per condition and the p50/p95 time per document to `build/ocr-bench.md`; go
+  when the median CER is ≤ 5 % on scans, ≤ 12 % on photos and p95 ≤ 20 s for two pages on one CPU.
+
+### 3.2.2 Document processing after upload (SCRUM-206)
+
+- **AC-2.1** (Queued after commit) Given `app.ocr.enabled` true, when an owner uploads a `CERTIFICATE` or `DIPLOMA`,
+  then the document is stored with `processing_status` `PENDING`, the upload answers as before without waiting, and
+  a recorded event starts processing after the commit; a rolled-back upload starts nothing.
+- **AC-2.2** (Status path) Given a queued document, when processing runs, then the status becomes `PROCESSING`, the
+  backend reads the object and posts it to the engine, and on an answer the status becomes `COMPLETED` or
+  `MANUAL_REVIEW` (AC-3.4) with `processed_at`, `confidence_score` and `parsed_metadata`; the first attempt starts
+  within 2 s of the commit and a two-page certificate is done in under 30 s on the demo server.
+- **AC-2.3** (Skipped) Given a `SUPPORTING_DOCUMENT` or `PHOTO`, or `app.ocr.enabled` false, when it is uploaded,
+  then its status is `SKIPPED` and no event is recorded; V056 sets every earlier document to `SKIPPED`.
+- **AC-2.4** (Engine down) Given the engine unreachable, answering 503 or 504, when processing runs, then the event
+  stays in the registry and is retried at `APP_EVENTS_RETRY_INTERVAL`; after `app.ocr.max-attempts` (3) attempts
+  the status becomes `FAILED` and the event completes; a 413, 415 or 422 answer sets `FAILED` at once.
+- **AC-2.5** (At least once) Given a document already `COMPLETED`, `MANUAL_REVIEW` or `FAILED`, when the same
+  event is delivered again, then nothing changes; given one left `PROCESSING` by a restart, then the retry
+  processes it again and stores one result.
+- **AC-2.6** (Gone before processing) Given a document deleted, or erased with its award or account, before its
+  event runs, when the event runs, then it completes without a call to the engine and without an error.
+- **AC-2.7** (Status in the API) Given a reader of the award, when it lists `GET /awards/{id}/documents` or reads
+  `GET /documents/{id}/extraction`, then each document shows `processing.status` and `processing.processedAt`; the
+  extraction answers 200 with `status` and no fields while `PENDING` or `PROCESSING`, 404 for a non-reader or an
+  unknown id.
+- **AC-2.8** (Personal data) Given processed documents, when the owner downloads `GET /users/me/export`, then each
+  document carries its status, extracted fields and recognised text (format 1.10); the text is never in another API
+  answer and is erased with the document.
+- **AC-2.9** (Health) Given the engine down, when `/actuator/health` is read, then the `ocr` component is `DOWN` and
+  the application stays `UP` (uploads keep working).
+
+### 3.2.3 Field extraction with confidence (SCRUM-207)
+
+- **AC-3.1** (Fields) Given the recognised text, when extraction runs, then `parsed_metadata.fields` holds
+  `titleUk` (the document kind and the issuing body, e.g. «Почесна грамота Міністерства освіти і науки України»),
+  `descriptionUk` (the "за …" clause, ≤ 4000 characters), `awardingOrganization` and `awardDate`, each
+  `{value, confidence}` or absent when not found.
+- **AC-3.2** (Dates) Given dates as `15.03.2024`, `15 березня 2024 р.` or `«15» березня 2024 року`, when extracted,
+  then the date next to «наказ № … від» wins over one in the signature block and that over any other; a date after
+  today (Kyiv) or before 1991 is not suggested.
+- **AC-3.3** (Issuer) Given an issuer line or a signer's office, when it matches a unit of the university, a known
+  body of `ocr/issuers.txt` or a learned alias (AC-5.3) with similarity ≥ 0.85 after NFC normalisation, then the
+  canonical name is suggested; otherwise the line as read, with a lower confidence.
+- **AC-3.4** (Confidence) Given extracted fields, then a field's confidence is the mean word confidence of its words
+  times the certainty of its rule (anchored 1.0, positional 0.8, fallback 0.6); the document's `confidence_score` is
+  the lowest of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing); below 0.7 the status is
+  `MANUAL_REVIEW`, otherwise `COMPLETED`.
+- **AC-3.5** (Field accuracy) Given the synthetic set, when `tools/ocr-bench.ps1 -Fields` runs, then a document's
+  accuracy is the mean of 1 − normalised edit distance over `titleUk`, `awardingOrganization` and `awardDate`
+  (missing = 0) and at least 70 % of documents reach 0.9; the share per condition and the exact-match rate per field
+  are reported. The private run on real certificates reports the same aggregates only.
+
+### 3.2.4 Suggestions in the award form (SCRUM-208)
+
+- **AC-4.1** (Filled after the upload step) Given the upload step saved a draft with a certificate, when the edit
+  form opens, then it shows «Розпізнаємо документ…» and polls the extraction every 3 s for up to 90 s; on `COMPLETED`
+  or `MANUAL_REVIEW` it fills the empty fields among title (uk), description (uk), awarding organisation and date,
+  never a field with a value, and the category suggestions of Feature 2.1 follow from the filled title.
+- **AC-4.2** (Confidence marks) Given filled fields, then each carries «Розпізнано» with its confidence as a
+  percentage; a field below 0.7 is highlighted «Перевірте» with the warning colour, and a summary line names how
+  many fields were filled and how many need a check; editing a field removes its mark.
+- **AC-4.3** (Failure) Given `FAILED`, `SKIPPED`, nothing found or 90 s without a result, when polling ends, then the
+  form says «Не вдалося розпізнати документ. Заповніть поля вручну.» once and stays a plain form; a result that
+  arrives later is not applied in that visit.
+- **AC-4.4** (Once per extraction) Given the draft was saved after the extraction completed, when the form opens
+  again, then nothing is filled (a field cleared on purpose stays empty); a certificate added later in the
+  documents section starts the same polling for that document.
+- **AC-4.5** (Accessible) Given a screen reader, when fields are filled, then one polite announcement names the
+  count; the marks are text, not colour only; 360 px, both schemes and both languages pass axe.
+
+### 3.2.5 Corrections and learned issuer aliases (SCRUM-209)
+
+- **AC-5.1** (Outcome at submission) Given a draft with a processed certificate, when the owner submits it, then
+  `parsed_metadata.outcome` records per suggested field `ACCEPTED` (submitted value equals the suggestion after NFC
+  and whitespace normalisation), `CORRECTED` or `CLEARED`, once per document.
+- **AC-5.2** (Votes) Given a `CORRECTED` awarding organisation, then a row in `ocr_alias_votes` links the
+  normalised recognised text to the submitted value for that owner; one vote per owner and recognised text, the
+  latest wins.
+- **AC-5.3** (Alias applied) Given votes, when a later certificate yields the same recognised text, then the owner's
+  own vote applies at once and another owner's value applies when at least two owners voted for it; the suggestion
+  then has rule certainty 1.0.
+- **AC-5.4** (Personal data) Given an owner with votes, then the export lists them and erasure of the account
+  deletes them; titles, dates and names are never voted on.
+
+## 5. Edge cases
+
+| Case | Expected | AC |
+|------|----------|----|
+| Upload rolled back after the object was stored (3.1 rule) | no event, no processing | 2.1 |
+| Document deleted while `PROCESSING` | result discarded, no error; form stops polling on 404 | 2.6, 4.3 |
+| Award submitted before processing ends | processing still completes; the form is gone, nothing filled | 2.2 |
+| Two certificates on one draft | each processed; the form fills from the first result, the second fills only fields still empty | 4.1, 4.4 |
+| Backend restarted mid-call | event republished; one stored result | 2.5 |
+| Engine queue full | 503, retried like a down engine | 1.3, 2.4 |
+| Decompression bomb or 200-page PDF | 422 or only two pages, engine stays up | 1.3 |
+| NFD input from a macOS file name or text layer | normalised to NFC before matching | 3.3, 5.1 |
+| Date in the future or a year like 2204 from OCR noise | not suggested | 3.2 |
+| Reader of the award but not the owner (reviewer) | sees status and fields, never the text | 2.7, 2.8 |
+| `app.ocr.enabled` false on a server without the container | every upload `SKIPPED`, form never polls | 2.3 |
+| One owner votes a wrong alias | applies to that owner only until a second owner agrees | 5.3 |
+
+## 6. Dependencies
+
+**Tables**: `documents` (V006: `parsed_metadata`, `confidence_score`, `processing_status`, `processed_at`);
+V056 (3.2.2) and V057 (3.2.5) in §8.2; `event_publication` (V036).
+
+**Endpoints**: `POST /awards/{id}/documents`, `GET /awards/{id}/documents` (3.1, `Document` gains `processing`);
+new `GET /documents/{id}/extraction`; `GET /users/me/export` (format 1.10); `/award-categories/suggestions` (2.1,
+unchanged).
+
+**Services**: `DocumentUpload` (status and event), new `DocumentProcessing` listener, `OcrEngine` port with
+`HttpOcrEngine`, `FieldExtractor`, `IssuerMatcher` (reuses `OrganizationMatcher`), `CorrectionRecorder`;
+`PersonalDataAssembler`, `DocumentErasure`.
+
+**Frontend**: `award-form` (polling, fill, marks), `award-documents` (status chip), `awards.service`, i18n uk/en.
+
+**External**: new image `ocr` (Ubuntu 24.04, `tesseract-ocr`, `tesseract-ocr-ukr`, `tesseract-ocr-eng`,
+`poppler-utils`, Temurin 21 JRE), built in CI next to `app` and pulled by the demo server; OFL fonts with Cyrillic
+for the synthetic set (Noto Sans in the repository, Noto Serif and one script face added under `ocr/src/test`).
+
+## 7. Technical decisions
+
+Inherited: events through the registry, at least once, retry at `APP_EVENTS_RETRY_*` (ADR-006 addendum); the
+engine is the first workload outside the application (ADR-022 criteria 1 and 2); containers and Compose (ADR-017,
+ADR-021); files reach the engine only after ClamAV and content sniffing (3.1).
+
+Proposed deviations:
+- **D1** Engine: Tesseract 5 self-hosted in its own container, chosen over Tesseract inside the backend (a native
+  crash on a hostile image would stop the backend) and a cloud OCR (a new processor of personal data, a transfer
+  assessment and a running cost). Replaces "Azure Cognitive Services" in the roadmap and BUSINESS_REQUIREMENTS and
+  "Kafka" in the roadmap task list. New ADR-025, ADR-022 addendum (step 3 done without a database of its own). The
+  backend uses an `OcrEngine` port, so a second engine is an adapter.
+- **D2** The wrapper is a plain Java 21 `HttpServer` (no Spring) in a separate Maven project `ocr/`; the gate runs
+  its tests and static checks. All parsing of untrusted files (poppler, Leptonica) happens inside the container.
+- **D3** New status `SKIPPED` for documents that are not read (V056), and the existing documents move to it, so
+  `PENDING` means "will be read".
+- **D4** Threshold 0.7 from the dictionary; the 80 % of `state-machine-document.puml` goes (open since 3.1 §7 note 7).
+- **D5** "The system learns from my corrections" (US-006) is met by issuer aliases learned from corrections at
+  submission, with a two-owner rule against a single wrong vote; no model is trained.
+- **D6** `parsed_metadata` gets a new shape (§8.3) instead of the `extracted_*` example of the dictionary.
+- **D7** The form polls; no push channel exists for drafts, and a result usually arrives in under 20 s.
+- **D8** Accuracy in the repository is measured on a synthetic set only (US-006 "test document set"); real
+  certificates are tested in a private run outside the repository and in production, recorded as aggregates.
+- **D9** The recognised text is stored (≤ 20 000 characters) for the reviewer features of 3.3 and the export;
+  it is personal data of the owner, in the export, erased with the document and in no other API answer.
+
+## 8. Contract
+
+### 8.1 OpenAPI changes
+
+Written in this PRD's PR, `x-status: planned`:
+- `Document` (3.2.2): `processing: DocumentProcessing {status: DocumentProcessingStatus, processedAt: date-time
+  nullable}`, required; `DocumentProcessingStatus` enum `[PENDING, PROCESSING, COMPLETED, MANUAL_REVIEW, FAILED,
+  SKIPPED, VERIFIED]` (`VERIFIED` set by Feature 3.3).
+- `GET /documents/{id}/extraction` (3.2.2, fields from 3.2.3): 200 `DocumentExtraction {documentId, status,
+  processedAt, confidence (0-1, nullable), source (OCR|TEXT_LAYER, nullable), fields: ExtractedFields}`;
+  `ExtractedFields {titleUk, descriptionUk, awardingOrganization, awardDate}`, each an optional
+  `ExtractedField {value: string, confidence: number, needsReview: boolean}` (`awardDate` value `format: date`);
+  401; 404 `not-found` for a non-reader or unknown id.
+- `GET /users/me/export` (3.2.2, 3.2.5): `documents[].processing_status`, `parsed_metadata`, and
+  `ocr_alias_votes` `{field, recognised, value, created_at}`; format 1.10.
+- Internal engine API, documented in ADR-025, not in `openapi.yml`: `POST /v1/read` (raw body, `Content-Type`),
+  `GET /health`.
+
+### 8.2 Migrations
+
+- **V056__document_processing_skipped.sql** (3.2.2): `ck_documents_status` replaced with the seven values incl.
+  `SKIPPED`; `UPDATE documents SET processing_status = 'SKIPPED' WHERE processing_status = 'PENDING'`.
+- **V057__ocr_alias_votes.sql** (3.2.5): `ocr_alias_votes (vote_id BIGSERIAL PK, field VARCHAR(30) NOT NULL CK
+  'AWARDING_ORGANIZATION', recognised VARCHAR(500) NOT NULL, value VARCHAR(255) NOT NULL, user_id BIGINT NOT NULL
+  FK→users ON DELETE CASCADE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`, `UNIQUE (field, recognised,
+  user_id)`, index `(field, recognised)`.
+
+### 8.3 `parsed_metadata`
+
+```json
+{
+  "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng"},
+  "source": "OCR",
+  "attempts": 1,
+  "pages": 1,
+  "millis": 6400,
+  "text": "ПОЧЕСНА ГРАМОТА …",
+  "fields": {
+    "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86},
+    "awardingOrganization": {"value": "Міністерство освіти і науки України", "confidence": 0.91},
+    "awardDate": {"value": "2024-03-15", "confidence": 0.78}
+  },
+  "outcome": {"titleUk": "ACCEPTED", "awardingOrganization": "CORRECTED", "awardDate": "ACCEPTED"}
+}
+```
+
+## 9. Test plan
+
+| AC | Unit | IT | FT | E2E |
+|----|------|----|----|-----|
+| 1.1-1.3 | wrapper handlers, limits, queue (`ocr/`) | real image via Testcontainers: PNG, scanned and text PDF, bomb | - | - |
+| 1.4 | - | Compose config check (`internal`, user, read-only) | - | - |
+| 1.5, 3.5 | CER and field-accuracy metrics | `tools/ocr-bench.ps1` (outside the gate, result in §10) | - | - |
+| 2.1-2.6 | `DocumentProcessing` transitions, attempts | registry delivery, retry, restart, deleted document (WireMock engine) | upload → status | - |
+| 2.7, 2.8 | - | export 1.10, erasure | extraction 200/404, `processing` in lists | - |
+| 2.9 | health indicator | - | - | - |
+| 3.1-3.4 | `FieldExtractor` per pattern, NFD inputs, `IssuerMatcher` | one real-engine run on two synthetic certificates | - | - |
+| 4.1-4.5 | form fill rules, polling stop, marks | - | - | `award-ocr.spec`: upload step → filled form (stubbed extraction), failure, reload, axe |
+| 5.1-5.4 | outcome comparison, alias rule | votes, two-owner rule, erasure | submit → outcome | - |
+
+## 10. Manual verification
+
+Preconditions: `docker compose up -d --build` from the branch (includes `ocr`), dev seed (`.\tools\reset-db.ps1`
+first), accounts `lecturer.fmi` and `employee.fmi` with the seed password, `secretary.fmi` for the reader check;
+synthetic certificates exported with `.\tools\ocr-bench.ps1 -Export build\ocr-samples` (scan, stamped scan, photo,
+text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry settings `APP_EVENTS_RETRY_INTERVAL` and
+`APP_EVENTS_RETRY_AFTER` = `PT1M`.
+
+1. `docker inspect award-ocr` and `docker network inspect` of `ocr-net`. Expected: non-root user, read-only root,
+   tmpfs `/tmp`, 1 CPU, 768 MB, no published port; `ocr-net` internal with `app` and `ocr` only. (AC-1.4)
+2. From a throwaway container on `ocr-net`, post the scan to `/v1/read`, then the text PDF, then a 15 000 × 15 000 PNG.
+   Expected: 200 `OCR` with words and confidences; 200 `TEXT_LAYER`; 422 within 2 s, `GET /health` still ready.
+   (AC-1.1-1.3)
+3. `.\tools\ocr-bench.ps1 -Fields`. Expected: `build/ocr-bench.md` with CER per condition, p50/p95 time and the
+   field-accuracy share ≥ 70 %. (AC-1.5, AC-3.5)
+4. Sign in as `lecturer.fmi`, `/awards/new`, upload step with the stamped scan as «Грамота». Expected: the edit form
+   opens, «Розпізнаємо документ…», then title, description, issuer and date filled with «Розпізнано NN %»; category
+   suggestions appear. (AC-2.1, AC-2.2, AC-4.1, AC-4.2)
+5. psql: `select processing_status, confidence_score, processed_at, parsed_metadata->'fields' from documents order
+   by document_id desc limit 1`. Expected: `COMPLETED` or `MANUAL_REVIEW` matching the lowest field, time under
+   30 s after `uploaded_at`. (AC-2.2, AC-3.1, AC-3.4)
+6. Upload the photo on a new draft. Expected: at least one field «Перевірте» highlighted, the summary names it;
+   status `MANUAL_REVIEW` when that field is below 0.7. (AC-4.2, AC-3.4)
+7. On the draft of step 4 change the issuer, save, submit. Expected: `outcome` with `CORRECTED` for the issuer;
+   one `ocr_alias_votes` row. A new draft with the same certificate suggests the corrected issuer. (AC-5.1-5.3)
+8. `docker stop award-ocr`, upload a certificate on a new draft. Expected: upload 201 at once, form says «Не
+   вдалося розпізнати документ…» after 90 s; `/actuator/health` `ocr` DOWN, app UP; `docker start award-ocr`;
+   after the retry the status is `COMPLETED`; reopening the form after a save fills nothing. (AC-2.4, AC-2.9,
+   AC-4.3, AC-4.4)
+9. Upload a `SUPPORTING_DOCUMENT`. Expected: `SKIPPED`, no polling request in DevTools. (AC-2.3)
+10. `GET /api/v1/documents/{id}/extraction` as `secretary.fmi` (reader after submission) and as `employee.fmi`.
+    Expected: 200 with fields and no `text`; 404. `GET /users/me/export` as `lecturer.fmi`: the text and votes
+    are there, format 1.10. (AC-2.7, AC-2.8, AC-5.4)
+11. 360 px, dark scheme, English: step 4 again. Expected: marks readable, axe clean, one announcement. (AC-4.5)
+
+### Detours
+
+- D1 Direct URL `/awards/{id}/edit` of a draft whose certificate is still `PROCESSING`. Expected: the form polls and
+  fills as in step 4.
+- D2 `docker restart award-backend` while a document is `PROCESSING`. Expected: after the retry one result, the
+  status not stuck. (AC-2.5)
+- D3 Delete the certificate in the documents section while the form polls. Expected: polling stops, no message
+  about a failure, nothing filled. (AC-2.6)
+- D4 Reload the form after the fields were filled but before saving. Expected: filled again (the draft was not
+  saved since the extraction); after a save and reload, nothing is filled. (AC-4.4)
+- D5 Second tab on the same draft: type a title in tab A and save, then let tab B receive the result. Expected: tab B
+  fills only fields empty in its form; its save meets the existing version conflict of 2.2.
+- D6 Upload the same certificate again on the draft. Expected: 409 `duplicate-document` (3.1), no second processing.
+- D7 Session expiry while polling (sign out in another tab). Expected: the next poll gets 401 and the app goes to
+  `/login` as everywhere else; no fill.
+- D8 Upload answer lost (DevTools offline right after sending). Expected: the 3.1 behaviour; the document, if it was
+  stored, is processed once.
+- Hidden in state: the marks and fill exist only on a `DRAFT` form; a `PENDING` award opens read-only with no
+  polling; `GET /documents/{id}/extraction` of a returned draft by its owner stays 200.
+- Revoked mid-flow: `secretary.fmi` reads the extraction of a submitted award, then `admin` removes the role.
+  Expected: the next read 401 (sessions end on a role change, Feature 1.2), other secretaries of the faculty still
+  read it. Account of the owner erased while a document is queued: the event completes without an engine call.
+- Schedules: none added; retries follow the registry interval, no cron, no DST case.
+
+## 11. Risks
+
+| Risk | Likelihood | Impact | Mitigation |
+|------|-----------|--------|------------|
+| Photos miss the go line (stamps, glare, perspective) | Medium | High | go/no-go at 3.2.1; deskew and contrast first, then PaddleOCR behind the same port as a new story |
+| Synthetic set flatters the engine | High | Medium | private run on real certificates (aggregates only), production check after the ship; thesis states the set is synthetic |
+| Ukrainian declension breaks issuer matching | Medium | Medium | stem-insensitive similarity, issuer list in nominative and genitive, aliases |
+| Demo server memory with `ocr` next to ClamAV and Elasticsearch | Medium | Medium | 768 MB limit, one job at a time, `app.ocr.enabled` false as the switch |
+| Gate time grows with the engine image | Medium | Low | one real-engine IT, image layers cached; the benchmark outside the gate |
+| Running past the defense (~2026-12-15) | High | Low | the defense minimum is done; 3.2.1-3.2.3 are shown as a working pipeline |
+
+## 12. Definition of Done
+
+- `.\tools\gate.ps1` green, including the `ocr/` project: unit, IT, FT, JaCoCo ≥ 85 %, Checkstyle, PMD and
+  SpotBugs at 0, frontend lint and tests; Playwright for 3.2.4.
+- Benchmark go recorded in §10 (3.2.1) and the field accuracy (3.2.3); the private run on real certificates
+  recorded as aggregates.
+- Screenshots at 360 and 1280 px, light and dark, Ukrainian and English, for the filled form.
+- The manual steps of each story run and recorded in §10.
+- Docs updated in the story that changes them: ADR-025 and the ADR-022 addendum (3.2.1), `openapi.yml`
+  (`x-status: implemented`), `DATA_DICTIONARY.md` §2.3 and the new table, `state-machine-document.puml` and a new
+  `sequence-document-processing.puml`, `THREAT_MODEL.md` (OCR component), `PRIVACY_IMPACT.md` (in-house reading,
+  no processor), the export format note, `CHANGELOG.md [Unreleased]`, the epic tracker and `BACKLOG.md`.

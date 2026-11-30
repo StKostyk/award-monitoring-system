@@ -61,7 +61,7 @@ Feature 2.5 (awards of people without an account) planned 2026-11-16: [feature-2
 | 2.5.6 | Normalise imported text to NFC | 2 | ✅ Done | SCRUM-160 | [#444](https://github.com/StKostyk/award-monitoring-system/issues/444) |
 
 ### Epic 3 — Document Processing (Jira epic SCRUM-34)
-Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload only in this delivery; OCR and confidence scoring (US-006, US-007) are deferred until after Epic 8. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11.
+Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload only in this delivery; OCR and confidence scoring (US-006, US-007) are deferred until after Epic 8. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11. OCR returned 2026-11-30: Feature 3.2 PRD approved (23 points, sprints 12 and 13, Tesseract in its own container): [feature-3.2-ocr-parsing.md](../features/epic-03/feature-3.2-ocr-parsing.md); Feature 3.3 follows.
 
 | ID | Story | Points | Status | Jira | Issue |
 |----|-------|--------|--------|------|-------|
@@ -74,6 +74,11 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.1.4 | CI fixes after SCRUM-37 | 1 | ✅ Done (Sprint 4) | SCRUM-44 | [#133](https://github.com/StKostyk/award-monitoring-system/issues/133) |
 | 3.1.5 | Fixes and refactor sweep from the Feature 3.1 validation | 3 | ✅ Done (Sprint 4) | SCRUM-45 | [#135](https://github.com/StKostyk/award-monitoring-system/issues/135) |
 | 3.1.6 | CI fixes: nginx proxy snippet and Kyiv dates | 1 | ✅ Done (Sprint 4) | SCRUM-46 | [#140](https://github.com/StKostyk/award-monitoring-system/issues/140) |
+| 3.2.1 | OCR engine container and the synthetic benchmark | 5 | Sprint 12 | SCRUM-205 | [#571](https://github.com/StKostyk/award-monitoring-system/issues/571) |
+| 3.2.2 | Document processing after upload | 5 | Sprint 12 | SCRUM-206 | [#572](https://github.com/StKostyk/award-monitoring-system/issues/572) |
+| 3.2.3 | Field extraction with confidence | 5 | Sprint 12 | SCRUM-207 | [#573](https://github.com/StKostyk/award-monitoring-system/issues/573) |
+| 3.2.4 | Suggestions in the award form | 5 | Sprint 13 | SCRUM-208 | [#574](https://github.com/StKostyk/award-monitoring-system/issues/574) |
+| 3.2.5 | Corrections and learned issuer aliases | 3 | Sprint 13 | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
