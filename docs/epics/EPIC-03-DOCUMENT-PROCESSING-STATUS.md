@@ -12,14 +12,14 @@
 |---------|--------|---------|------|
 | 3.0 Production configuration (deployment preparation) | Done (3.0.1–3.0.4) | 2026-10-02 | 2026-10-04 |
 | 3.1 Document Upload & Storage | Validated 2026-10-05, passed with notes; fixes merged in 3.1.5, manual run pending ([feature-3.1](../features/epic-03/feature-3.1-document-upload-storage.md) §12) | 2026-10-02 | 2026-10-05 |
-| 3.2 OCR & Intelligent Parsing | PRD approved 2026-11-30: 5 stories, 23 points, sprints 12 and 13 ([feature-3.2](../features/epic-03/feature-3.2-ocr-parsing.md)) | 2026-11-30 | |
+| 3.2 OCR & Intelligent Parsing | Done 2026-11-30, passed with notes: 7 stories (2 fixes from the validation), 27 points; AC-3.5 no-go (64 % against 70 %) carried into 3.3 ([feature-3.2](../features/epic-03/feature-3.2-ocr-parsing.md)) | 2026-11-30 | 2026-11-30 |
 | 3.3 Confidence Scoring & Manual Review | Deferred (see decisions) | | |
 
 ## Current focus
 
 Epic kickoff 2026-10-02. Story 3.0.1 (production configuration, ADR-021) is done. Feature 3.1 (stories 3.1.1–3.1.5) is merged and validated; the documentation was synced with the code on 2026-10-05.
 
-OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-209) starts with 3.2.1, the engine container and the synthetic benchmark, which ends with a go/no-go before the processing stories. Feature 3.3 is planned after 3.2. The epic closes after the manual run of PRD §9 on 2026-10-11.
+OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Next: Feature 3.3, preprocessing (deskew, denoise) and the stamped-scan title, against the same benchmark. The epic closes after the manual run of PRD §9 on 2026-10-11.
 
 ## Scope
 
@@ -49,7 +49,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10b | 3.2.2 Document processing after upload | 3.2 | 5 | SCRUM-206 | #572 | no | Done |
 | 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | Done |
 | 10f | 3.2.6 Stamped skewed scans read as empty text | 3.2 | 2 | SCRUM-210 | #584 | no | Done |
-| 10g | 3.2.7 Issuer alias votes keyed on the recognised text | 3.2 | 2 | SCRUM-211 | #587 | no | In review |
+| 10g | 3.2.7 Issuer alias votes keyed on the recognised text | 3.2 | 2 | SCRUM-211 | #587 | no | Done |
 
 Total: 34 points, sprints 3–4.
 
@@ -57,6 +57,7 @@ Total: 34 points, sprints 3–4.
 
 | Date | Decision | Rationale | Reference |
 |------|----------|-----------|-----------|
+| 2026-11-30 | Feature 3.2 closed with AC-3.5 as a recorded no-go (field share 64 % against 70 %; stamped scans 42 %) instead of holding the feature; D4 accepted on the E2E test | The pipeline, fallback to manual entry and learning work end to end; the accuracy gap is preprocessing, which is Feature 3.3's scope | 3.2 PRD §10, §Validation |
 | 2026-11-30 | Feature 3.2 PRD approved: Tesseract 5 (`ukr+eng`) in its own container on an internal network, behind an `OcrEngine` port; processing of certificates and diplomas after the commit through the event registry; new status `SKIPPED`; threshold 0.7; rule-based fields with confidence; learning as issuer aliases with a two-owner rule; synthetic benchmark with a go/no-go in 3.2.1, real certificates in a private run recorded as aggregates | Free and self-hosted, no new processor of personal data; ADR-022 criteria 1 and 2 met; a cloud OCR or PaddleOCR stays an adapter if photos miss the target | 3.2 PRD §7 D1-D9 |
 | 2026-10-02 | Epic 3 delivers Feature 3.1 only; Features 3.2 and 3.3 are deferred until after Epic 8 and re-planned then (engine choice: a self-hosted OCR such as Tesseract or a cloud service) | Agreed delivery order "Epic 3 upload only, OCR later"; a paid OCR service conflicts with the no-spend constraint until the server is rented | Delivery plan, ADR-021 |
 | 2026-10-02 | Story 3.0.1 (production configuration) belongs to this epic as Feature 3.0 | Deployment preparation was started after Epic 2; it has no feature of its own | ADR-021 |
