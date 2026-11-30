@@ -1774,9 +1774,8 @@ paths:
     get:
       tags: [Documents]
       summary: Read what OCR found in a document
-      x-status: planned
       description: >
-        Planned in 3.2.2 (status) and 3.2.3 (fields). The processing state and the fields read from a certificate
+        Fields from 3.2.3; until then `fields` is empty. The processing state and the fields read from a certificate
         or diploma of an award the caller may read (same rule as the list). While `PENDING` or `PROCESSING` the
         answer has the status and no fields; the recognised text is never returned (it is in the owner's export
         only). The award form polls it after an upload (3.2.4) (`award:read:own`).
@@ -4510,14 +4509,14 @@ components:
 
     PersonalDataExport:
       type: object
-      description: GDPR Article 20 export, format version 1.9; every section is present, possibly empty
+      description: GDPR Article 20 export, format version 1.10; every section is present, possibly empty
       required: [export_metadata, personal_data, roles, delegations, awards, award_versions, documents,
                  review_decisions, decisions_made, consent_history, legal_holds, erasure_requests, devices, activity_log,
                  notifications, notification_preferences, dashboard_preferences]
       properties:
         export_metadata:
           type: object
-          description: '`export_date` (instant), `user_id`, `format_version` (`1.9`), `gdpr_article`'
+          description: '`export_date` (instant), `user_id`, `format_version` (`1.10`), `gdpr_article`'
         personal_data:
           type: object
           description: |
@@ -4557,10 +4556,11 @@ components:
           type: array
           description: |
             Metadata of the documents of those awards: `document_id`, `award_id`, `file_name`, `file_type`,
-            `mime_type`, `file_size`, `uploaded_at`, `api_path`
-            Planned for 1.10 (3.2.2): `processing_status`, `processed_at` and `parsed_metadata` (extracted fields,
-            recognised text, outcome at submission), and a new section `ocr_alias_votes`
-            `{field, recognised, value, created_at}` (3.2.5)
+            `mime_type`, `file_size`, `uploaded_at`, `api_path`, `shown_to_colleagues`, and since 1.10
+            `processing_status`, `processed_at` and `parsed_metadata` (engine, source, attempts, pages, time,
+            recognised text, extracted fields; null for a document never read). Planned (3.2.5): `outcome` at
+            submission in `parsed_metadata` and a new section `ocr_alias_votes` `{field, recognised, value,
+            created_at}`
           items:
             type: object
         review_decisions:
@@ -7078,7 +7078,8 @@ components:
     # Document
     Document:
       type: object
-      required: [id, awardId, fileName, type, mimeType, size, uploadedAt, uploadedBy, shownToColleagues]
+      required: [id, awardId, fileName, type, mimeType, size, uploadedAt, uploadedBy, shownToColleagues,
+                 processing]
       properties:
         id:
           type: integer
@@ -7119,7 +7120,7 @@ components:
 
     DocumentProcessing:
       type: object
-      description: Planned in 3.2.2; required in `Document` once implemented
+      description: Where the reading of the document by the OCR engine stands (Feature 3.2)
       required: [status]
       properties:
         status:
@@ -7134,13 +7135,14 @@ components:
       enum: [PENDING, PROCESSING, COMPLETED, MANUAL_REVIEW, FAILED, SKIPPED, VERIFIED]
       description: >
         `PENDING` will be read, `PROCESSING` being read, `COMPLETED` every main field at confidence 0.7 or more,
-        `MANUAL_REVIEW` a main field below 0.7 or missing, `FAILED` unreadable or the engine unavailable after
+        `MANUAL_REVIEW` a main field below 0.7 or missing (until 3.2.3: the reading's confidence below 0.7),
+        `FAILED` unreadable or the engine unavailable after
         three attempts, `SKIPPED` not read (type other than `CERTIFICATE` or `DIPLOMA`, uploaded before 3.2, or
         OCR switched off), `VERIFIED` checked by a reviewer (Feature 3.3)
 
     DocumentExtraction:
       type: object
-      description: Planned in 3.2.2 (status) and 3.2.3 (fields)
+      description: The reading of a document without its text; `fields` is empty until 3.2.3
       required: [documentId, status, fields]
       properties:
         documentId:
@@ -7157,7 +7159,9 @@ components:
           minimum: 0
           maximum: 1
           nullable: true
-          description: The lowest confidence of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing)
+          description: >
+            The lowest confidence of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing; until
+            3.2.3 the confidence of the reading); null before the reading finished
         source:
           type: string
           enum: [OCR, TEXT_LAYER]

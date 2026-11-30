@@ -160,6 +160,11 @@ app:
   workflow:
     review-working-days: ${APP_REVIEW_WORKING_DAYS:3}
     overdue-cron: ${APP_WORKFLOW_OVERDUE_CRON:0 5 * * * *}
+  # Reading of certificates by the OCR engine (Feature 3.2, ADR-025); Compose switches it on for the app container
+  ocr:
+    enabled: ${APP_OCR_ENABLED:false}
+    url: ${APP_OCR_URL:http://localhost:8090}
+    max-attempts: ${APP_OCR_MAX_ATTEMPTS:3}
   documents:
     bucket: ${STORAGE_BUCKET:award-documents}
     max-file-size: 10MB
@@ -295,6 +300,9 @@ management:
       show-details: when_authorized
       probes:
         enabled: true
+      # DEGRADED (the OCR engine unreachable) ranks below UP: uploads keep working, so the application stays UP
+      status:
+        order: down, out-of-service, up, degraded, unknown
       group:
         liveness:
           include: livenessState,ping

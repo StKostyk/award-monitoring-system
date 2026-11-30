@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,7 +22,6 @@ import ua.edu.chnu.awards.document.dto.DocumentResponse;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentFormat;
 import ua.edu.chnu.awards.document.entity.DocumentType;
-import ua.edu.chnu.awards.document.event.ObjectStored;
 import ua.edu.chnu.awards.document.repository.DocumentRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -32,7 +30,8 @@ import lombok.RequiredArgsConstructor;
  * Attaches files to the caller's drafts. The content is scanned for malware, checked and written to the storage
  * outside any database transaction, so a slow scanner or storage holds no connection or lock; the row is then
  * inserted in a short transaction under the award's row lock, which uploads, deletions and the submission of one
- * award share. The object is removed again when that transaction rolls back.
+ * award share. The object is removed again when that transaction rolls back. Certificates and diplomas are queued
+ * for reading ({@link UploadEvents}, the event is delivered after the commit); other documents are skipped.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,7 +48,7 @@ public class DocumentUpload {
     private final DocumentContent content;
     private final ObjectStorage storage;
     private final DocumentProperties properties;
-    private final ApplicationEventPublisher events;
+    private final UploadEvents uploadEvents;
     private final TransactionTemplate transactions;
     private final MalwareScreening malware;
     private final UploadLimits limits;
@@ -89,11 +88,11 @@ public class DocumentUpload {
         String key = KEY_PREFIX + awardId + "/" + UUID.randomUUID();
         storage.put(key, file, file.getSize(), accepted.format().mimeType());
         return transactions.execute(status -> {
-            events.publishEvent(new ObjectStored(key));
+            uploadEvents.objectStored(key);
             Award award = ownership.lockedDraft(awardId);
             checkRoom(awardId, accepted.checksum());
             limits.checkQuotaLocked(ownerId, file.getSize());
-            return DocumentResponse.of(documents.saveAndFlush(Document.builder()
+            Document saved = documents.saveAndFlush(Document.builder()
                 .award(award)
                 .fileName(accepted.fileName())
                 .format(accepted.format())
@@ -105,7 +104,10 @@ public class DocumentUpload {
                 .type(type)
                 .description(accepted.description())
                 .uploadedBy(award.getOwner())
-                .build()));
+                .processingStatus(uploadEvents.initialStatus(type))
+                .build());
+            uploadEvents.queue(saved);
+            return DocumentResponse.of(saved);
         });
     }
 

@@ -71,11 +71,7 @@ class DocumentUploadTest {
     private final UploadLimits limits = mock(UploadLimits.class);
     private final DocumentProperties properties = new DocumentProperties("award-documents",
         DataSize.ofMegabytes(10), DOCUMENT_LIMIT, null, DataSize.ofMegabytes(50), UPLOAD_RATE, null, null);
-    private final DocumentUpload upload = new DocumentUpload(documents,
-        new AwardOwnership(awards, mock(UserAccounts.class), mock(OrganizationLookup.class), access,
-            mock(ManagedOwners.class)),
-        new DocumentContent(), storage, properties,
-        events, new TransactionTemplate(mock(PlatformTransactionManager.class)), malware, limits, access);
+    private final DocumentUpload upload = upload(true);
     private final Organization department = TestUsers.organization(64L, OrganizationType.DEPARTMENT);
     private final User owner = TestUsers.person(OWNER_ID, "owner@chnu.edu.ua", department);
 
@@ -116,6 +112,7 @@ class DocumentUploadTest {
         assertThat(response.size()).isEqualTo(PDF.length);
         assertThat(response.description()).isEqualTo("Скан диплома");
         assertThat(response.uploadedBy().id()).isEqualTo(OWNER_ID);
+        assertThat(response.processing().status()).hasToString("PENDING");
     }
 
     @Test
@@ -252,5 +249,13 @@ class DocumentUploadTest {
 
     private static void assertProblem(Runnable call, String type) {
         assertThatThrownBy(call::run).hasFieldOrPropertyWithValue(TYPE, type);
+    }
+
+    private DocumentUpload upload(boolean reading) {
+        return new DocumentUpload(documents,
+            new AwardOwnership(awards, mock(UserAccounts.class), mock(OrganizationLookup.class), access,
+                mock(ManagedOwners.class)),
+            new DocumentContent(), storage, properties, OcrPropertiesHelper.uploadEvents(events, reading),
+            new TransactionTemplate(mock(PlatformTransactionManager.class)), malware, limits, access);
     }
 }

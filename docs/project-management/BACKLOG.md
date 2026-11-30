@@ -74,8 +74,8 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.1.4 | CI fixes after SCRUM-37 | 1 | ✅ Done (Sprint 4) | SCRUM-44 | [#133](https://github.com/StKostyk/award-monitoring-system/issues/133) |
 | 3.1.5 | Fixes and refactor sweep from the Feature 3.1 validation | 3 | ✅ Done (Sprint 4) | SCRUM-45 | [#135](https://github.com/StKostyk/award-monitoring-system/issues/135) |
 | 3.1.6 | CI fixes: nginx proxy snippet and Kyiv dates | 1 | ✅ Done (Sprint 4) | SCRUM-46 | [#140](https://github.com/StKostyk/award-monitoring-system/issues/140) |
-| 3.2.1 | OCR engine container and the synthetic benchmark | 5 | 👀 In review (Sprint 12) | SCRUM-205 | [#571](https://github.com/StKostyk/award-monitoring-system/issues/571) |
-| 3.2.2 | Document processing after upload | 5 | Sprint 12 | SCRUM-206 | [#572](https://github.com/StKostyk/award-monitoring-system/issues/572) |
+| 3.2.1 | OCR engine container and the synthetic benchmark | 5 | ✅ Done | SCRUM-205 | [#571](https://github.com/StKostyk/award-monitoring-system/issues/571) |
+| 3.2.2 | Document processing after upload | 5 | 👀 In review (Sprint 12) | SCRUM-206 | [#572](https://github.com/StKostyk/award-monitoring-system/issues/572) |
 | 3.2.3 | Field extraction with confidence | 5 | Sprint 12 | SCRUM-207 | [#573](https://github.com/StKostyk/award-monitoring-system/issues/573) |
 | 3.2.4 | Suggestions in the award form | 5 | Sprint 13 | SCRUM-208 | [#574](https://github.com/StKostyk/award-monitoring-system/issues/574) |
 | 3.2.5 | Corrections and learned issuer aliases | 3 | Sprint 13 | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |

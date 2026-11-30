@@ -261,10 +261,14 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
      * @param uploadedAt upload moment
      * @param apiPath    where the file can be downloaded
      * @param shownToColleagues whether the owner shows it to colleagues while the award is shared
+     * @param processingStatus  where the reading by the OCR engine stands
+     * @param processedAt       when the reading finished, null before
+     * @param parsedMetadata    the reading as stored (recognised text, extracted fields), written as it is
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record DocumentEntry(long documentId, Long awardId, String fileName, String fileType, String mimeType,
-                                long fileSize, Instant uploadedAt, String apiPath, boolean shownToColleagues) {
+                                long fileSize, Instant uploadedAt, String apiPath, boolean shownToColleagues,
+                                String processingStatus, Instant processedAt, @JsonRawValue String parsedMetadata) {
     }
 
     /**

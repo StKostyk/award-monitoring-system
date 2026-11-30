@@ -45,7 +45,10 @@ PDFs with native libraries.
   `app`, no published port and no storage credentials. The backend sends the file bytes; the engine never reaches
   MinIO, the database or the internet.
 - **The backend talks to an `OcrEngine` port** (3.2.2) with the adapter `HttpOcrEngine`; a second engine
-  (PaddleOCR, a cloud service) would be another adapter.
+  (PaddleOCR, a cloud service) would be another adapter. `DocumentProcessing` reads a queued document from an
+  `@Async @TransactionalEventListener` recorded in the event registry, with the engine call outside any
+  transaction; the actuator component `ocr` reports `DEGRADED` (ranked below `UP`) while the engine is unreachable,
+  so the application stays `UP` and uploads keep working.
 
 ### Internal API (not in `openapi.yml`)
 

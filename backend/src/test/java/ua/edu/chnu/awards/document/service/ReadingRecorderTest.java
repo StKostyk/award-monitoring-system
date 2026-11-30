@@ -1,0 +1,110 @@
+package ua.edu.chnu.awards.document.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import ua.edu.chnu.awards.document.entity.Document;
+import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
+import ua.edu.chnu.awards.document.repository.DocumentRepository;
+
+class ReadingRecorderTest {
+
+    private static final long DOCUMENT_ID = 7L;
+    private static final int TEXT_LIMIT = 20_000;
+    private static final Instant NOW = Instant.parse("2026-11-30T10:00:00Z");
+
+    private final DocumentRepository documents = mock(DocumentRepository.class);
+    private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
+        Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @Test
+    void ac2_2_anAttemptMovesTheDocumentToProcessingAndCountsTheAttempts() {
+        Document document = document(DocumentProcessingStatus.PENDING);
+
+        ReadingRecorder.Attempt first = recorder.begin(DOCUMENT_ID).orElseThrow();
+        ReadingRecorder.Attempt second = recorder.begin(DOCUMENT_ID).orElseThrow();
+
+        assertThat(first.number()).isEqualTo(1);
+        assertThat(second.number()).isEqualTo(2);
+        assertThat(second.storageKey()).isEqualTo("awards/5/key");
+        assertThat(document.getProcessingStatus()).isEqualTo(DocumentProcessingStatus.PROCESSING);
+        assertThat(document.getParsedMetadata()).containsEntry(ReadingRecorder.ATTEMPTS, 2);
+    }
+
+    @Test
+    void ac2_5_ac2_6_aDocumentReadSkippedOrGoneStartsNoAttempt() {
+        document(DocumentProcessingStatus.COMPLETED);
+        assertThat(recorder.begin(DOCUMENT_ID)).isEmpty();
+        document(DocumentProcessingStatus.SKIPPED);
+        assertThat(recorder.begin(DOCUMENT_ID)).isEmpty();
+        when(documents.findById(DOCUMENT_ID)).thenReturn(Optional.empty());
+        assertThat(recorder.begin(DOCUMENT_ID)).isEmpty();
+    }
+
+    @Test
+    void ac2_2_aReadingAtTheThresholdCompletesWithItsMetadataAndBelowItNeedsReview() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        assertThat(recorder.succeed(attempt(2), reading(0.7, "текст"))).contains(DocumentProcessingStatus.COMPLETED);
+        assertThat(document.getConfidenceScore()).isEqualByComparingTo("0.7");
+        assertThat(document.getProcessedAt()).isEqualTo(NOW);
+        assertThat(document.getParsedMetadata()).containsEntry("source", "OCR").containsEntry("text", "текст")
+            .containsEntry(ReadingRecorder.ATTEMPTS, 2).containsEntry("pages", 1).containsEntry("fields", Map.of())
+            .containsKey("engine");
+
+        Document low = document(DocumentProcessingStatus.PROCESSING);
+        assertThat(recorder.succeed(attempt(1), reading(0.6999, "x"))).contains(DocumentProcessingStatus.MANUAL_REVIEW);
+        assertThat(low.getConfidenceScore()).isEqualByComparingTo(new BigDecimal("0.6999"));
+    }
+
+    @Test
+    void theTextIsCutAtTheLimitAndTheConfidenceKeptBetweenZeroAndOne() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        recorder.succeed(attempt(1), reading(1.2, "я".repeat(TEXT_LIMIT + 5)));
+
+        assertThat((String) document.getParsedMetadata().get("text")).hasSize(TEXT_LIMIT);
+        assertThat(document.getConfidenceScore()).isEqualByComparingTo(BigDecimal.ONE);
+    }
+
+    @Test
+    void ac2_4_aFailureIsStoredWithTheErrorAndNothingIsStoredForAGoneDocument() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        assertThat(recorder.fail(attempt(3), "unavailable")).isTrue();
+        assertThat(document.getProcessingStatus()).isEqualTo(DocumentProcessingStatus.FAILED);
+        assertThat(document.getParsedMetadata()).containsEntry("error", "unavailable");
+        assertThat(document.getConfidenceScore()).isNull();
+
+        when(documents.findById(DOCUMENT_ID)).thenReturn(Optional.empty());
+        assertThat(recorder.fail(attempt(1), "unreadable")).isFalse();
+        assertThat(recorder.succeed(attempt(1), reading(0.9, "x"))).isEmpty();
+    }
+
+    private Document document(DocumentProcessingStatus status) {
+        Document document = Document.builder().storageKey("awards/5/key").mimeType("application/pdf")
+            .processingStatus(status).build();
+        ReflectionTestUtils.setField(document, "id", DOCUMENT_ID);
+        when(documents.findById(DOCUMENT_ID)).thenReturn(Optional.of(document));
+        return document;
+    }
+
+    private static ReadingRecorder.Attempt attempt(int number) {
+        return new ReadingRecorder.Attempt(DOCUMENT_ID, "awards/5/key", "application/pdf", number);
+    }
+
+    private static OcrReading reading(double confidence, String text) {
+        return new OcrReading("OCR", text, confidence, 1, 900, Map.of("name", "tesseract"));
+    }
+}

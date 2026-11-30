@@ -104,8 +104,9 @@ preprocessing or the second engine is planned before 3.2.2.
 - **AC-2.8** (Personal data) Given processed documents, when the owner downloads `GET /users/me/export`, then each
   document carries its status, extracted fields and recognised text (format 1.10); the text is never in another API
   answer and is erased with the document.
-- **AC-2.9** (Health) Given the engine down, when `/actuator/health` is read, then the `ocr` component is `DOWN` and
-  the application stays `UP` (uploads keep working).
+- **AC-2.9** (Health) Given the engine down, when `/actuator/health` is read, then the `ocr` component is `DEGRADED`
+  (a status ranked below `UP`; a `DOWN` component would take the application down) and the application stays `UP`
+  (uploads keep working).
 
 ### 3.2.3 Field extraction with confidence (SCRUM-207)
 
@@ -308,7 +309,7 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
 7. On the draft of step 4 change the issuer, save, submit. Expected: `outcome` with `CORRECTED` for the issuer;
    one `ocr_alias_votes` row. A new draft with the same certificate suggests the corrected issuer. (AC-5.1-5.3)
 8. `docker stop award-ocr`, upload a certificate on a new draft. Expected: upload 201 at once, form says «Не
-   вдалося розпізнати документ…» after 90 s; `/actuator/health` `ocr` DOWN, app UP; `docker start award-ocr`;
+   вдалося розпізнати документ…» after 90 s; `/actuator/health` `ocr` DEGRADED, app UP; `docker start award-ocr`;
    after the retry the status is `COMPLETED`; reopening the form after a save fills nothing. (AC-2.4, AC-2.9,
    AC-4.3, AC-4.4)
 9. Upload a `SUPPORTING_DOCUMENT`. Expected: `SKIPPED`, no polling request in DevTools. (AC-2.3)
