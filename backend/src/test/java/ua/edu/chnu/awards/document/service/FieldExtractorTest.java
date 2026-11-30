@@ -167,6 +167,8 @@ class FieldExtractorTest {
 
         assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(REGION);
         assertThat(fields.get(FieldExtractor.ISSUER).confidence()).isEqualTo(0.9, within(1e-9));
+        assertThat(SimilarityUtils.normalise(fields.get(FieldExtractor.ISSUER).recognised()))
+            .isEqualTo("спілка любителів шахів");
         assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Грамота");
     }
 

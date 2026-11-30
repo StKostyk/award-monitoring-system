@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import ua.edu.chnu.awards.award.entity.Award;
@@ -85,6 +86,24 @@ class ReadingRecorderTest {
         assertThat(recorder.succeed(attempt(1), reading(0.6999, CERTIFICATE)))
             .contains(DocumentProcessingStatus.MANUAL_REVIEW);
         assertThat(low.getConfidenceScore()).isEqualByComparingTo(new BigDecimal("0.6999"));
+    }
+
+    @Test
+    void ac71_anIssuerFromALearnedAliasKeepsTheSuggestionItReplaced() {
+        IssuerAliases aliases = mock(IssuerAliases.class);
+        when(aliases.lookup(ArgumentMatchers.eq(OWNER_ID), ArgumentMatchers.anyString()))
+            .thenReturn(Optional.of(new IssuerAliases.Alias("Шаховий клуб", true)));
+        ReadingRecorder learning = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
+            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), clock);
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        learning.succeed(attempt(1), reading(0.9, CERTIFICATE));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
+        assertThat(fields.get(FieldExtractor.ISSUER)).isEqualTo(Map.of("value", "Шаховий клуб", "confidence", 0.9,
+            CorrectionRecorder.RECOGNISED, "Міністерство освіти і науки України"));
+        assertThat(fields.get(FieldExtractor.DATE)).isEqualTo(Map.of("value", "2024-03-15", "confidence", 0.9));
     }
 
     @Test

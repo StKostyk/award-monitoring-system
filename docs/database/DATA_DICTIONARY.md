@@ -543,7 +543,7 @@ The minimum approval level is the lowest role that may give the final approval; 
 }
 ```
 
-`text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`; a field not found is absent.
+`text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`, the awarding organisation with `recognised` when a learned alias replaced the suggestion (the key its votes use, 3.2.7); a field not found is absent.
 While an attempt runs only `attempts` is set; a failure stores `attempts` and `error` (the engine's code,
 `unavailable` or `content-missing`). `outcome` (3.2.5) is added when the award is submitted, once per document:
 per suggested field `ACCEPTED` (submitted value equal to the suggestion after NFC and whitespace normalisation),
@@ -617,7 +617,8 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 **Business Rules**:
 - One vote per owner and recognised text (`uk_ocr_alias_votes_field_recognised_user`); a newer correction replaces the value and `created_at` (`insert ... on conflict do update`), the latest wins
 - A later reading applies the owner's own vote at once; another owner's value applies once at least two owners voted for it (the value with most owners, then the newest) and only when it names a known issuer (`ocr/issuers.txt` or an active unit), suggested by the canonical name. The suggestion then has rule certainty 1.0
-- `recognised` is the stored suggestion (the canonical name of a known issuer, the header line as read otherwise) after `SimilarityUtils.normalise` (NFC, lower case, one apostrophe, no quotes, single spaces)
+- `recognised` is the stored suggestion (the canonical name of a known issuer, the header line as read otherwise) after `SimilarityUtils.normalise` (NFC, lower case, one apostrophe, no quotes, single spaces); when a learned alias produced the suggestion, the suggestion it replaced (`recognised` in the stored field), so a correction of the alias replaces that vote (3.2.7)
+- `value` is the submitted awarding organisation in NFC with single spaces (V058 normalised the earlier rows); only the first uploaded certificate of an award with an issuer suggestion votes
 - Only the awarding organisation is voted on; titles, dates and names never are
 - Not audited (no trigger): the submission that caused it is audited
 - Personal data: part of the export (`ocr_alias_votes` since format 1.10) and deleted by the erasure (`DocumentErasure`, order 35, count `aliasVotesDeleted`); the account row is anonymised, not deleted, so the cascade does not apply there

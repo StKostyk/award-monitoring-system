@@ -26,6 +26,8 @@ public class CorrectionRecorder {
 
     /** Key of the outcome in {@code parsed_metadata}. */
     public static final String OUTCOME = "outcome";
+    /** Key of the suggestion a learned alias replaced, inside a stored field. */
+    public static final String RECOGNISED = "recognised";
 
     private static final Pattern SPACES = Pattern.compile("\\s+");
 
@@ -39,16 +41,21 @@ public class CorrectionRecorder {
      */
     public void record(Award award) {
         Map<String, String> submitted = submitted(award);
+        boolean voterFound = false;
         for (Document document : documents.findByAwardIdOrderByUploadedAtAscIdAsc(award.getId())) {
             Map<String, Object> metadata = document.getParsedMetadata();
-            if (!metadata.containsKey(OUTCOME) && metadata.get("fields") instanceof Map<?, ?> fields
-                && !fields.isEmpty()) {
-                document.addToMetadata(OUTCOME, outcome(fields, submitted, award.getOwner().getId()));
+            if (metadata.get("fields") instanceof Map<?, ?> fields && !fields.isEmpty()) {
+                boolean voter = !voterFound && fields.containsKey(FieldExtractor.ISSUER);
+                voterFound |= voter;
+                if (!metadata.containsKey(OUTCOME)) {
+                    Long voterId = voter ? award.getOwner().getId() : null;
+                    document.addToMetadata(OUTCOME, outcome(fields, submitted, voterId));
+                }
             }
         }
     }
 
-    private Map<String, String> outcome(Map<?, ?> fields, Map<String, String> submitted, long ownerId) {
+    private Map<String, String> outcome(Map<?, ?> fields, Map<String, String> submitted, Long voterId) {
         Map<String, String> outcome = new LinkedHashMap<>();
         fields.forEach((key, field) -> {
             if (submitted.containsKey(key) && field instanceof Map<?, ?> suggestion
@@ -56,8 +63,9 @@ public class CorrectionRecorder {
                 String name = key.toString();
                 FieldOutcome result = compare(value, submitted.get(name));
                 outcome.put(name, result.name());
-                if (result == FieldOutcome.CORRECTED && FieldExtractor.ISSUER.equals(name)) {
-                    aliases.vote(ownerId, SimilarityUtils.normalise(value), submitted.get(name).strip());
+                if (result == FieldOutcome.CORRECTED && FieldExtractor.ISSUER.equals(name) && voterId != null) {
+                    String recognised = suggestion.get(RECOGNISED) instanceof String text ? text : value;
+                    aliases.vote(voterId, SimilarityUtils.normalise(recognised), comparable(submitted.get(name)));
                 }
             }
         });

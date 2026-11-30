@@ -2,7 +2,7 @@
 
 > **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
 > **Sprint**: 12 to 13 (2026-11-30 to 2026-12-13) · **Points**: 23
-> **Status**: Approved 2026-11-30
+> **Status**: Validated 2026-11-30 with fix story 3.2.7, pending it and the manual run of §10
 > **Author**: Stefan Kostyk
 > **Governing docs**: roadmap § Feature 3.2, US-006 (accuracy target, < 30 s, fallback to manual entry, "learns
 > from corrections"), ADR-022 (extraction criteria 1 and 2, step 3), ADR-006 addendum 2026-10-09 (event
@@ -54,6 +54,7 @@ plain form.
 | 3.2.4 | Suggestions in the award form | 5 | no | 3.2.3 |
 | 3.2.5 | Corrections and learned issuer aliases | 3 | no | 3.2.4 |
 | 3.2.6 | Stamped skewed scans read as empty text (fix from the manual run) | 2 | no | 3.2.1 |
+| 3.2.7 | Issuer alias votes keyed on the recognised text (fix from the validation) | 2 | no | 3.2.5 |
 
 Order 3.2.1 → 3.2.5. 3.2.1 ends with a go/no-go (AC-1.5): on no-go the feature stops after 3.2.1 and the
 preprocessing or the second engine is planned before 3.2.2.
@@ -207,6 +208,21 @@ and its automatic layout (psm 3) finds no text block ("Empty page"), so the engi
   stays `MANUAL_REVIEW` and better reads of such scans need deskew and denoising (Feature 3.3).
 - **AC-6.3** (Bench) `tools/ocr-bench.ps1 -Fields` is rerun and AC-3.5 records the result.
 
+### 3.2.7 Issuer alias votes keyed on the recognised text (SCRUM-211)
+
+Found by the validation of 2026-11-30 (scenario review): the stored issuer suggestion is the alias value once an
+alias applied, the submission compares every read certificate with the one issuer of the award, and the vote value
+is stored as typed.
+
+- **AC-7.1** (Vote keyed on the recognised text) Given a suggestion that came from a learned alias, when the owner
+  corrects it and submits, then the vote is stored under the recognised text, not under the alias value, so the
+  next reading of the same text suggests the latest correction (AC-5.2).
+- **AC-7.2** (One certificate votes) Given two read certificates on one draft, when it is submitted, then only the
+  first uploaded certificate with an issuer suggestion can vote; the others get an outcome without a vote.
+- **AC-7.3** (Normalised vote value) Given two owners who submit the same issuer, one as NFC and one as NFD or with
+  doubled spaces, then both votes hold the same value and the alias is shared after the second vote (AC-5.3).
+- **AC-7.4** (Existing rows) Vote values already stored are normalised by a new migration.
+
 ## 5. Edge cases
 
 | Case | Expected | AC |
@@ -313,7 +329,8 @@ Written in this PRD's PR, `x-status: planned`:
   "text": "ПОЧЕСНА ГРАМОТА …",
   "fields": {
     "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86},
-    "awardingOrganization": {"value": "Міністерство освіти і науки України", "confidence": 0.91},
+    "awardingOrganization": {"value": "Міністерство освіти і науки України", "confidence": 0.91,
+                             "recognised": "Міносвіти"},
     "awardDate": {"value": "2024-03-15", "confidence": 0.78}
   },
   "outcome": {"titleUk": "ACCEPTED", "awardingOrganization": "CORRECTED", "awardDate": "ACCEPTED"}
@@ -396,6 +413,14 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
   Expected: the next read 401 (sessions end on a role change, Feature 1.2), other secretaries of the faculty still
   read it. Account of the owner erased while a document is queued: the event completes without an engine call.
 - Schedules: none added; retries follow the registry interval, no cron, no DST case.
+- D9 (validation) Two certificates from different issuers on one draft, issuer of the first kept, submit. Expected:
+  `select recognised, value from ocr_alias_votes order by created_at desc limit 2` shows no vote for the second
+  certificate. (AC-7.2)
+- D10 (validation) Repeat step 7 on a third draft with the same scan and correct the suggested alias to another
+  issuer. Expected: a fourth draft suggests the latest issuer. (AC-7.1)
+- D11 (validation) Stop Redis (`docker stop award-redis`) while the form polls. Expected: the form ends with the
+  failure notice after 90 s at most, nothing breaks; after `docker start award-redis` a reopened unsaved draft
+  fills.
 
 ### Run 2026-11-30 (3.2.1, steps 1-3)
 
@@ -441,6 +466,14 @@ container stack from develop 0a0061d (ocr enabled), APP_EVENTS_RETRY_INTERVAL an
 | D6 | PASS | second upload of scan.png on award 2853: 409 duplicate-document (documentId 442), still 1 document |
 | Revoked | PASS | secretary.fmi reads extraction of 434 (200); role revoked: same token 401, fresh sign-in 403; secretary2.fmi still 200; role granted back (new role row 2516) |
 
+### Run 2026-11-30 (3.2.6, step 4 with the stamped scan)
+
+Stack from develop 0bab17c (`award-ocr` with the 3.2.6 engine), API through the manual-run helpers. Result: 1 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 4 (stamped scan) | PASS | `lecturer.fmi` draft 2949, `stamped-scan.jpg` as `CERTIFICATE` (document 471): `MANUAL_REVIEW` 0.00 in 7 s; issuer «Чернівецька обласна державна адміністрація» 77 %, description (the thanks line) 96 %, no date; title «Печатка» 77 % from the all-caps fallback (input for Feature 3.3) |
+
 ## 11. Risks
 
 | Risk | Likelihood | Impact | Mitigation |
@@ -464,3 +497,72 @@ container stack from develop 0a0061d (ocr enabled), APP_EVENTS_RETRY_INTERVAL an
   (`x-status: implemented`), `DATA_DICTIONARY.md` §2.3 and the new table, `state-machine-document.puml` and a new
   `sequence-document-processing.puml`, `THREAT_MODEL.md` (OCR component), `PRIVACY_IMPACT.md` (in-house reading,
   no processor), the export format note, `CHANGELOG.md [Unreleased]`, the epic tracker and `BACKLOG.md`.
+
+## Validation
+
+2026-11-30 on `develop` 0bab17c (3.2.1 to 3.2.6 merged). Result: **FAILED**, fix story 3.2.7 (SCRUM-211); the
+feature closes after 3.2.7 and the manual run of §10 (steps 3 and 4 rerun, D9 to D11).
+
+Gates: full gate 1 572 unit and 664 IT/FT, coverage 98.2 % lines, Checkstyle, PMD and SpotBugs 0; `ocr` 52 unit and
+7 IT, 95.6 %; frontend lint, 1 723 tests and the production build pass. E2E: 296 of 299 passed, 3 passed on retry (command centre, keyboard entry, person link); the 3 command-centre
+tests cut short by the serial block reran alone, 4 of 4 pass. The four `award-ocr.spec.ts` tests passed first time.
+
+| AC | Evidence | Result |
+|----|----------|--------|
+| 1.1 | `OcrEngineIT.ac11_png_certificate_is_read_with_words_confidence_and_engine`, `ac11_jpeg_photo_is_read`; `OcrServerTest.ac11_image_answers_200_*`; `ReadersTest.ac11_*` | pass |
+| 1.2 | `OcrEngineIT.ac12_text_layer_pdf_*`, `ac12_scanned_pdf_reads_only_the_first_two_pages`; `ReadersTest.ac12_*` | pass |
+| 1.3 | `OcrEngineIT.ac13_decompression_bomb_*`, `ac13_over_ten_megabytes_*`; `OcrServerTest.ac13_*`; `FormatSnifferTest.ac13_*`; `JobGateTest.ac13_*` | pass |
+| 1.4 | `OcrEngineIT.ac14_container_runs_as_non_root_on_a_read_only_root`; `ComposeConfigTest.ac14_*` (3) | pass |
+| 1.5 | `OcrBenchIT.ac15_synthetic_set_meets_the_go_criteria`; `CerMetricTest.ac15_*`; manual step 3 GO | pass |
+| 2.1 | `DocumentProcessingIT.ac2_1_ac2_2_aCertificateIsReadAfterTheCommitAndItsReadingStored`; `UploadEventsTest.ac2_1_*` | pass |
+| 2.2 | same IT; `DocumentProcessingTest.ac2_2_*`; `ReadingRecorderTest.ac2_2_*`; `HttpOcrEngineTest.ac2_2_*` | pass |
+| 2.3 | `DocumentProcessingIT.ac2_3_otherDocumentsAreSkippedWithoutAnEvent`; `UploadEventsTest.ac2_3_*`; `DocumentFT.ocr_ac2_3_ac2_7_*` | pass |
+| 2.4 | `DocumentProcessingIT.ac2_4_*` (2); `DocumentProcessingTest.ac2_4_*` (3); `HttpOcrEngineTest.ac2_4_*` (2) | pass |
+| 2.5 | `DocumentProcessingTest.ac2_5_ac2_6_*`; `ReadingRecorderTest.ac2_5_ac2_6_*`; manual D2 | pass |
+| 2.6 | `DocumentProcessingIT.ac2_6_aDocumentDeletedBeforeTheRetryCompletesItsEventWithoutAnEngineCall`; `ErasureIT` | pass |
+| 2.7 | `DocumentFT.ocr_ac2_3_ac2_7_documentsShowTheirReadingAndTheExtractionIsForReadersOnly`; `DocumentExtractionResponseTest` | pass |
+| 2.8 | `DocumentProcessingIT.ac2_8_*` (2); `DataExportServiceTest`, `PersonalDataAssemblerTest` | pass |
+| 2.9 | `DocumentProcessingIT.ac2_9_*`; `HttpOcrEngineTest.ac2_9_*`, `ac2_4_ac2_9_*` | pass |
+| 3.1 | `FieldExtractorTest.ac31_*` (4) | pass |
+| 3.2 | `FieldExtractorTest.ac32_*` (3) | pass |
+| 3.3 | `FieldExtractorTest.ac33_*` (4) incl. NFD input | pass |
+| 3.4 | `FieldExtractorTest.ac34_*` (2); `ReadingRecorderTest.ac3_4_*` (2); `HttpOcrEngineTest.ac3_4_*` | pass |
+| 3.5 | `FieldBench.ac35SyntheticFieldsReachTheAccuracyShare` (measures); manual step 3: 64 % against 70 % | **NO-GO**, recorded; preprocessing in Feature 3.3 |
+| 4.1 | e2e `award-ocr.spec.ts` "ac4_1 ac4_2 ac4_5 the form fills the empty fields and marks them"; `award-extraction.spec.ts` ac4_1 (4) | pass |
+| 4.2 | same e2e; `award-form.component.spec.ts` `ac4_2_*` (2) | pass |
+| 4.3 | e2e "ac4_3 a failed reading leaves a plain form with one notice"; `award-extraction.spec.ts` ac4_3 (2) | pass |
+| 4.4 | e2e "ac4_4 a reload fills again until the draft is saved"; `award-extraction.spec.ts` ac4_4 (2) | pass |
+| 4.5 | e2e "ac4_5 the filled form passes axe on a phone in both schemes and languages" | pass |
+| 5.1 | `CorrectionRecorderTest.ac51_*` (2); `DocumentProcessingIT.ac51_ac52_ac53_*` | pass |
+| 5.2 | `CorrectionRecorderTest.ac52_*`; `IssuerAliasesIT.ac52_ac53_*` | **fail**: a correction of an alias-made suggestion votes under the alias value (3.2.7 AC-7.1); a second certificate votes against the first one's issuer (AC-7.2) |
+| 5.3 | `FieldExtractorTest.ac53_*` (4); `IssuerAliasesIT` | **fail**: vote values not normalised, an NFD and an NFC vote never share (AC-7.3) |
+| 5.4 | `ErasureIT`, `DataExportServiceTest`, `PersonalDataAssemblerTest` (`ocr_alias_votes`); manual step 10 | pass |
+| 6.1 | `ReadersTest.ac61_*` (5) | pass |
+| 6.2 | no automated test (the bench sample is generated); engine read 200 `OCR` in 3.6 s; step 4 rerun below (award 2949, document 471) | pass |
+| 6.3 | bench rerun recorded under AC-3.5 | pass |
+
+Edge cases (§5): all covered — rolled-back upload `DocumentProcessingIT.ac2_1_*`; deleted while processing `ac2_6_*`
+and the `award-extraction.spec.ts` "gone" case; submitted before the end: no test (finding 4); two certificates:
+`award-extraction.spec.ts` `ac4_1_fills_only_empty_fields`, server side AC-7.2; restart `DocumentProcessingTest.ac2_5_*`
+and D2; queue full `OcrServerTest.ac13_with_the_queue_full_*`, `HttpOcrEngineTest.ac2_4_busy*`; bomb and long PDF
+`OcrEngineIT.ac13_*`, `ac12_scanned_pdf_*`; NFD `FieldExtractorTest.ac33_matches_a_unit_of_the_university_and_nfd_input`,
+`CorrectionRecorderTest.ac51_*`; future date `ac32_suggests_no_date_after_today_*`; reader not owner `DocumentFT`;
+reading off `UploadEventsTest.ac2_3_*`; one wrong vote `IssuerAliasesIT`.
+
+Security: A01 `GET /documents/{id}/extraction` under `@PreAuthorize(CAN_READ_OWN)` and `AwardOwnership.isReadable`,
+404 for others (`DocumentFT`, step 10); the response carries no `text`. A02 the engine is on the internal `ocr-net`
+without published ports or storage credentials (`ComposeConfigTest`); no secrets added. A03 alias votes through
+bound parameters (`IssuerAliases`), the engine is given raw bytes, formats sniffed and size-capped before decoding
+(`FormatSnifferTest`, bomb test). A07 no change to authentication; a role revoked mid-flow ends the session (§10
+Revoked).
+
+Integration: the stack runs from `docker compose` with `ocr` healthy; V056 and V057 applied by the gate's
+Testcontainers database from empty; `openapi.yml` `/documents/{id}/extraction` matches the controller.
+
+Scenario review (findings): 1 to 3 confirmed and fixed in 3.2.7; D9 to D11 added above. Open, recorded in the epic
+tracker's technical notes: (4) a reading that ends after the submission gets no outcome; (5) D5, D7 and D8 not yet
+run, and no test sends 401 to the poll; (6) a document `PROCESSING` during three restarts uses every attempt and
+ends `FAILED`; (7) reading the extraction is not audited, downloads are; (8) Redis down while polling (D11).
+
+Refactor sweep: 14 findings; applied with 3.2.7: the review mark follows `app.ocr.threshold`, dead
+`IssuerMatcher.Issuer.inTitle()` removed, `FieldBench` on a fixed clock; the rest in the epic tracker.

@@ -14,6 +14,8 @@ import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
 
 class DocumentExtractionResponseTest {
 
+    private static final BigDecimal REVIEW_BELOW = new BigDecimal("0.7");
+
     private static final Instant DONE = Instant.parse("2026-11-30T10:00:00Z");
 
     @Test
@@ -21,7 +23,7 @@ class DocumentExtractionResponseTest {
         Document document = document(DocumentProcessingStatus.PROCESSING);
         document.startReading(Map.of("attempts", 1));
 
-        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document);
+        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document, REVIEW_BELOW);
 
         assertThat(extraction.status()).isEqualTo(DocumentProcessingStatus.PROCESSING);
         assertThat(extraction.confidence()).isNull();
@@ -38,7 +40,7 @@ class DocumentExtractionResponseTest {
                 "awardDate", Map.of("value", "2024-03-15", "confidence", 0.65),
                 "awardingOrganization", Map.of("confidence", 0.5))), DONE);
 
-        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document);
+        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document, REVIEW_BELOW);
 
         assertThat(extraction.processedAt()).isEqualTo(DONE);
         assertThat(extraction.source()).isEqualTo("TEXT_LAYER");

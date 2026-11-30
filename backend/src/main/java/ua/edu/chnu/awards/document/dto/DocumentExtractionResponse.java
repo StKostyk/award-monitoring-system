@@ -22,15 +22,14 @@ import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
 public record DocumentExtractionResponse(long documentId, DocumentProcessingStatus status, Instant processedAt,
                                          BigDecimal confidence, String source, Fields fields) {
 
-    private static final BigDecimal REVIEW_BELOW = new BigDecimal("0.7");
-
     /**
      * The extraction of a document.
      *
-     * @param document the document
+     * @param document    the document
+     * @param reviewBelow the confidence below which a field needs the owner's review
      * @return the response
      */
-    public static DocumentExtractionResponse of(Document document) {
+    public static DocumentExtractionResponse of(Document document, BigDecimal reviewBelow) {
         Map<String, Object> metadata = document.getParsedMetadata();
         boolean read = !document.getProcessingStatus().isDue() && document.getProcessedAt() != null;
         Object source = metadata.get("source");
@@ -38,17 +37,18 @@ public record DocumentExtractionResponse(long documentId, DocumentProcessingStat
         return new DocumentExtractionResponse(document.getId(), document.getProcessingStatus(),
             document.getProcessedAt(), read ? document.getConfidenceScore() : null,
             read && source != null ? source.toString() : null,
-            new Fields(field(fields, "titleUk"), field(fields, "descriptionUk"),
-                field(fields, "awardingOrganization"), field(fields, "awardDate")));
+            new Fields(field(fields, "titleUk", reviewBelow),
+                field(fields, "descriptionUk", reviewBelow),
+                field(fields, "awardingOrganization", reviewBelow), field(fields, "awardDate", reviewBelow)));
     }
 
-    private static Field field(Map<?, ?> fields, String name) {
+    private static Field field(Map<?, ?> fields, String name, BigDecimal reviewBelow) {
         if (!(fields.get(name) instanceof Map<?, ?> field) || field.get("value") == null) {
             return null;
         }
         BigDecimal confidence = field.get("confidence") instanceof Number number
             ? new BigDecimal(number.toString()) : BigDecimal.ZERO;
-        return new Field(field.get("value").toString(), confidence, confidence.compareTo(REVIEW_BELOW) < 0);
+        return new Field(field.get("value").toString(), confidence, confidence.compareTo(reviewBelow) < 0);
     }
 
     /**
@@ -68,7 +68,7 @@ public record DocumentExtractionResponse(long documentId, DocumentProcessingStat
      *
      * @param value       the value
      * @param confidence  0 to 1
-     * @param needsReview true below 0.7
+     * @param needsReview true below the review threshold
      */
     public record Field(String value, BigDecimal confidence, boolean needsReview) {
     }
