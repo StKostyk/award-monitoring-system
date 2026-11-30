@@ -37,7 +37,7 @@ public class PersonalDataQueries {
 
     private static final String DOCUMENTS = """
         select d.document_id, d.award_id, d.file_name, d.file_type, d.mime_type, d.file_size, d.uploaded_at,
-               d.shown_to_colleagues
+               d.shown_to_colleagues, d.processing_status, d.processed_at, d.parsed_metadata::text as parsed_metadata
           from documents d
           join awards a on a.award_id = d.award_id
          where a.user_id = :userId
@@ -117,7 +117,8 @@ public class PersonalDataQueries {
             row.getLong("document_id"), row.getObject("award_id", Long.class), row.getString("file_name"),
             row.getString("file_type"), row.getString("mime_type"), row.getLong("file_size"),
             instant(row, "uploaded_at"), DOCUMENT_PATH + row.getLong("document_id"),
-            row.getBoolean("shown_to_colleagues")));
+            row.getBoolean("shown_to_colleagues"), row.getString("processing_status"), instant(row, "processed_at"),
+            row.getString("parsed_metadata")));
     }
 
     /**

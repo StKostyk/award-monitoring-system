@@ -250,9 +250,13 @@ about 50 MB. Each has a `mem_limit` of about 1.5 times its peak measured on the 
 | `clamav` | 2 944 MB | | `postgres` | 256 MB |
 | `backup` | 1 152 MB (768 MB tmpfs) | | `caddy`, `minio-init` | 128 MB |
 | `app` | 1 024 MB, `MaxRAMPercentage=60` | | `frontend`, `redis` | 64 MB |
-| `minio` | 512 MB | | | |
+| `minio` | 512 MB | | `ocr` | 768 MB, 1 CPU (ADR-025) |
 
-6 272 MB in all, which leaves about 1.7 GB and the swap to the host on an 8 GB instance. A container that exceeds
+7 040 MB for these services (7 232 MB with the one-shot `backup-bucket-init` and the local `mailpit`, which the
+check also counts), which leaves about 0.75 GB and the swap to the host on an 8 GB instance. The `ocr` limit is the one of
+Feature 3.2 AC-1.4: one job peaks at about 460 MB on a 40-megapixel image (measured 2026-11-30), and up to nine
+queued bodies of 10 MB sit in its heap; the budget of the check in `infra/backup/test.sh` went from 6.5 to 7.25 GB
+with it. A container that exceeds
 its limit is killed and restarted (`docker inspect -f '{{.State.OOMKilled}}'`); raise that one limit in
 `docker-compose.prod.yml` and redeploy. The backend has a fixed address in the Compose network, so the frontend
 proxy keeps reaching it after a deploy or a restore recreates the container. The backup stages the copied

@@ -202,7 +202,7 @@ Carried from AC-3.7 of Feature 8.1, restricted to the two pages of F-2.
 - **AC-3.5** (Memory limits) Given `docker stats` over the manual scenario of DEMO_DEPLOYMENT on the rehearsal
   stack (peak per service recorded in §10), then every service of the production override has `mem_limit` at
   about 1.5 times its peak, rounded up to 64 MB steps, the backend `-XX:MaxRAMPercentage` fits its limit, and the
-  limits add up to at most 6.5 GB, leaving room for the host on an 8 GB server.
+  limits add up to at most 6.5 GB, leaving room for the host on an 8 GB server (7.25 GB since the OCR engine, PRD 3.2).
 - **AC-3.6** (ADR) Given ADR-021, then an addendum records AWS EC2 `m7i-flex.large` (2 vCPU, 8 GB, free-plan
   eligible) in `eu-central-1` on sign-up credits instead of Hetzner, the backup bucket in `eu-north-1`, the
   `sslip.io` address on an Elastic IP, the deploy job and the environment of §2.1 with the reasons for one instance

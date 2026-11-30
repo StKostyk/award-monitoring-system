@@ -25,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import ua.edu.chnu.awards.award.controller.AwardPermissionConstants;
 import ua.edu.chnu.awards.document.dto.DocumentDownload;
+import ua.edu.chnu.awards.document.dto.DocumentExtractionResponse;
 import ua.edu.chnu.awards.document.dto.DocumentResponse;
 import ua.edu.chnu.awards.document.entity.DocumentType;
 import ua.edu.chnu.awards.document.service.DocumentService;
@@ -96,6 +97,18 @@ public class DocumentController {
             .header("X-Content-Type-Options", "nosniff")
             .header("Content-Security-Policy", "sandbox")
             .body(new InputStreamResource(download.content()));
+    }
+
+    /**
+     * What the reading of a document suggests for the award form, without the recognised text.
+     *
+     * @param id the document
+     * @return the status, confidence and suggested fields
+     */
+    @GetMapping(DOCUMENTS + "{id}/extraction")
+    @PreAuthorize(AwardPermissionConstants.CAN_READ_OWN)
+    public DocumentExtractionResponse extraction(@PathVariable long id) {
+        return documentService.extraction(id);
     }
 
     /**

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Uploaded certificates and diplomas are read by the OCR engine in the background; the processing status and reading are stored on the document (3.2.2)
+- OCR engine: Tesseract 5 (Ukrainian and English) in an isolated container on an internal network, with size, pixel, page, time and queue limits, and a synthetic benchmark (3.2.1)
 - Award form in three steps on phones (award, issue, details and documents): Next checks the step, errors lead back to their step, the single page stays on wider screens
 - Review queue: an «In rework» tab lists awards sent back for rework in the reviewer's scope, with who returned them, when, why and the days waiting (9.2.9).
 - Document thumbnails and an in-place viewer for images and PDFs (pages, zoom, download) on the award page, the review queue and shared achievements (SCRUM-195)

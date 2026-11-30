@@ -57,12 +57,17 @@ note right of UPLOADED
     (fails closed) and the type (from the
     content) are checked before anything
     is stored.
-    The states after UPLOADED and the 80 %
-    threshold (0.7 in the data dictionary)
-    are settled when OCR is planned.
+    Feature 3.2: certificates and diplomas
+    are queued (PENDING) and read by the
+    Tesseract container (ADR-025); other
+    documents are SKIPPED. Threshold 0.7.
 end note
 
 UPLOADED --> PROCESSING <<processing>> : AI processing starts
+UPLOADED --> SKIPPED : Not a certificate or diploma,\nor reading switched off
+
+state SKIPPED
+SKIPPED --> [*]
 
 state PROCESSING <<processing>> {
     [*] --> OCRInProgress
@@ -81,23 +86,24 @@ note right of PROCESSING
     - Category (suggested)
 end note
 
-PROCESSING --> PROCESSED <<processed>> : Processing complete\n[Confidence >= 80%]
-PROCESSING --> MANUAL_REVIEW <<manual>> : Processing complete\n[Confidence < 80%]
-PROCESSING --> PROCESS_FAILED <<failed>> : AI service error
+PROCESSING --> PROCESSED <<processed>> : Processing complete\n[Confidence >= 70%]
+PROCESSING --> MANUAL_REVIEW <<manual>> : Processing complete\n[Confidence < 70%]
+PROCESSING --> PROCESS_FAILED <<failed>> : Refused by the engine,\nor unavailable for 3 attempts
 
 state PROCESS_FAILED <<failed>>
 
 note right of PROCESS_FAILED
-    AI processing failed
-    Retry or manual entry required
+    Reading failed: the owner fills
+    the form by hand. Attempts while the
+    engine is unavailable are retried by
+    the event registry (PROCESSING stays).
 end note
 
-PROCESS_FAILED --> PROCESSING : Retry AI processing
 PROCESS_FAILED --> MANUAL_REVIEW : Skip to manual entry
 
 state PROCESSED <<processed>> {
     [*] --> HighConfidence
-    HighConfidence : Confidence >= 80%
+    HighConfidence : Confidence >= 70%
     HighConfidence : Auto-filled form
     HighConfidence : User can review/edit
 }
@@ -110,7 +116,7 @@ end note
 
 state MANUAL_REVIEW <<manual>> {
     [*] --> LowConfidence
-    LowConfidence : Confidence < 80%
+    LowConfidence : Confidence < 70%
     LowConfidence : Flagged fields highlighted
     LowConfidence : User must verify/correct
 }
@@ -151,9 +157,6 @@ end note
 
 ARCHIVED --> [*]
 
-' Error recovery paths
-PROCESS_FAILED --> UPLOADED : Reset to retry
-
 ' Admin override
 MANUAL_REVIEW --> VERIFIED : Admin force verify
 
@@ -168,6 +171,7 @@ legend right
     | VERIFIED | Confirmed by reviewer |
     | ARCHIVED | Retention period complete |
     | FAILED | Error occurred |
+    | SKIPPED | Not read |
 endlegend
 
 @enduml

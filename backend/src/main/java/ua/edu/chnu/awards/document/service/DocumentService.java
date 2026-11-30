@@ -16,6 +16,7 @@ import ua.edu.chnu.awards.award.service.AwardNotFoundException;
 import ua.edu.chnu.awards.award.service.AwardOwnership;
 import ua.edu.chnu.awards.common.web.ApiProblemException;
 import ua.edu.chnu.awards.document.dto.DocumentDownload;
+import ua.edu.chnu.awards.document.dto.DocumentExtractionResponse;
 import ua.edu.chnu.awards.document.dto.DocumentResponse;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.event.ObjectsReleased;
@@ -52,6 +53,21 @@ public class DocumentService {
         ownership.readable(awardId);
         return documents.findByAwardIdOrderByUploadedAtAscIdAsc(awardId).stream().map(DocumentResponse::of)
             .toList();
+    }
+
+    /**
+     * What the reading of a document of an award the caller may read suggests; never the recognised text.
+     *
+     * @param id the document
+     * @return the status, confidence and suggested fields
+     * @throws DocumentNotFoundException when it does not exist or its award is not readable by the caller
+     */
+    @Transactional(readOnly = true)
+    public DocumentExtractionResponse extraction(long id) {
+        return documents.findWithAwardById(id)
+            .filter(document -> ownership.isReadable(document.getAward()))
+            .map(DocumentExtractionResponse::of)
+            .orElseThrow(() -> new DocumentNotFoundException(id));
     }
 
     /**

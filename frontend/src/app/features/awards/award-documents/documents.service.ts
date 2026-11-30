@@ -41,6 +41,18 @@ export interface AwardDocument {
   uploadedBy: { id: number; name: string };
   /** The owner shows it to signed-in colleagues while the award is shared. */
   shownToColleagues: boolean;
+  /** Where the reading by the OCR engine stands (Feature 3.2); used by the award form from 3.2.4. */
+  processing?: DocumentProcessing;
+}
+
+/** Reading states of a document, as in the API. */
+export type DocumentProcessingStatus =
+  'PENDING' | 'PROCESSING' | 'COMPLETED' | 'MANUAL_REVIEW' | 'FAILED' | 'SKIPPED' | 'VERIFIED';
+
+/** Where the reading of a document stands. */
+export interface DocumentProcessing {
+  status: DocumentProcessingStatus;
+  processedAt: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

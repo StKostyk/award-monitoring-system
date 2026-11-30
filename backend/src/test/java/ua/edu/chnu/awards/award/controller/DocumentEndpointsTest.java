@@ -37,8 +37,10 @@ import ua.edu.chnu.awards.common.web.InvalidParameterProblems;
 import ua.edu.chnu.awards.document.controller.DocumentController;
 import ua.edu.chnu.awards.document.controller.DocumentSharingController;
 import ua.edu.chnu.awards.document.dto.DocumentDownload;
+import ua.edu.chnu.awards.document.dto.DocumentProcessingView;
 import ua.edu.chnu.awards.document.dto.DocumentResponse;
 import ua.edu.chnu.awards.document.dto.DocumentSharingUpdate;
+import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
 import ua.edu.chnu.awards.document.entity.DocumentType;
 import ua.edu.chnu.awards.document.service.DocumentNotFoundException;
 import ua.edu.chnu.awards.document.service.DocumentService;
@@ -178,6 +180,6 @@ class DocumentEndpointsTest extends AbstractAwardEndpointsTest {
     private static DocumentResponse document() {
         return new DocumentResponse(7L, 5L, NAME, DocumentType.CERTIFICATE, "application/pdf", PDF.length, "Скан",
             Instant.parse("2026-10-02T09:00:00Z"), new UserRef(21L, "Анастасія Коваль", "employee.fmi@chnu.edu.ua"),
-            false);
+            false, new DocumentProcessingView(DocumentProcessingStatus.PENDING, null));
     }
 }

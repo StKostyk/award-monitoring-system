@@ -78,6 +78,7 @@ processing_activities:
 | **Database** | PostgreSQL with Redis caching | Persistent data storage | Database encryption, access controls |
 | **Cloud Infrastructure** | AWS/Azure (EU regions) | Cross-border data transfer | Standard contractual clauses, data residency |
 | **Document Storage** | Encrypted file storage | Sensitive document handling | End-to-end encryption, access logging |
+| **OCR Engine** (Feature 3.2, ADR-025) | Tesseract in its own container on the university's server reads uploaded certificates and diplomas | The text of a certificate (names, issuers, dates) is read automatically; no new processor and no transfer, the file never leaves the server | Only certificates and diplomas, after the malware scan; engine on an internal network with no route out, no storage credentials, logs without content; the text is stored with the document (at most 20 000 characters), returned only in the owner's export, left out of the audit trail and erased with the document; the result is a suggestion the owner confirms, never a decision |
 
 ---
 

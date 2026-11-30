@@ -56,7 +56,7 @@ This Requirements Traceability Matrix (RTM) provides complete traceability from 
 |-------------------|--------------|--------------|------------|-----------------|---------------------|------------|-------------------------|
 | **IR-001** | Authentication | High | IT Requirements, LDAP Integration | University LDAP/SSO integration | LDAP/Active Directory | TC-033 | ⏳ Pending |
 | **IR-002** | HR Systems | Medium | User Management, Employee Data | HR system integration for employee data | REST API/Database sync | TC-034 | ⏳ Pending |
-| **IR-003** | AI Services | Medium | Document Processing, AI Requirements | Cloud AI services for document parsing | Azure Cognitive/AWS AI | TC-035 | ⏳ Pending |
+| **IR-003** | AI Services | Medium | Document Processing, AI Requirements | Self-hosted OCR engine for document parsing | Tesseract 5 container (ADR-025) | TC-035 | 🔄 In Progress |
 | **IR-004** | Communication | Medium | Notification Requirements | Email/SMS notification services | SMTP/SMS gateway | TC-036 | ⏳ Pending |
 | **IR-005** | Monitoring | Medium | System Operations, Observability | Monitoring and logging systems | Prometheus/Grafana | TC-037 | ⏳ Pending |
 
@@ -132,7 +132,7 @@ This Requirements Traceability Matrix (RTM) provides complete traceability from 
 |------------------|--------------|-----------------|--------------|---------------------------|
 | **TC-033** | Authentication | LDAP/SSO integration testing | High | IR-001 |
 | **TC-034** | HR Integration | Employee data synchronization | Medium | IR-002 |
-| **TC-035** | AI Integration | Cloud AI service integration | Medium | IR-003 |
+| **TC-035** | AI Integration | OCR engine integration (`OcrEngineIT`, benchmark) | Medium | IR-003 |
 | **TC-036** | Communication | Email/SMS notification testing | Medium | IR-004 |
 | **TC-037** | Monitoring | System monitoring integration | Medium | IR-005 |
 

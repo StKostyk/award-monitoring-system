@@ -56,12 +56,17 @@ note right of UPLOADED
     Розмір, обмеження, антивірусна перевірка
     ClamAV (відмова за замовчуванням) і тип
     (за вмістом) перевіряються до будь-якого
-    збереження. Стани після UPLOADED і поріг
-    80 % (0.7 у словнику даних) визначаються,
-    коли плануватиметься OCR.
+    збереження. Функція 3.2: сертифікати й
+    дипломи стають у чергу (PENDING) і їх
+    читає контейнер Tesseract (ADR-025);
+    інші документи SKIPPED. Поріг 0.7.
 end note
 
 UPLOADED --> PROCESSING <<processing>> : ШІ-обробка починається
+UPLOADED --> SKIPPED : Не сертифікат і не диплом,\nабо читання вимкнено
+
+state SKIPPED
+SKIPPED --> [*]
 
 state PROCESSING <<processing>> {
     [*] --> OCRInProgress
@@ -80,23 +85,24 @@ note right of PROCESSING
     - Категорія (запропонована)
 end note
 
-PROCESSING --> PROCESSED <<processed>> : Обробка завершена\n[Впевненість >= 80%]
-PROCESSING --> MANUAL_REVIEW <<manual>> : Обробка завершена\n[Впевненість < 80%]
-PROCESSING --> PROCESS_FAILED <<failed>> : Помилка ШІ-сервісу
+PROCESSING --> PROCESSED <<processed>> : Обробка завершена\n[Впевненість >= 70%]
+PROCESSING --> MANUAL_REVIEW <<manual>> : Обробка завершена\n[Впевненість < 70%]
+PROCESSING --> PROCESS_FAILED <<failed>> : Рушій відмовив,\nабо недоступний 3 спроби
 
 state PROCESS_FAILED <<failed>>
 
 note right of PROCESS_FAILED
-    ШІ-обробка невдала
-    Потрібно повторити або ручне введення
+    Читання невдале: власник заповнює
+    форму вручну. Спроби, поки рушій
+    недоступний, повторює реєстр подій
+    (стан PROCESSING зберігається).
 end note
 
-PROCESS_FAILED --> PROCESSING : Повторити ШІ-обробку
 PROCESS_FAILED --> MANUAL_REVIEW : Перейти до ручного введення
 
 state PROCESSED <<processed>> {
     [*] --> HighConfidence
-    HighConfidence : Впевненість >= 80%
+    HighConfidence : Впевненість >= 70%
     HighConfidence : Форма автозаповнена
     HighConfidence : Користувач може переглянути/редагувати
 }
@@ -109,7 +115,7 @@ end note
 
 state MANUAL_REVIEW <<manual>> {
     [*] --> LowConfidence
-    LowConfidence : Впевненість < 80%
+    LowConfidence : Впевненість < 70%
     LowConfidence : Позначені поля підсвічено
     LowConfidence : Користувач повинен верифікувати/виправити
 }
@@ -150,9 +156,6 @@ end note
 
 ARCHIVED --> [*]
 
-' Шляхи відновлення після помилок
-PROCESS_FAILED --> UPLOADED : Скинути для повторної спроби
-
 ' Адміністративне перевизначення
 MANUAL_REVIEW --> VERIFIED : Адмін примусово верифікує
 
@@ -167,6 +170,7 @@ legend right
     | VERIFIED | Підтверджено рецензентом |
     | ARCHIVED | Період зберігання завершено |
     | FAILED | Сталася помилка |
+    | SKIPPED | Не читається |
 endlegend
 
 @enduml

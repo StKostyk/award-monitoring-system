@@ -1,0 +1,86 @@
+package ua.edu.chnu.awards.document.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.health.Status;
+import org.springframework.http.HttpStatus;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ua.edu.chnu.awards.support.FakeOcrEngineFixture;
+
+class HttpOcrEngineTest {
+
+    private static final byte[] PNG = "\u0089PNG".getBytes(StandardCharsets.ISO_8859_1);
+
+    private final FakeOcrEngineFixture fake = new FakeOcrEngineFixture();
+    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpOcrEngine engine = engine(fake.url());
+
+    @AfterEach
+    void stop() {
+        fake.close();
+        client.close();
+    }
+
+    @Test
+    void ac2_2_aReadingIsMappedWithItsTypeSent() {
+        OcrReading reading = engine.read(PNG, "image/png");
+
+        assertThat(reading.source()).isEqualTo("OCR");
+        assertThat(reading.text()).startsWith("ПОЧЕСНА ГРАМОТА");
+        assertThat(reading.confidence()).isEqualTo(0.8612);
+        assertThat(reading.pages()).isEqualTo(1);
+        assertThat(reading.millis()).isEqualTo(6400);
+        assertThat(reading.engine()).containsEntry("version", "5.3.4").containsEntry("languages", "ukr+eng");
+        assertThat(fake.reads()).containsExactly("image/png");
+    }
+
+    @Test
+    void ac2_4_busyAndTimeoutAreWorthARetryAndRefusalsAreNot() {
+        fake.answer(HttpStatus.SERVICE_UNAVAILABLE.value(), "{\"code\":\"busy\"}");
+        assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOf(OcrUnavailableException.class)
+            .hasMessageContaining("busy");
+        fake.answer(HttpStatus.GATEWAY_TIMEOUT.value(), "{\"code\":\"timeout\"}");
+        assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOf(OcrUnavailableException.class);
+
+        fake.answer(HttpStatus.UNPROCESSABLE_ENTITY.value(), "{\"code\":\"unreadable\"}");
+        assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOfSatisfying(OcrRejectedException.class,
+            e -> assertThat(e.getCode()).isEqualTo("unreadable"));
+        fake.answer(HttpStatus.PAYLOAD_TOO_LARGE.value(), "not json");
+        assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOfSatisfying(OcrRejectedException.class,
+            e -> assertThat(e.getCode()).isEqualTo("unknown"));
+        fake.answer(HttpStatus.OK.value(), "{broken");
+        assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOfSatisfying(OcrRejectedException.class,
+            e -> assertThat(e.getCode()).isEqualTo("invalid-answer"));
+    }
+
+    @Test
+    void ac2_4_ac2_9_anUnreachableEngineIsUnavailableAndNotReady() {
+        HttpOcrEngine gone = engine(URI.create("http://127.0.0.1:1"));
+
+        assertThatThrownBy(() -> gone.read(PNG, "image/png")).isInstanceOf(OcrUnavailableException.class);
+        assertThat(gone.isReady()).isFalse();
+    }
+
+    @Test
+    void ac2_9_theHealthComponentIsDegradedWhileTheEngineIsDownAndUpOtherwise() {
+        OcrHealthIndicator indicator = new OcrHealthIndicator(engine);
+        assertThat(indicator.health().getStatus()).isEqualTo(Status.UP);
+
+        fake.healthy(false);
+
+        assertThat(indicator.health().getStatus()).isEqualTo(OcrHealthIndicator.DEGRADED);
+    }
+
+    private HttpOcrEngine engine(URI url) {
+        return new HttpOcrEngine(client, OcrPropertiesHelper.at(true, url), new ObjectMapper());
+    }
+}

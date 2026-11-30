@@ -113,10 +113,14 @@ node "Kubernetes Cluster" <<cloud>> as k8s {
     }
 }
 
+' OCR engine (ADR-025): self-hosted, reachable only from the document processor
+node "OCR Engine (Tesseract 5)" <<container>> as ocr_node {
+    artifact "ocr (read-only, 1 CPU, 768 MB)" as azure_ai
+}
+
 ' External Services
 node "External Services" <<external>> as external {
     component [University LDAP/AD] as ldap
-    component [Azure Cognitive Services] as azure_ai
     component [SendGrid SMTP] as sendgrid
     component [Twilio SMS] as twilio
     component [AWS S3 / Azure Blob] as storage
@@ -159,7 +163,7 @@ notif1 --> kafka1 : TCP
 notif1 --> sendgrid : HTTPS
 notif1 --> twilio : HTTPS
 
-doc1 --> azure_ai : HTTPS
+doc1 --> azure_ai : HTTP (internal network)
 doc1 --> storage : HTTPS
 doc1 --> kafka1 : TCP
 

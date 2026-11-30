@@ -104,8 +104,9 @@ preprocessing or the second engine is planned before 3.2.2.
 - **AC-2.8** (Personal data) Given processed documents, when the owner downloads `GET /users/me/export`, then each
   document carries its status, extracted fields and recognised text (format 1.10); the text is never in another API
   answer and is erased with the document.
-- **AC-2.9** (Health) Given the engine down, when `/actuator/health` is read, then the `ocr` component is `DOWN` and
-  the application stays `UP` (uploads keep working).
+- **AC-2.9** (Health) Given the engine down, when `/actuator/health` is read, then the `ocr` component is `DEGRADED`
+  (a status ranked below `UP`; a `DOWN` component would take the application down) and the application stays `UP`
+  (uploads keep working).
 
 ### 3.2.3 Field extraction with confidence (SCRUM-207)
 
@@ -295,8 +296,8 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
 2. From a throwaway container on `ocr-net`, post the scan to `/v1/read`, then the text PDF, then a 15 000 × 15 000 PNG.
    Expected: 200 `OCR` with words and confidences; 200 `TEXT_LAYER`; 422 within 2 s, `GET /health` still ready.
    (AC-1.1-1.3)
-3. `.\tools\ocr-bench.ps1 -Fields`. Expected: `build/ocr-bench.md` with CER per condition, p50/p95 time and the
-   field-accuracy share ≥ 70 %. (AC-1.5, AC-3.5)
+3. `.\tools\ocr-bench.ps1 -Fields` (`-Fields` from 3.2.3; about 15 minutes). Expected: `build/ocr-bench.md` with CER
+   per condition, p50/p95 time and the go/no-go table, and the field-accuracy share ≥ 70 %. (AC-1.5, AC-3.5)
 4. Sign in as `lecturer.fmi`, `/awards/new`, upload step with the stamped scan as «Грамота». Expected: the edit form
    opens, «Розпізнаємо документ…», then title, description, issuer and date filled with «Розпізнано NN %»; category
    suggestions appear. (AC-2.1, AC-2.2, AC-4.1, AC-4.2)
@@ -308,7 +309,7 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
 7. On the draft of step 4 change the issuer, save, submit. Expected: `outcome` with `CORRECTED` for the issuer;
    one `ocr_alias_votes` row. A new draft with the same certificate suggests the corrected issuer. (AC-5.1-5.3)
 8. `docker stop award-ocr`, upload a certificate on a new draft. Expected: upload 201 at once, form says «Не
-   вдалося розпізнати документ…» after 90 s; `/actuator/health` `ocr` DOWN, app UP; `docker start award-ocr`;
+   вдалося розпізнати документ…» after 90 s; `/actuator/health` `ocr` DEGRADED, app UP; `docker start award-ocr`;
    after the retry the status is `COMPLETED`; reopening the form after a save fills nothing. (AC-2.4, AC-2.9,
    AC-4.3, AC-4.4)
 9. Upload a `SUPPORTING_DOCUMENT`. Expected: `SKIPPED`, no polling request in DevTools. (AC-2.3)
@@ -340,6 +341,27 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
   Expected: the next read 401 (sessions end on a role change, Feature 1.2), other secretaries of the faculty still
   read it. Account of the owner erased while a document is queued: the event completes without an engine call.
 - Schedules: none added; retries follow the registry interval, no cron, no DST case.
+
+### Run 2026-11-30 (3.2.1, steps 1-3)
+
+Branch `feature/SCRUM-205-ocr-engine-container-synthetic`, `docker compose up -d ocr app` (image `award-ocr:local`),
+samples from `.\tools\ocr-bench.ps1 -Export build\ocr-samples`. Result: 3 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 1 | PASS | `award-ocr`: user 1000:1000, read-only root, tmpfs `/tmp` (noexec, nosuid, 256m), NanoCpus 1e9, memory 768 MiB, no port bindings, CapDrop ALL, no-new-privileges, healthy; `ocr-net` internal with `award-ocr` and `award-backend` only; from the engine `/dev/tcp/1.1.1.1/80` "Network is unreachable" |
+| 2 | PASS | from `curlimages/curl` on `ocr-net`: scan.png 200 `OCR` in 1.8 s with words and confidences; text-layer.pdf 200 `TEXT_LAYER` in 0.07 s; bomb.png (15 000 × 15 000 header) 422 `unreadable` in 0.009 s; `/health` UP, jobs 0 |
+| 3 | PASS | `.\tools\ocr-bench.ps1` (no `-Fields` before 3.2.3), 72 documents, 0 failed: median CER scan 1.4 % (p90 4.5 %), stamped scan 7.8 % (p90 31.6 %, one rotated document unread), photo 1.7 % (p90 7.3 %); p95 3.0 s for two-page PDFs, 2.9 s over all. **GO** |
+
+Benchmark go/no-go (AC-1.5): GO. The first run was a no-go on the scan median (10.3 %) and the two-page time
+(25.9 s, every two-page PDF stopped at 25 s): `pdftoppm` spent about 40 s compressing two 300 DPI PNG pages;
+rendering to uncompressed grayscale PGM takes 0.6 s, and the engine was changed accordingly before the rerun.
+Caveat: the set is synthetic (D8); photos scored better than stamped scans because the photo condition shrinks and
+blurs evenly while the stamp covers text lines.
+
+Private run on real certificates (6 files: 3 PDF, 2 PNG, 1 JPEG; aggregates only, files outside the repository):
+all 6 read with `source` `OCR` (the PDFs have no text layer), time p50 0.7 s, p95 2.7 s; mean confidence 0.74,
+lowest 0.39. Field accuracy on them follows in 3.2.3.
 
 ## 11. Risks
 

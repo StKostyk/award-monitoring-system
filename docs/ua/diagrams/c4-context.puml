@@ -18,7 +18,7 @@ System(award_system, "Система Моніторингу та Відстеж�
 
 ' Зовнішні Системи
 System_Ext(ldap, "Університетський LDAP/AD", "Аутентифікація користувачів та синхронізація даних працівників")
-System_Ext(ai_service, "Хмарний ШІ-Сервіс", "OCR документів та вилучення метаданих (Azure Cognitive Services)")
+System(ai_service, "OCR-рушій", "Читає завантажені сертифікати: Tesseract 5 в ізольованому контейнері на тому ж сервері (ADR-025)")
 System_Ext(email_service, "Поштовий Сервер", "SMTP сервер для email-сповіщень")
 System_Ext(sms_gateway, "SMS-Шлюз", "SMS-сповіщення для критичних повідомлень")
 System_Ext(file_storage, "Хмарне Файлове Сховище", "Зберігання сертифікатів та документів (S3/Azure Blob)")
@@ -33,7 +33,7 @@ Rel(system_admin, award_system, "Обслуговування системи, м
 
 ' Зв'язки - Система до Зовнішніх
 Rel(award_system, ldap, "Аутентифікує користувачів, синхронізує дані працівників", "LDAP/LDAPS")
-Rel(award_system, ai_service, "Надсилає документи для обробки, отримує метадані", "REST/HTTPS")
+Rel(award_system, ai_service, "Надсилає сертифікати для читання, отримує текст і впевненість слів", "HTTP, внутрішня мережа")
 Rel(award_system, email_service, "Надсилає email-сповіщення", "SMTP/TLS")
 Rel(award_system, sms_gateway, "Надсилає SMS-сповіщення", "REST/HTTPS")
 Rel(award_system, file_storage, "Зберігає/отримує сертифікати та документи", "REST/HTTPS")

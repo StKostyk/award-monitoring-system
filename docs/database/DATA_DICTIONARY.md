@@ -506,10 +506,10 @@ The minimum approval level is the lowest role that may give the final approval; 
 | `storage_key` | `VARCHAR(500)` | NO | - | - | Object key `awards/<award_id>/<random UUID>` |
 | `storage_url` | `VARCHAR(2048)` | YES | - | - | Unused: downloads go through `GET /api/v1/documents/{id}`, no pre-signed URLs |
 | `checksum_sha256` | `VARCHAR(64)` | YES | - | UQ with `award_id` | SHA-256 of the content, hex; one copy of a file per award |
-| `parsed_metadata` | `JSONB` | YES | - | - | AI-extracted metadata |
-| `confidence_score` | `NUMERIC(5,4)` | YES | - | CK: 0-1 | AI confidence (0.0000-1.0000) |
-| `processing_status` | `VARCHAR(20)` | NO | `'PENDING'` | CK | AI processing state; stays `PENDING` until OCR is delivered |
-| `processed_at` | `TIMESTAMPTZ` | YES | - | - | AI processing completion time |
+| `parsed_metadata` | `JSONB` | YES | - | - | The reading by the OCR engine (structure below, Feature 3.2); personal data of the owner: in the owner's export, erased with the row, left out of the audit trail (V056) |
+| `confidence_score` | `NUMERIC(5,4)` | YES | - | CK: 0-1 | Confidence of the reading; below 0.7 the status is `MANUAL_REVIEW` (until 3.2.3 the engine's confidence, then the lowest main field) |
+| `processing_status` | `VARCHAR(20)` | NO | `'PENDING'` | CK | Reading state (values below); the application writes `PENDING` or `SKIPPED` at upload, V056 moved earlier rows to `SKIPPED` |
+| `processed_at` | `TIMESTAMPTZ` | YES | - | - | When the reading finished (`COMPLETED`, `MANUAL_REVIEW`, `FAILED`) |
 | `uploaded_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | Upload timestamp |
 | `uploaded_by` | `BIGINT` | NO | - | FK→users | Uploader user ID |
 | `document_type` | `VARCHAR(30)` | NO | `'SUPPORTING_DOCUMENT'` | CK | Chosen by the uploader: `CERTIFICATE`, `DIPLOMA`, `SUPPORTING_DOCUMENT`, `PHOTO` (V025) |
@@ -519,25 +519,32 @@ The minimum approval level is the lowest role that may give the final approval; 
 **Processing Status Values** (`processing_status`):
 | Value | Description | Next States |
 |-------|-------------|-------------|
-| `PENDING` | Awaiting AI processing | PROCESSING |
-| `PROCESSING` | Currently being processed | COMPLETED, FAILED |
-| `COMPLETED` | Successfully processed | VERIFIED |
-| `FAILED` | Processing error | PENDING (retry) |
-| `MANUAL_REVIEW` | Low confidence, needs human review | VERIFIED |
-| `VERIFIED` | Human-verified metadata | - |
+| `PENDING` | A certificate or diploma queued for reading (`DocumentQueued` in the event registry) | PROCESSING |
+| `PROCESSING` | An attempt has started; stays here between attempts while the engine is unavailable, and a restart leaves it here for the retry | COMPLETED, MANUAL_REVIEW, FAILED |
+| `COMPLETED` | Read with a confidence of 0.7 or more | VERIFIED |
+| `MANUAL_REVIEW` | Read with a confidence below 0.7; the owner checks the suggestions | VERIFIED |
+| `FAILED` | Refused by the engine (413, 415, 422), content missing, or the engine unavailable for `app.ocr.max-attempts` (3) attempts | - |
+| `SKIPPED` | Not read: another document type, uploaded before Feature 3.2, or reading switched off (V056) | - |
+| `VERIFIED` | Confirmed by a reviewer (Feature 3.3) | - |
 
 **Parsed Metadata JSONB Structure**:
 ```json
 {
-  "extracted_title": "Certificate of Achievement",
-  "extracted_date": "2024-03-15",
-  "extracted_organization": "Ministry of Education",
-  "extracted_recipient": "John Doe",
-  "language_detected": "uk",
-  "document_type": "certificate",
-  "extraction_version": "1.0"
+  "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng"},
+  "source": "OCR",
+  "attempts": 1,
+  "pages": 1,
+  "millis": 6400,
+  "text": "ПОЧЕСНА ГРАМОТА …",
+  "fields": {
+    "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86}
+  }
 }
 ```
+
+`text` is the recognised text, at most 20 000 characters; `fields` is empty until field extraction (3.2.3).
+While an attempt runs only `attempts` is set; a failure stores `attempts` and `error` (the engine's code,
+`unavailable` or `content-missing`). `outcome` at submission follows in 3.2.5.
 
 **Indexes**:
 - `pk_documents` - Primary key on `document_id`
@@ -1203,6 +1210,7 @@ Legal basis is that of the change that caused the mail.
 | `documents` | `document_type` | One of: CERTIFICATE, DIPLOMA, SUPPORTING_DOCUMENT, PHOTO (`ck_documents_document_type`, V025) |
 | `documents` | `award_id`, `checksum_sha256` | Unique together (`uq_documents_award_checksum`, V025) |
 | `documents` | `confidence_score` | Range 0.0000-1.0000 |
+| `documents` | `processing_status` | One of: PENDING, PROCESSING, COMPLETED, MANUAL_REVIEW, FAILED, SKIPPED, VERIFIED (`ck_documents_status`, V056) |
 | `consent_records` | `consent_version` | Semver format (e.g., "1.0.0") |
 
 ---

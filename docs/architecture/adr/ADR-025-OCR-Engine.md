@@ -1,0 +1,187 @@
+# ADR-025: OCR Engine in Its Own Container
+
+**Status**: Accepted  
+**Date**: 2026-11-30  
+**Author**: Stefan Kostyk  
+**Stakeholders**: Award owners, faculty secretaries, GDPR officer, system administrators, Thesis Supervisor
+
+---
+
+## Context
+
+Feature 3.2 reads the certificate an owner uploads (PNG, JPEG, WEBP or PDF, after ClamAV and content sniffing of
+3.1) and proposes the title, issuer and date of the award (US-006). Certificates are mostly Ukrainian, some English;
+many are phone photos with stamps, signatures and decorative frames. Reading them means decoding untrusted images and
+PDFs with native libraries.
+
+### Background
+- The roadmap named Azure Cognitive Services, and the task list Kafka for the hand-off. Since then ADR-022 settled
+  a modular monolith with extraction criteria, and the document events go through the Spring Modulith registry
+  (ADR-006 addendum); a cloud OCR service would be a new processor of personal data outside the university.
+- ADR-022 step 3 asks to evaluate document parsing against the extraction criteria when OCR returns. Criteria 1
+  (different runtime, CPU-heavy) and 2 (parsing untrusted files must not affect award submission) both apply.
+- The demo server (ADR-021) has a few GB of memory, shared with ClamAV, PostgreSQL, Redis, MinIO and the search
+  engine.
+
+### Assumptions
+- One job at a time is enough: uploads are rare (a few per person a year) and an answer within about 20 s is
+  acceptable for a form that polls (PRD 3.2 D7).
+- Accuracy is measured on a synthetic set in the repository and on real certificates only in a private run whose
+  results are kept as aggregates (PRD 3.2 D8).
+
+---
+
+## Decision
+
+### Chosen Approach
+- **Tesseract 5 self-hosted in its own container** `ocr`: Ubuntu 24.04 with Temurin 21 JRE, `tesseract-ocr`,
+  `tesseract-ocr-ukr`, `tesseract-ocr-eng` and `poppler-utils`. The image is built in CI next to `app` and pulled
+  by the demo server.
+- **A plain Java 21 wrapper** (`ocr/`, a separate Maven project with no Spring) on `com.sun.net.httpserver`. It
+  checks the input, runs `tesseract`, `pdfinfo`, `pdftotext` and `pdftoppm` as child processes in a job directory on
+  `/tmp` and deletes it afterwards. All parsing of untrusted files happens inside the container.
+- **Isolation**: non-root user (uid 1000), read-only root filesystem, `/tmp` as a 256 MB tmpfs, no capabilities,
+  `no-new-privileges`, 1 CPU and 768 MB, only on the internal network `ocr-net` (`internal: true`) shared with
+  `app`, no published port and no storage credentials. The backend sends the file bytes; the engine never reaches
+  MinIO, the database or the internet.
+- **The backend talks to an `OcrEngine` port** (3.2.2) with the adapter `HttpOcrEngine`; a second engine
+  (PaddleOCR, a cloud service) would be another adapter. `DocumentProcessing` reads a queued document from an
+  `@Async @TransactionalEventListener` recorded in the event registry, with the engine call outside any
+  transaction; the actuator component `ocr` reports `DEGRADED` (ranked below `UP`) while the engine is unreachable,
+  so the application stays `UP` and uploads keep working.
+
+### Internal API (not in `openapi.yml`)
+
+`POST /v1/read`: the raw file as the body, its type in `Content-Type` (`image/png`, `image/jpeg`, `image/webp`,
+`application/pdf`). The leading bytes must match the declared type.
+
+| Answer | When |
+|--------|------|
+| 200 | Read. Body below |
+| 413 `too-large` | Body over 10 MB (`OCR_MAX_BYTES`), refused from `Content-Length` or while reading |
+| 415 `unsupported-type`, `type-mismatch` | Type not one of the four, content none of them, or content of another type |
+| 422 `unreadable` | Image over 40 megapixels (`OCR_MAX_PIXELS`, read from the header before any decoding), a PDF page over 40 megapixels at 300 DPI, a truncated header, an empty body, a program that fails |
+| 503 `busy` | One job runs and 8 wait (`OCR_QUEUE`); the next is refused at once |
+| 504 `timeout` | The job ran over 25 s (`OCR_TIMEOUT_SECONDS`); the processes are killed with their descendants |
+
+Errors are `{status, code, detail}`. A 200 answer:
+
+```json
+{
+  "source": "OCR",
+  "text": "ПОЧЕСНА ГРАМОТА\n…",
+  "confidence": 0.8612,
+  "millis": 6400,
+  "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng",
+             "languageData": "ukr 1:4.1.0-2, eng 1:4.1.0-2"},
+  "pages": [{"number": 1, "width": 3508, "height": 2480, "confidence": 0.8612, "text": "…",
+             "words": [{"text": "ПОЧЕСНА", "confidence": 0.965,
+                        "box": {"left": 812, "top": 402, "width": 690, "height": 120}}]}]
+}
+```
+
+- `source` is `TEXT_LAYER` when a PDF carries at least 32 non-blank characters on its first two pages; the pages
+  then have confidence 1 and no words. Otherwise the first two pages are rendered at 300 DPI and read (`OCR`).
+- Word confidence is Tesseract's 0-100 scaled to 0-1; a page's confidence is the mean over its words weighted by
+  their length; the document's is the mean over the pages. Pages are separated by a form feed in `text`.
+
+`GET /health`: 200 `{status: "UP", engine, jobs}` once the start-up probe found Tesseract and the configured
+languages; without them the process exits and Compose restarts it.
+
+### Rationale
+- Tesseract inside the backend would put a native library that decodes hostile images into the process that
+  serves every request: a crash or a memory blow-up would stop award submission (criterion 2).
+- A cloud OCR adds a processor of personal data, a transfer assessment, a contract and a running cost, for a
+  workload of a few documents a day.
+- A plain `HttpServer` keeps the image small and the start under a second; the wrapper has four endpoints' worth of
+  logic and no need for a framework.
+
+---
+
+## Consequences
+
+### Positive Consequences
+- A hostile or huge file can at worst stop the `ocr` container, which Compose restarts; the backend and award
+  submission are unaffected.
+- No new processor of personal data: the text is read on the university's own server (PRIVACY_IMPACT, 3.2.2).
+- The limits are explicit and tested: size, pixels, pages, time and queue.
+
+### Negative Consequences
+- One more image to build, scan and pull (558 MB), and about 0.2 GB of memory more on the demo server at idle.
+- Tesseract struggles with handwriting and heavy stamps; the form shows the confidence and asks the owner to check
+  (3.2.3, 3.2.4).
+- The gate runs a second Maven project, and its IT builds the image (cached after the first run).
+
+### Neutral Consequences
+- ADR-022 step 3 is done without a database of its own: the engine is stateless and keeps nothing after a job.
+
+---
+
+## Alternatives Considered
+
+### Alternative 1: Tesseract inside the backend (Tess4J)
+- **Pros**: no network hop, no second image.
+- **Cons**: native decoding of untrusted files in the backend process; CPU spikes in the request JVM.
+- **Why Rejected**: fails extraction criterion 2 of ADR-022.
+
+### Alternative 2: Azure Cognitive Services (Read API) or another cloud OCR
+- **Pros**: better accuracy on photos and handwriting.
+- **Cons**: a new processor and transfer of personal data, a DPA, a running cost, an internet dependency.
+- **Why Rejected**: disproportionate for the volume; the decision can be revisited behind the same port.
+
+### Alternative 3: PaddleOCR in a Python container
+- **Pros**: stronger on photos and curved text.
+- **Cons**: larger image (about 1.5 GB) and memory, a Python runtime, weaker Ukrainian models out of the box.
+- **Why Rejected**: kept as the fallback of a no-go at 3.2.1 (PRD 3.2 §11).
+
+---
+
+## Implementation Notes
+
+- Code: `ocr/` (`CertificateReader`, `FormatSniffer`, `ImageHeaderUtils`, `JobGate`, `ProcessCommandRunner`,
+  `TesseractReader`, `PdfReader`, `EngineProbe`, `OcrServer`); `ocr/Dockerfile` (multi-stage; package versions in
+  `/opt/ocr/versions.properties`).
+- Compose: service `ocr` and network `ocr-net` in `docker-compose.yaml`; `docker-compose.prod.yml` keeps `app` on
+  `ocr-net` and sets `OCR_IMAGE`.
+- Tests: unit tests with a scripted command runner; `OcrEngineIT` against the built image with the Compose limits;
+  `ComposeConfigTest` checks the isolation keys of both Compose files. `.\tools\gate.ps1` runs the `ocr` project
+  when `ocr/` changed.
+- Benchmark: `.\tools\ocr-bench.ps1` (synthetic set of 72 certificates from 12 templates in three conditions,
+  OFL fonts under `ocr/src/test/resources/fonts`), result in PRD 3.2 §10.
+
+---
+
+## Compliance & Quality
+
+### Security Implications
+- Threats and mitigations are in THREAT_MODEL.md (OCR engine). The engine logs the status and duration of each
+  job only, never a file name or text.
+
+### Performance Impact
+- One CPU per job; the benchmark records p50/p95 per document and for two-page PDFs.
+
+### Maintainability
+- The same Checkstyle, PMD and SpotBugs rules and the 85 % coverage threshold as the backend.
+
+---
+
+## Related Documents
+
+- **Other ADRs**: [ADR-006 Message Queue](./ADR-006-Message-Queue.md) (addendum: event registry),
+  [ADR-017 Containerization](./ADR-017-Containerization.md), [ADR-021 Deployment Target](./ADR-021-Deployment-Target.md),
+  [ADR-022 Modular Monolith](./ADR-022-Modular-Monolith-Multi-Tenancy.md) (step 3)
+- **Feature**: [PRD 3.2 OCR and intelligent parsing](../../features/epic-03/feature-3.2-ocr-parsing.md)
+
+---
+
+## Revision History
+
+| **Date** | **Author** | **Changes** | **Reason** |
+|----------|------------|-------------|------------|
+| 2026-11-30 | Stefan Kostyk | Initial version | Story 3.2.1 (SCRUM-205) |
+
+---
+
+**Document Status**: Approved  
+**Next Review Date**: After the production check of real certificates, or a no-go at 3.2.1  
+**ADR Category**: Architecture

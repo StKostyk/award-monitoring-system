@@ -109,7 +109,7 @@ class DocumentStorageIT extends AbstractIntegrationTest {
 
         Map<String, Object> row = jdbc.queryForMap("select storage_bucket, storage_key, processing_status, "
             + "storage_url, file_type, mime_type, document_type from documents where document_id = ?", stored.id());
-        assertThat(row).containsEntry("storage_bucket", BUCKET).containsEntry("processing_status", "PENDING")
+        assertThat(row).containsEntry("storage_bucket", BUCKET).containsEntry("processing_status", "SKIPPED")
             .containsEntry("file_type", "PDF").containsEntry("mime_type", "application/pdf")
             .containsEntry("document_type", "CERTIFICATE").containsEntry("storage_url", null);
         String key = (String) row.get("storage_key");
