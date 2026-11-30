@@ -53,6 +53,7 @@ plain form.
 | 3.2.3 | Field extraction with confidence | 5 | no | 3.2.2 |
 | 3.2.4 | Suggestions in the award form | 5 | no | 3.2.3 |
 | 3.2.5 | Corrections and learned issuer aliases | 3 | no | 3.2.4 |
+| 3.2.6 | Stamped skewed scans read as empty text (fix from the manual run) | 2 | no | 3.2.1 |
 
 Order 3.2.1 → 3.2.5. 3.2.1 ends with a go/no-go (AC-1.5): on no-go the feature stops after 3.2.1 and the
 preprocessing or the second engine is planned before 3.2.2.
@@ -141,6 +142,10 @@ preprocessing or the second engine is planned before 3.2.2.
   the synthetic set, which has no corrections. AC-3.5 stays NO-GO; better titles need a script-font model or a
   wider kind search, left for Feature 3.3 planning.
 
+  Rerun 2026-11-30 (3.2.6, second pass for pages without words): 64 % (scan 75 %, stamped 42 %, photo 75 %; exact
+  match title 78 %, issuer 86 %, date 82 %), no document unread, stamped p95 2.0 s. The second pass gives text where
+  the page was empty, but the stamped title and year stay unreadable without preprocessing; AC-3.5 stays NO-GO.
+
 Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
 
 - The issuer list is the classpath resource `backend/src/main/resources/ocr/issuers.txt`, one body per line as
@@ -186,6 +191,21 @@ Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
   certainty 1.0. Free text voted by others never reaches a third owner (security review of 3.2.5).
 - **AC-5.4** (Personal data) Given an owner with votes, then the export lists them and erasure of the account
   deletes them; titles, dates and names are never voted on.
+
+### 3.2.6 Stamped skewed scans read as empty text (SCRUM-210)
+
+Found by the manual run of 2026-11-30 (step 4): on `stamped-scan.jpg` Tesseract estimates the resolution as 612 dpi
+and its automatic layout (psm 3) finds no text block ("Empty page"), so the engine answered an empty text.
+
+- **AC-6.1** (Second pass) Given an image of unknown resolution on which the first pass finds neither words nor
+  text, then the engine reads it again as one uniform block (psm 6) and, if that is empty too, as sparse text
+  (psm 11), within the same 25 s deadline; a pass with any text ends the passes, a rendered PDF page (`--dpi 300`)
+  is read once, and the answer keeps the source `OCR`.
+- **AC-6.2** (Stamped sample) Given `stamped-scan.jpg`, then the document gets the issuer and the description
+  (2026-11-30: «Чернівецька обласна державна адміністрація», the full thanks line); the title and the date are not
+  readable in any page mode (script-font «ДИПЛОМ» read as «ФИТЛОМ», the stamp cuts the year), so the document
+  stays `MANUAL_REVIEW` and better reads of such scans need deskew and denoising (Feature 3.3).
+- **AC-6.3** (Bench) `tools/ocr-bench.ps1 -Fields` is rerun and AC-3.5 records the result.
 
 ## 5. Edge cases
 
@@ -248,6 +268,11 @@ Proposed deviations:
   certificates are tested in a private run outside the repository and in production, recorded as aggregates.
 - **D9** The recognised text is stored (≤ 20 000 characters) for the reviewer features of 3.3 and the export;
   it is personal data of the owner, in the export, erased with the document and in no other API answer.
+- **D10** An image read as empty is read again as one block, then as sparse text (3.2.6). The cause is the
+  resolution estimate, so rendered PDF pages (known 300 dpi) are not retried and a blank back page costs no extra
+  passes. The block pass keeps the reading order the positional field rules need; sparse text splits lines
+  («адмі» / «ністрація») and is the last resort. A fixed `--dpi 300` for images also reads the stamped sample, but
+  would change every first pass and the bench baseline for one failure mode.
 
 ## 8. Contract
 
@@ -324,10 +349,12 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
    (AC-1.1-1.3)
 3. `.\tools\ocr-bench.ps1 -Fields` (`-Fields` from 3.2.3; about 15 minutes). Expected: `build/ocr-bench.md` with CER
    per condition, p50/p95 time and the go/no-go table, and the field-accuracy share ≥ 70 %. (AC-1.5, AC-3.5)
-4. Sign in as `lecturer.fmi`, `/awards/new`, upload step with the stamped scan as «Грамота». Expected: the edit form
+4. Sign in as `lecturer.fmi`, `/awards/new`, upload step with the scan as «Грамота». Expected: the edit form
    opens, «Розпізнаємо документ…», then title, description, issuer and date filled with «Розпізнано · NN %» (the
    recognised title replaces the one taken from the file name; a title typed by hand stays), a summary line with the
-   count, and category suggestions appear. Editing a field removes its mark. (AC-2.1, AC-2.2, AC-4.1, AC-4.2)
+   count, and category suggestions appear. Editing a field removes its mark. Then a new award with the stamped scan:
+   issuer «Чернівецька обласна державна адміністрація» and the description filled, no date, the document
+   `MANUAL_REVIEW` (title and date of stamped scans: Feature 3.3). (AC-2.1, AC-2.2, AC-4.1, AC-4.2, AC-6.2)
 5. psql: `select processing_status, confidence_score, processed_at, parsed_metadata->'fields' from documents order
    by document_id desc limit 1`. Expected: `COMPLETED` or `MANUAL_REVIEW` matching the lowest field, time under
    30 s after `uploaded_at`. (AC-2.2, AC-3.1, AC-3.4)

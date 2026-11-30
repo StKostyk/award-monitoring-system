@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -18,6 +19,8 @@ class ReadersTest {
 
     private static final String TWO_PAGES = "Pages:          5\nPage    1 size: 595.28 x 841.89 pts (A4)\n"
             + "Page    2 size: 595.28 x 841.89 pts (A4)\n";
+    private static final String EMPTY_TSV = FakeRunnerFixture.TSV.lines().limit(3)
+            .collect(Collectors.joining("\n"));
 
     @TempDir
     private Path dir;
@@ -45,6 +48,75 @@ class ReadersTest {
         assertThat(page.confidence()).isEqualTo((0.965 * 7 + 0.8 * 7) / 14);
         assertThat(runner.calls().getFirst()).containsExactly("tesseract", "input.png", "ocr-1", "-l", "ukr+eng",
                 "txt", "tsv");
+    }
+
+    @Test
+    void ac61_a_page_without_words_is_read_again_as_one_block() throws Exception {
+        FakeRunnerFixture runner = new FakeRunnerFixture().on("tesseract", (command, workDir) -> {
+            boolean block = "6".equals(psm(command));
+            writeOutput(workDir, command.get(2), block ? "ЧЕРНІВЕЦЬКА АДМІНІСТРАЦІЯ" : "",
+                    block ? FakeRunnerFixture.TSV : EMPTY_TSV);
+            return "";
+        });
+
+        OcrPage page = new TesseractReader(runner, "ukr+eng").read(dir, "input.png", 1, 0, deadline());
+
+        assertThat(page.text()).isEqualTo("ЧЕРНІВЕЦЬКА АДМІНІСТРАЦІЯ");
+        assertThat(page.words()).hasSize(2);
+        assertThat(runner.calls()).hasSize(2);
+        assertThat(runner.calls().get(1)).containsExactly("tesseract", "input.png", "ocr-1-psm6", "-l", "ukr+eng",
+                "--psm", "6", "txt", "tsv");
+    }
+
+    @Test
+    void ac61_sparse_text_is_the_last_pass_and_an_empty_page_stays_empty() throws Exception {
+        FakeRunnerFixture runner = new FakeRunnerFixture().on("tesseract", (command, workDir) -> {
+            writeOutput(workDir, command.get(2), "", EMPTY_TSV);
+            return "";
+        });
+
+        OcrPage page = new TesseractReader(runner, "ukr").read(dir, "input.png", 2, 0, deadline());
+
+        assertThat(page.text()).isEmpty();
+        assertThat(page.confidence()).isZero();
+        assertThat(runner.calls()).extracting(command -> command.get(2))
+                .containsExactly("ocr-2", "ocr-2-psm6", "ocr-2-psm11");
+        assertThat(psm(runner.calls().get(2))).isEqualTo("11");
+    }
+
+    @Test
+    void ac61_a_page_with_words_is_read_once() throws Exception {
+        FakeRunnerFixture runner = new FakeRunnerFixture();
+
+        new TesseractReader(runner, "ukr+eng").read(dir, "input.png", 1, 0, deadline());
+
+        assertThat(runner.calls()).hasSize(1);
+    }
+
+    @Test
+    void ac61_text_without_scored_words_ends_the_passes() throws Exception {
+        FakeRunnerFixture runner = new FakeRunnerFixture().on("tesseract", (command, workDir) -> {
+            writeOutput(workDir, command.get(2), psm(command) == null ? "" : "ДИПЛОМ", EMPTY_TSV);
+            return "";
+        });
+
+        OcrPage page = new TesseractReader(runner, "ukr+eng").read(dir, "input.png", 1, 0, deadline());
+
+        assertThat(page.text()).isEqualTo("ДИПЛОМ");
+        assertThat(runner.calls()).extracting(ReadersTest::psm).containsExactly(null, "6");
+    }
+
+    @Test
+    void ac61_a_rendered_page_of_known_resolution_is_read_once_even_when_blank() throws Exception {
+        FakeRunnerFixture runner = new FakeRunnerFixture().on("tesseract", (command, workDir) -> {
+            writeOutput(workDir, command.get(2), "", EMPTY_TSV);
+            return "";
+        });
+
+        OcrPage page = new TesseractReader(runner, "ukr").read(dir, "page-2.pgm", 2, 300, deadline());
+
+        assertThat(page.text()).isEmpty();
+        assertThat(runner.calls()).hasSize(1);
     }
 
     @Test
@@ -159,6 +231,16 @@ class ReadersTest {
 
     private static Instant deadline() {
         return Instant.now().plus(Duration.ofSeconds(30));
+    }
+
+    private static String psm(List<String> command) {
+        int index = command.indexOf("--psm");
+        return index < 0 ? null : command.get(index + 1);
+    }
+
+    private static void writeOutput(Path workDir, String base, String text, String tsv) {
+        FakeRunnerFixture.write(workDir.resolve(base + ".txt"), text);
+        FakeRunnerFixture.write(workDir.resolve(base + ".tsv"), tsv);
     }
 
     @Test

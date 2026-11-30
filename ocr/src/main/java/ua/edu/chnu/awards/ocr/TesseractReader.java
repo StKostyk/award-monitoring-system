@@ -9,9 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads one image with Tesseract, producing the plain text and the word boxes in one pass.
+ * Reads one image with Tesseract, producing the plain text and the word boxes in one pass; an image of unknown
+ * resolution on which the automatic layout finds nothing is read again as one block, then as sparse text.
  */
 public final class TesseractReader {
+
+    private static final List<String> FALLBACK_MODES = List.of("6", "11");
 
     private final CommandRunner runner;
     private final TsvParser parser = new TsvParser();
@@ -42,12 +45,26 @@ public final class TesseractReader {
      */
     public OcrPage read(Path workDir, String image, int number, int dpi, Instant deadline)
             throws ReadFailure, InterruptedException {
-        String base = "ocr-" + number;
+        OcrPage page = pass(workDir, image, number, dpi, null, deadline);
+        List<String> modes = dpi > 0 ? List.of() : FALLBACK_MODES;
+        for (int i = 0; i < modes.size() && page.words().isEmpty() && page.text().isEmpty(); i++) {
+            page = pass(workDir, image, number, dpi, modes.get(i), deadline);
+        }
+        return page;
+    }
+
+    private OcrPage pass(Path workDir, String image, int number, int dpi, String mode, Instant deadline)
+            throws ReadFailure, InterruptedException {
+        String base = mode == null ? "ocr-" + number : "ocr-" + number + "-psm" + mode;
         List<String> command = new ArrayList<>(List.of("tesseract", image, base,
                 "-l", languages));
         if (dpi > 0) {
             command.add("--dpi");
             command.add(String.valueOf(dpi));
+        }
+        if (mode != null) {
+            command.add("--psm");
+            command.add(mode);
         }
         command.add("txt");
         command.add("tsv");
