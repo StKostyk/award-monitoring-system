@@ -114,15 +114,6 @@ public final class IssuerMatcher {
             return genitive == null ? nominal
                 : Math.max(nominal, SimilarityUtils.similarity(line, genitive, MATCH_SIMILARITY));
         }
-
-        /**
-         * The form used in a title such as «Почесна грамота Міністерства ...».
-         *
-         * @return the genitive, or the nominative when the genitive is not known
-         */
-        public String inTitle() {
-            return genitive == null ? nominative : genitive;
-        }
     }
 
     /**

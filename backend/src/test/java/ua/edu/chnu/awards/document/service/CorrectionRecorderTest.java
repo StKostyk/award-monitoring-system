@@ -97,13 +97,58 @@ class CorrectionRecorderTest {
         verify(aliases, never()).vote(ArgumentMatchers.anyLong(), ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
+    @Test
+    void ac71_a_corrected_alias_votes_under_the_recognised_suggestion() {
+        award.setAwardingOrganization(CORRECTED_ISSUER);
+        Document read = withFields(Map.of(FieldExtractor.ISSUER, Map.of("value", "Шаховий клуб", "confidence", 0.9,
+            CorrectionRecorder.RECOGNISED, "Спілка  «Любителів» шахів")));
+        when(documents.findByAwardIdOrderByUploadedAtAscIdAsc(AWARD_ID)).thenReturn(List.of(read));
+
+        recorder.record(award);
+
+        verify(aliases).vote(OWNER_ID, "спілка любителів шахів", CORRECTED_ISSUER);
+    }
+
+    @Test
+    void ac72_only_the_first_certificate_with_an_issuer_votes() {
+        award.setAwardingOrganization(CORRECTED_ISSUER);
+        Document titleOnly = withFields(Map.of(FieldExtractor.TITLE, Map.of("value", TITLE, "confidence", 0.9)));
+        Document first = withFields(Map.of(FieldExtractor.ISSUER, Map.of("value", ISSUER, "confidence", 0.9)));
+        Document second = withFields(Map.of(FieldExtractor.ISSUER, Map.of("value", "Інший орган", "confidence", 0.9)));
+        when(documents.findByAwardIdOrderByUploadedAtAscIdAsc(AWARD_ID)).thenReturn(List.of(titleOnly, first, second));
+
+        recorder.record(award);
+
+        assertThat(second.getParsedMetadata().get(CorrectionRecorder.OUTCOME))
+            .isEqualTo(Map.of(FieldExtractor.ISSUER, "CORRECTED"));
+        verify(aliases).vote(OWNER_ID, "спілка любителів шахів", CORRECTED_ISSUER);
+        verify(aliases, never()).vote(ArgumentMatchers.anyLong(), ArgumentMatchers.eq("інший орган"),
+            ArgumentMatchers.any());
+    }
+
+    @Test
+    void ac73_the_vote_value_is_nfc_with_single_spaces() {
+        String decomposed = Normalizer.normalize("Київський  університет ", Normalizer.Form.NFD);
+        award.setAwardingOrganization(decomposed);
+        read(Map.of(FieldExtractor.ISSUER, ISSUER));
+
+        recorder.record(award);
+
+        verify(aliases).vote(OWNER_ID, "спілка любителів шахів", "Київський університет");
+    }
+
     private Document read(Map<String, String> suggestions) {
         Map<String, Object> fields = new LinkedHashMap<>();
         suggestions.forEach((key, value) -> fields.put(key, Map.of("value", value, "confidence", 0.9)));
+        Document document = withFields(fields);
+        when(documents.findByAwardIdOrderByUploadedAtAscIdAsc(AWARD_ID)).thenReturn(List.of(document));
+        return document;
+    }
+
+    private static Document withFields(Map<String, Object> fields) {
         Document document = Document.builder().processingStatus(DocumentProcessingStatus.PENDING).build();
         document.finishReading(DocumentProcessingStatus.COMPLETED, null, Map.of("engine", "tesseract",
             "fields", fields), null);
-        when(documents.findByAwardIdOrderByUploadedAtAscIdAsc(AWARD_ID)).thenReturn(List.of(document));
         return document;
     }
 }

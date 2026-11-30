@@ -137,7 +137,9 @@ public class FieldExtractor {
             return found;
         }
         String value = alias.get().own() ? alias.get().value() : known.nominative();
-        return new Found(field(value, found.lineConfidence() * ANCHORED), known, found.lineConfidence());
+        Field field = field(value, found.lineConfidence() * ANCHORED);
+        return new Found(new Field(field.value(), field.confidence(), found.field().value()), known,
+            found.lineConfidence());
     }
 
     private static Optional<Found> known(List<OcrReading.Line> lines, int first, int last,
@@ -249,8 +251,19 @@ public class FieldExtractor {
      *
      * @param value      the value; a date as ISO {@code yyyy-MM-dd}
      * @param confidence 0 to 1
+     * @param recognised the suggestion a learned alias replaced, the key of its votes; null without an alias
      */
-    public record Field(String value, double confidence) {
+    public record Field(String value, double confidence, String recognised) {
+
+        /**
+         * A suggested value without a learned alias.
+         *
+         * @param value      the value
+         * @param confidence 0 to 1
+         */
+        public Field(String value, double confidence) {
+            this(value, confidence, null);
+        }
 
         /**
          * The field with its value cut to a column width.
@@ -259,7 +272,7 @@ public class FieldExtractor {
          * @return this field, or a copy with the value cut
          */
         public Field cappedAt(int length) {
-            return value.length() > length ? new Field(value.substring(0, length), confidence) : this;
+            return value.length() > length ? new Field(value.substring(0, length), confidence, recognised) : this;
         }
     }
 

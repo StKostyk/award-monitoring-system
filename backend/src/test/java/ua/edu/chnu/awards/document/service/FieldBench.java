@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,7 +43,7 @@ class FieldBench {
 
     private final IssuerMatcher matcher = new IssuerMatcher(mock(OrganizationLookup.class));
     private final FieldExtractor extractor = new FieldExtractor(matcher, mock(IssuerAliases.class),
-        Clock.systemDefaultZone());
+        Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC));
 
     @Test
     void ac35SyntheticFieldsReachTheAccuracyShare() throws IOException {

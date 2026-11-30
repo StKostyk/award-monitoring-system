@@ -48,7 +48,8 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10c | 3.2.3 Field extraction with confidence | 3.2 | 5 | SCRUM-207 | #573 | no | Done |
 | 10b | 3.2.2 Document processing after upload | 3.2 | 5 | SCRUM-206 | #572 | no | Done |
 | 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | Done |
-| 10f | 3.2.6 Stamped skewed scans read as empty text | 3.2 | 2 | SCRUM-210 | #584 | no | In review |
+| 10f | 3.2.6 Stamped skewed scans read as empty text | 3.2 | 2 | SCRUM-210 | #584 | no | Done |
+| 10g | 3.2.7 Issuer alias votes keyed on the recognised text | 3.2 | 2 | SCRUM-211 | #587 | no | In review |
 
 Total: 34 points, sprints 3–4.
 
@@ -95,6 +96,17 @@ Each item is settled in the Feature 3.1 PRD (§7, deviations 1–8) and applied 
 - The GDPR export (1.3.3) lists document metadata with `api_path`; the download endpoint makes that link work.
 - Epic refactor sweep (2026-10-05), applied in `refactor(epic-03)`: one `too-many-requests` problem with `Retry-After` for every throttle, `RequestThrottle` moved to `common/limit`, `maxSize` in the multipart 413, shared document test helpers (`support/DocumentApi`) and problem prefix, seed accounts and passwords exported from the E2E helpers, document E2E tests on fresh accounts, `readProblem` reused in the documents section. Left for later: typed not-found problems for awards, users and delegations (`about:blank` today, an API contract change); upload limits served by the API instead of constants in the frontend; the login page brand colours copied from the frontend brand files (one source or a comparison test).
 - Refactor sweep leftovers (Feature 3.1 validation): one stream-opening helper for `DocumentUpload`, `ObjectStorage` and `MalwareScreening`; `DocumentEndpointsTest` belongs under `document/controller` with its base class in `support/`.
+
+- Refactor sweep (Feature 3.2 validation), applied with 3.2.7 (same package, one gate): the per-field review mark
+  follows `app.ocr.threshold`, unused `IssuerMatcher.Issuer.inTitle()` removed, `FieldBench` on a fixed clock. Left:
+  extractor limits and field names repeat `AwardInputRules` and `FieldExtractor` (a shared constant would make
+  `document.dto` depend on `document.service`); extraction fill out of the 1 237-line `award-form.component.ts`
+  into a helper; one status map instead of four status sets in `award-extraction.ts`; fake timers for the
+  suggestion wait in `award-form.component.spec.ts`; shared fixtures for `FieldExtractor` and `AwardOwnership`; one
+  NFC-and-spaces helper in `common` for `CorrectionRecorder`, `PersonRules` and `ImportDuplicates`.
+- Validation findings left open (Feature 3.2): the extraction read is not audited (downloads are); a document
+  `PROCESSING` during each of three restarts uses all attempts and ends `FAILED`; a reading that ends after the
+  submission gets no outcome and teaches nothing.
 
 ## Risks
 
