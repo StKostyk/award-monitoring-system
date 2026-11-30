@@ -61,7 +61,7 @@ Feature 2.5 (awards of people without an account) planned 2026-11-16: [feature-2
 | 2.5.6 | Normalise imported text to NFC | 2 | ✅ Done | SCRUM-160 | [#444](https://github.com/StKostyk/award-monitoring-system/issues/444) |
 
 ### Epic 3 — Document Processing (Jira epic SCRUM-34)
-Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload only in this delivery; OCR and confidence scoring (US-006, US-007) are deferred until after Epic 8. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11. OCR returned 2026-11-30: Feature 3.2 PRD approved (23 points, sprints 12 and 13, Tesseract in its own container): [feature-3.2-ocr-parsing.md](../features/epic-03/feature-3.2-ocr-parsing.md). Feature 3.2 done 2026-11-30, passed with notes (AC-3.5 field share 64 % against 70 %, carried into 3.3); Feature 3.3 follows.
+Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload only in this delivery; OCR and confidence scoring (US-006, US-007) are deferred until after Epic 8. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11. OCR returned 2026-11-30: Feature 3.2 PRD approved (23 points, sprints 12 and 13, Tesseract in its own container): [feature-3.2-ocr-parsing.md](../features/epic-03/feature-3.2-ocr-parsing.md). Feature 3.2 done 2026-11-30, passed with notes (AC-3.5 field share 64 % against 70 %, carried into 3.3). Feature 3.3 PRD approved 2026-11-30 (25 points, sprints 12 and 13): [feature-3.3-confidence-review.md](../features/epic-03/feature-3.3-confidence-review.md).
 
 | ID | Story | Points | Status | Jira | Issue |
 |----|-------|--------|--------|------|-------|
@@ -81,6 +81,12 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.2.5 | Corrections and learned issuer aliases | 3 | ✅ Done | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
 | 3.2.6 | Stamped skewed scans read as empty text | 2 | ✅ Done | SCRUM-210 | [#584](https://github.com/StKostyk/award-monitoring-system/issues/584) |
 | 3.2.7 | Issuer alias votes keyed on the recognised text | 2 | ✅ Done | SCRUM-211 | [#587](https://github.com/StKostyk/award-monitoring-system/issues/587) |
+| 3.3.1 | Deskew and contrast in the OCR engine | 5 | 12 | SCRUM-212 | [#591](https://github.com/StKostyk/award-monitoring-system/issues/591) |
+| 3.3.2 | Script-font titles and stamp words in the extraction | 3 | 12 | SCRUM-213 | [#592](https://github.com/StKostyk/award-monitoring-system/issues/592) |
+| 3.3.3 | Document check of submitted awards in the queue | 5 | 12 | SCRUM-214 | [#593](https://github.com/StKostyk/award-monitoring-system/issues/593) |
+| 3.3.4 | Document check in the review pane with reviewer marks | 5 | 12 | SCRUM-215 | [#594](https://github.com/StKostyk/award-monitoring-system/issues/594) |
+| 3.3.5 | Bulk approval of awards that match their documents | 2 | 12 | SCRUM-216 | [#595](https://github.com/StKostyk/award-monitoring-system/issues/595) |
+| 3.3.6 | Per-field thresholds from reviewer marks | 5 | 12 | SCRUM-217 | [#596](https://github.com/StKostyk/award-monitoring-system/issues/596) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
