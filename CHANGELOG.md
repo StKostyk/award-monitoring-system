@@ -171,6 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- OCR engine reads an image again as one block, then as sparse text, when the automatic page layout finds no text (stamped, skewed scans)
 - Dashboard preferences are saved per field, so a theme picked on a stale page keeps another device's layout, and a failed save returns to the last saved choice with a notice (9.4.9).
 - Review queue: the in-rework count stays current after a decision, a link to an award no longer in the tab shows a notice, and the document sweep runs at 04:30 Kyiv time
 - Backup health and the restore lock survive a deploy (state on its own volume); a restore names an unreachable remote; mail failures and lockout notices log no e-mail address

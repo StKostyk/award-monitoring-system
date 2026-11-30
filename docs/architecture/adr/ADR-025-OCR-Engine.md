@@ -148,6 +148,9 @@ languages; without them the process exits and Compose restarts it.
   when `ocr/` changed.
 - Benchmark: `.\tools\ocr-bench.ps1` (synthetic set of 72 certificates from 12 templates in three conditions,
   OFL fonts under `ocr/src/test/resources/fonts`), result in PRD 3.2 §10.
+- Page modes: Tesseract's automatic layout (psm 3) first. An image of unknown resolution on which it finds no text
+  is read again as one block (psm 6), then as sparse text (psm 11), within the same job deadline; rendered PDF
+  pages carry `--dpi 300` and are read once (PRD 3.2 D10, story 3.2.6).
 
 ---
 
@@ -179,6 +182,7 @@ languages; without them the process exits and Compose restarts it.
 | **Date** | **Author** | **Changes** | **Reason** |
 |----------|------------|-------------|------------|
 | 2026-11-30 | Stefan Kostyk | Initial version | Story 3.2.1 (SCRUM-205) |
+| 2026-11-30 | Stefan Kostyk | Second pass for images read as empty | Story 3.2.6 (SCRUM-210) |
 
 ---
 
