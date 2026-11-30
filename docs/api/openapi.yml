@@ -1775,7 +1775,7 @@ paths:
       tags: [Documents]
       summary: Read what OCR found in a document
       description: >
-        Fields from 3.2.3; until then `fields` is empty. The processing state and the fields read from a certificate
+        The processing state and the fields read from a certificate
         or diploma of an award the caller may read (same rule as the list). While `PENDING` or `PROCESSING` the
         answer has the status and no fields; the recognised text is never returned (it is in the owner's export
         only). The award form polls it after an upload (3.2.4) (`award:read:own`).
@@ -7135,14 +7135,14 @@ components:
       enum: [PENDING, PROCESSING, COMPLETED, MANUAL_REVIEW, FAILED, SKIPPED, VERIFIED]
       description: >
         `PENDING` will be read, `PROCESSING` being read, `COMPLETED` every main field at confidence 0.7 or more,
-        `MANUAL_REVIEW` a main field below 0.7 or missing (until 3.2.3: the reading's confidence below 0.7),
+        `MANUAL_REVIEW` a main field below 0.7 or missing,
         `FAILED` unreadable or the engine unavailable after
         three attempts, `SKIPPED` not read (type other than `CERTIFICATE` or `DIPLOMA`, uploaded before 3.2, or
         OCR switched off), `VERIFIED` checked by a reviewer (Feature 3.3)
 
     DocumentExtraction:
       type: object
-      description: The reading of a document without its text; `fields` is empty until 3.2.3
+      description: The reading of a document without its text; a field is absent when it was not found
       required: [documentId, status, fields]
       properties:
         documentId:
@@ -7160,8 +7160,7 @@ components:
           maximum: 1
           nullable: true
           description: >
-            The lowest confidence of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing; until
-            3.2.3 the confidence of the reading); null before the reading finished
+            The lowest confidence of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing); null before the reading finished
         source:
           type: string
           enum: [OCR, TEXT_LAYER]

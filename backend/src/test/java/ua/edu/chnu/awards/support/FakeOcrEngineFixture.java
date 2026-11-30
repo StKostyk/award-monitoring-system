@@ -19,9 +19,10 @@ import com.sun.net.httpserver.HttpServer;
  */
 public final class FakeOcrEngineFixture implements AutoCloseable {
 
-    /** A reading of one page with confidence 0.86. */
+    /** A reading of one certificate page with confidence 0.86 in every line, so every field scores 0.8612. */
     public static final String READING = """
-        {"source":"OCR","text":"ПОЧЕСНА ГРАМОТА\\nМіністерство освіти і науки України","confidence":0.8612,
+        {"source":"OCR","text":"Міністерство освіти і науки України\\nПОЧЕСНА ГРАМОТА\\nза сумлінну працю\\n\
+        Наказ № 12 від 15.03.2024","confidence":0.8612,
          "millis":6400,"engine":{"name":"tesseract","version":"5.3.4","languages":"ukr+eng","languageData":"x"},
          "pages":[{"number":1,"width":3508,"height":2480,"confidence":0.8612,"text":"…","words":[]}]}
         """;

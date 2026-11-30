@@ -35,12 +35,28 @@ class HttpOcrEngineTest {
         OcrReading reading = engine.read(PNG, "image/png");
 
         assertThat(reading.source()).isEqualTo("OCR");
-        assertThat(reading.text()).startsWith("ПОЧЕСНА ГРАМОТА");
+        assertThat(reading.text()).startsWith("Міністерство освіти і науки України\nПОЧЕСНА ГРАМОТА");
         assertThat(reading.confidence()).isEqualTo(0.8612);
         assertThat(reading.pages()).isEqualTo(1);
         assertThat(reading.millis()).isEqualTo(6400);
         assertThat(reading.engine()).containsEntry("version", "5.3.4").containsEntry("languages", "ukr+eng");
         assertThat(fake.reads()).containsExactly("image/png");
+    }
+
+    @Test
+    void ac3_4_eachLineCarriesTheMeanConfidenceOfItsWords() {
+        fake.answer(HttpStatus.OK.value(), """
+            {"source":"OCR","text":"ПОЧЕСНА ГРАМОТА\\n\\nНаказ від\\fдруга","confidence":0.8,"millis":1,
+             "engine":{},"pages":[{"confidence":0.8,"words":[{"text":"ПОЧЕСНА","confidence":0.9},
+             {"text":"ГРАМОТА","confidence":0.7},{"text":"Наказ","confidence":0.6}]},
+             {"confidence":0.5,"words":[]}]}""");
+
+        OcrReading reading = engine.read(PNG, "image/png");
+
+        assertThat(reading.lines()).extracting(OcrReading.Line::text)
+            .containsExactly("ПОЧЕСНА ГРАМОТА", "Наказ від", "друга");
+        assertThat(reading.lines()).extracting(OcrReading.Line::confidence)
+            .containsExactly(0.8, 0.7, 0.5);
     }
 
     @Test

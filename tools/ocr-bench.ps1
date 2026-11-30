@@ -18,15 +18,22 @@
     format and source, time, confidence) to build/ocr-bench-private.md. No file name or text is written anywhere;
     keep the directory outside the repository.
 
+.PARAMETER Fields
+    Also scores the field extraction of the backend (AC-3.5): the engine answers go to build/ocr-bench-readings.json
+    (and readings.json in the -Private directory), then the backend's FieldBench appends the share of documents with
+    field accuracy of at least 0.9 per condition and the exact-match rate per field to build/ocr-bench.md (and the
+    same aggregates of the private files, scored against truth.json there, to build/ocr-bench-private.md).
+
 .EXAMPLE
     .\tools\ocr-bench.ps1
     .\tools\ocr-bench.ps1 -Export build\ocr-samples
-    .\tools\ocr-bench.ps1 -Private D:\Secrets\ocr-samples
+    .\tools\ocr-bench.ps1 -Private D:\Secrets\ocr-samples -Fields
 #>
 [CmdletBinding()]
 param(
     [string]$Export,
-    [string]$Private
+    [string]$Private,
+    [switch]$Fields
 )
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -46,11 +53,20 @@ if ($Private) {
 $properties = @('-Pbench', '-Dtest=NoUnit', '-Dsurefire.failIfNoSpecifiedTests=false')
 if ($Export) { $properties += "-Docr.bench.export=$([IO.Path]::GetFullPath((Join-Path (Get-Location) $Export)))" }
 if ($Private) { $properties += "-Docr.bench.private=$fullPrivate" }
+if ($Fields) { $properties += '-Docr.bench.fields=true' }
 
 $start = Get-Date
 Write-Host "$(Get-Date -Format 'HH:mm:ss') OCR benchmark (log: build\ocr-bench.log)..."
 & $mvnw -o -f (Join-Path $root 'ocr\pom.xml') @properties verify *> $log
 $ok = $LASTEXITCODE -eq 0
+if ($ok -and $Fields) {
+    Write-Host "$(Get-Date -Format 'HH:mm:ss') field accuracy (log: build\field-bench.log)..."
+    $bench = @('-Dtest=FieldBench', '-Dsurefire.failIfNoSpecifiedTests=false', '-Djacoco.skip=true')
+    if ($Private) { $bench += "-Dfield.bench.private=$fullPrivate" }
+    & $mvnw -o -f (Join-Path $root 'backend\pom.xml') @bench test *> (Join-Path $root 'build\field-bench.log')
+    $ok = $LASTEXITCODE -eq 0
+    if ($Private) { Remove-Item (Join-Path $fullPrivate 'readings.json') -ErrorAction SilentlyContinue }
+}
 Write-Host ("$(Get-Date -Format 'HH:mm:ss') {0} in {1:N0} min" -f $(if ($ok) { 'done' } else { 'FAILED' }),
     ((Get-Date) - $start).TotalMinutes)
 $report = Join-Path $root 'build\ocr-bench.md'

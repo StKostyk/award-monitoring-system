@@ -22,6 +22,8 @@ import org.testcontainers.containers.GenericContainer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import ua.edu.chnu.awards.ocr.fixture.CertificateFixture;
 import ua.edu.chnu.awards.ocr.fixture.ConditionFixture;
@@ -33,11 +35,15 @@ import ua.edu.chnu.awards.ocr.fixture.PdfFixture;
  * appears twice in each of three conditions (72 documents; half of the scans are two-page PDFs). Writes the
  * character error rate per condition and the time per document to {@code build/ocr-bench.md}. With
  * {@code -Docr.bench.private=<dir>} it also reads the files of that directory and writes only aggregates
- * (count, time, confidence, source), never a file name or a text, to {@code build/ocr-bench-private.md}.
+ * (count, time, confidence, source), never a file name or a text, to {@code build/ocr-bench-private.md}. With
+ * {@code -Docr.bench.fields=true} (AC-3.5) it also writes each answer with the certificate's issuer, kind and date
+ * to {@code build/ocr-bench-readings.json}, and the answers of the private files to {@code readings.json} in that
+ * directory, for the backend's {@code FieldBench} to score.
  */
 class OcrBenchIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final boolean FIELDS = Boolean.getBoolean("ocr.bench.fields");
     private static final double SCAN_GO = 0.05;
     private static final double PHOTO_GO = 0.12;
     private static final double SECONDS_GO = 20;
@@ -65,6 +71,9 @@ class OcrBenchIT {
             }
             String report = report(results, engine);
             Files.writeString(out.resolve("ocr-bench.md"), report, StandardCharsets.UTF_8);
+            if (FIELDS) {
+                writeReadings(out.resolve("ocr-bench-readings.json"), results);
+            }
             String privateDir = System.getProperty("ocr.bench.private", "");
             if (!privateDir.isBlank()) {
                 Files.writeString(out.resolve("ocr-bench-private.md"), privateRun(engine, Path.of(privateDir)),
@@ -79,10 +88,22 @@ class OcrBenchIT {
         HttpResponse<String> response = OcrContainerFixture.read(engine, document.type(), document.bytes());
         double seconds = (System.nanoTime() - started) / 1e9;
         if (response.statusCode() != 200) {
-            return new Sample(document, 1.0, seconds, response.statusCode());
+            return new Sample(document, 1.0, seconds, response.statusCode(), null);
         }
         JsonNode body = JSON.readTree(response.body());
-        return new Sample(document, CerMetric.cer(document.truth(), body.path("text").asText()), seconds, 200);
+        return new Sample(document, CerMetric.cer(document.truth(), body.path("text").asText()), seconds, 200,
+                body);
+    }
+
+    private static void writeReadings(Path file, Map<Condition, List<Sample>> results) throws IOException {
+        ArrayNode readings = JSON.createArrayNode();
+        results.forEach((condition, samples) -> samples.forEach(sample -> {
+            ObjectNode reading = readings.addObject();
+            reading.put("condition", condition.label);
+            reading.set("truth", JSON.valueToTree(sample.document().fields()));
+            reading.set("answer", sample.answer());
+        }));
+        JSON.writeValue(file.toFile(), readings);
     }
 
     private static String report(Map<Condition, List<Sample>> results, GenericContainer<?> engine)
@@ -140,6 +161,7 @@ class OcrBenchIT {
         List<Double> seconds = new ArrayList<>();
         List<Double> confidence = new ArrayList<>();
         Map<String, Integer> outcomes = new TreeMap<>();
+        ObjectNode answers = JSON.createObjectNode();
         List<Path> files;
         try (Stream<Path> listing = Files.list(dir)) {
             files = listing.filter(Files::isRegularFile).sorted().toList();
@@ -155,10 +177,14 @@ class OcrBenchIT {
             String outcome = String.valueOf(response.statusCode());
             if (response.statusCode() == 200) {
                 JsonNode body = JSON.readTree(response.body());
+                answers.set(file.getFileName().toString(), body);
                 confidence.add(body.path("confidence").asDouble());
                 outcome = type.substring(type.indexOf('/') + 1) + " " + body.path("source").asText();
             }
             outcomes.merge(outcome, 1, Integer::sum);
+        }
+        if (FIELDS) {
+            JSON.writeValue(dir.resolve("readings.json").toFile(), answers);
         }
         return String.format(Locale.ROOT, "# OCR private run (aggregates only)%n%nDocuments: %d; outcomes: %s;%n"
                         + "time p50 %.1f s, p95 %.1f s, max %.1f s; mean confidence %.2f (min %.2f).%n",
@@ -213,34 +239,41 @@ class OcrBenchIT {
         }
     }
 
-    private record Sample(Document document, double cer, double seconds, int status) {
+    private record Sample(Document document, double cer, double seconds, int status, JsonNode answer) {
     }
 
-    private record Document(String type, byte[] bytes, String truth, int pages) {
+    private record Document(String type, byte[] bytes, String truth, int pages, Map<String, String> fields) {
+
+        Document {
+            fields = Map.copyOf(fields);
+        }
 
         static Document of(Condition condition, int template, int variant) {
-            CertificateFixture.Rendered page = CertificateFixture.render(
-                    CertificateFixture.certificate(template, variant));
+            CertificateFixture.Certificate certificate = CertificateFixture.certificate(template, variant);
+            CertificateFixture.Rendered page = CertificateFixture.render(certificate);
+            Map<String, String> fields = certificate.fields();
             long seed = template * 100L + variant;
             return switch (condition) {
                 case SCAN -> variant == 1
                         ? new Document("image/png", ConditionFixture.png(ConditionFixture.scan(page.image(), seed)),
-                        page.truth(), 1)
-                        : twoPageScan(page, template, seed);
+                        page.truth(), 1, fields)
+                        : twoPageScan(page, fields, template, seed);
                 case STAMPED -> new Document("image/jpeg",
                         ConditionFixture.jpeg(ConditionFixture.stampedScan(page.image(), seed), 0.85f),
-                        page.truth(), 1);
+                        page.truth(), 1, fields);
                 case PHOTO -> new Document("image/jpeg",
-                        ConditionFixture.jpeg(ConditionFixture.photo(page.image(), seed), 0.8f), page.truth(), 1);
+                        ConditionFixture.jpeg(ConditionFixture.photo(page.image(), seed), 0.8f), page.truth(), 1,
+                        fields);
             };
         }
 
-        private static Document twoPageScan(CertificateFixture.Rendered first, int template, long seed) {
+        private static Document twoPageScan(CertificateFixture.Rendered first, Map<String, String> fields,
+                int template, long seed) {
             CertificateFixture.Rendered second = CertificateFixture.render(
                     CertificateFixture.certificate((template + 1) % CertificateFixture.TEMPLATES, 3));
             byte[] pdf = PdfFixture.scannedPdf(List.of(ConditionFixture.scan(first.image(), seed),
                     ConditionFixture.scan(second.image(), seed + 1)));
-            return new Document("application/pdf", pdf, first.truth() + "\n" + second.truth(), 2);
+            return new Document("application/pdf", pdf, first.truth() + "\n" + second.truth(), 2, fields);
         }
     }
 }
