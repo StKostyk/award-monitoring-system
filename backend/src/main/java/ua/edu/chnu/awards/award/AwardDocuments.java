@@ -56,4 +56,12 @@ public interface AwardDocuments {
      * @param award the award, locked by the caller
      */
     void recordOutcome(Award award);
+
+    /**
+     * Compares the submitted title, awarding organisation and date of a pending award with what its certificates
+     * and diplomas read, and stores the result on the award.
+     *
+     * @param award the award, locked by the caller
+     */
+    void checkDocuments(Award award);
 }

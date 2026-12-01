@@ -53,8 +53,8 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10m | 3.3.6 Per-field thresholds from reviewer marks | 3.3 | 5 | SCRUM-217 | #596 | no | To do |
 | 10l | 3.3.5 Bulk approval of awards that match their documents | 3.3 | 2 | SCRUM-216 | #595 | no | To do |
 | 10k | 3.3.4 Document check in the review pane with reviewer marks | 3.3 | 5 | SCRUM-215 | #594 | no | To do |
-| 10j | 3.3.3 Document check of submitted awards in the queue | 3.3 | 5 | SCRUM-214 | #593 | no | To do |
-| 10i | 3.3.2 Script-font titles and stamp words in the extraction | 3.3 | 3 | SCRUM-213 | #592 | no | In review |
+| 10j | 3.3.3 Document check of submitted awards in the queue | 3.3 | 5 | SCRUM-214 | #593 | no | In review |
+| 10i | 3.3.2 Script-font titles and stamp words in the extraction | 3.3 | 3 | SCRUM-213 | #592 | no | Done |
 | 10h | 3.3.1 Deskew and contrast in the OCR engine | 3.3 | 5 | SCRUM-212 | #591 | no | Done |
 
 Total: 34 points, sprints 3–4.

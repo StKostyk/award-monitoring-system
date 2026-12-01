@@ -89,6 +89,8 @@ function item(overrides: Partial<ReviewItem> = {}): ReviewItem {
     overdue: false,
     overdueNoticedAt: null,
     documentCount: 0,
+    documentCheck: null,
+    documentConfidence: null,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,

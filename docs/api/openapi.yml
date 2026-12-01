@@ -1104,7 +1104,7 @@ paths:
             type: string
             enum: [MATCHES, CHECK, PENDING, NONE]
           description: >
-            Planned (3.3.3): the award's document check; `NONE` for awards without a certificate or diploma
+            The award's document check; `NONE` for awards without a certificate or diploma
         - name: order
           in: query
           schema:
@@ -1112,7 +1112,7 @@ paths:
             enum: [deadline, check]
             default: deadline
           description: >
-            Planned (3.3.3): `check` puts `CHECK` first by `documentConfidence` ascending, then `PENDING`, none and
+            `check` puts `CHECK` first by `documentConfidence` ascending, then `PENDING`, none and
             `MATCHES`, each by deadline
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
@@ -6699,7 +6699,7 @@ components:
           type: integer
           format: int64
         documentCheck:
-          description: Planned (3.3.3) - the award's document check; null without a certificate or diploma
+          description: The award's document check; null without a certificate or diploma
           oneOf:
             - $ref: '#/components/schemas/DocumentCheckStatus'
             - type: 'null'
@@ -6707,7 +6707,7 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
-          description: Planned (3.3.3) - the lowest confidence among the compared fields
+          description: The lowest confidence among the compared fields
         delegatedFrom:
           description: The delegator when only a delegation lets the caller review the request
           oneOf:

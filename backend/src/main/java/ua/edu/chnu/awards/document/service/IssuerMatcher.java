@@ -61,6 +61,23 @@ public final class IssuerMatcher {
     }
 
     /**
+     * Whether a learned alias may stand for a recognised issuer: it names a known issuer, and an owner's own alias
+     * names the one the recognised text names, so an owner's vote cannot turn a different issuer into a match.
+     *
+     * @param alias the alias learned for the recognised text
+     * @param recognised the issuer as read from the document
+     * @return true when the alias may count as equal to the recognised issuer
+     */
+    public boolean standsFor(IssuerAliases.Alias alias, String recognised) {
+        List<Issuer> issuers = issuers();
+        Optional<Issuer> named = match(alias.value(), issuers).map(Match::issuer);
+        if (named.isEmpty() || !alias.own()) {
+            return named.isPresent();
+        }
+        return match(recognised, issuers).map(Match::issuer).equals(named);
+    }
+
+    /**
      * The known issuer a line names best, at {@link #MATCH_SIMILARITY} or more.
      *
      * @param issuers the known issuers

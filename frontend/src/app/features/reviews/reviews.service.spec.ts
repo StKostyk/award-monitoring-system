@@ -37,6 +37,15 @@ describe('ReviewsService', () => {
     request.flush({ content: [], totalElements: 0, totalPages: 0, size: 50, number: 1 });
   });
 
+  it('ac3_4_sends_the_document_check_and_the_order', () => {
+    service.list({ ...NO_REVIEW_FILTERS, check: 'NONE', order: 'check' }).subscribe();
+
+    const request = http.expectOne((r) => r.url.endsWith('/reviews'));
+    expect(request.request.params.get('check')).toBe('NONE');
+    expect(request.request.params.get('order')).toBe('check');
+    request.flush({ content: [], totalElements: 0, totalPages: 0, size: 20, number: 0 });
+  });
+
   it('9_2_9_ac1_ac3_reads_a_page_of_the_in_rework_tab', () => {
     service.returned(2, 1).subscribe();
 

@@ -82,11 +82,10 @@ public class CorrectionRecorder {
     }
 
     private static FieldOutcome compare(String suggested, String submitted) {
-        String value = comparable(submitted);
-        if (value.isEmpty()) {
+        if (comparable(submitted).isEmpty()) {
             return FieldOutcome.CLEARED;
         }
-        return value.equals(comparable(suggested)) ? FieldOutcome.ACCEPTED : FieldOutcome.CORRECTED;
+        return SimilarityUtils.same(suggested, submitted) ? FieldOutcome.ACCEPTED : FieldOutcome.CORRECTED;
     }
 
     private static String comparable(String text) {
