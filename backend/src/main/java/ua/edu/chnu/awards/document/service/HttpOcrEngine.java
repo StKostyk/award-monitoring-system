@@ -110,14 +110,15 @@ public class HttpOcrEngine implements OcrEngine {
             double pageConfidence = page.path("confidence").asDouble(confidence);
             Deque<JsonNode> words = new ArrayDeque<>();
             page.path("words").forEach(words::add);
+            int number = i + 1;
             pageTexts[i].lines().map(String::strip).filter(line -> !line.isEmpty())
-                .map(line -> line(line, words, pageConfidence))
+                .map(line -> line(line, words, pageConfidence, number))
                 .forEach(lines::add);
         }
         return lines;
     }
 
-    private static OcrReading.Line line(String line, Deque<JsonNode> words, double pageConfidence) {
+    private static OcrReading.Line line(String line, Deque<JsonNode> words, double pageConfidence, int page) {
         String[] tokens = line.split("\\s+");
         double sum = 0;
         for (String token : tokens) {
@@ -128,7 +129,7 @@ public class HttpOcrEngine implements OcrEngine {
                 sum += pageConfidence;
             }
         }
-        return new OcrReading.Line(line, sum / tokens.length);
+        return new OcrReading.Line(line, sum / tokens.length, page);
     }
 
     private String errorCode(String body) {

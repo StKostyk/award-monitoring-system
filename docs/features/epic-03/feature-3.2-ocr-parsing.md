@@ -2,7 +2,7 @@
 
 > **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
 > **Sprint**: 12 to 13 (2026-11-30 to 2026-12-13) · **Points**: 23
-> **Status**: Done 2026-11-30 (AC-3.5 no-go recorded, carried into Feature 3.3)
+> **Status**: Done 2026-11-30 (AC-3.5 no-go recorded, carried into Feature 3.3; go 2026-12-01 after 3.3.2)
 > **Author**: Stefan Kostyk
 > **Governing docs**: roadmap § Feature 3.2, US-006 (accuracy target, < 30 s, fallback to manual entry, "learns
 > from corrections"), ADR-022 (extraction criteria 1 and 2, step 3), ADR-006 addendum 2026-10-09 (event
@@ -146,6 +146,11 @@ preprocessing or the second engine is planned before 3.2.2.
   Rerun 2026-11-30 (3.2.6, second pass for pages without words): 64 % (scan 75 %, stamped 42 %, photo 75 %; exact
   match title 78 %, issuer 86 %, date 82 %), no document unread, stamped p95 2.0 s. The second pass gives text where
   the page was empty, but the stamped title and year stay unreadable without preprocessing; AC-3.5 stays NO-GO.
+
+  Rerun 2026-12-01 (Feature 3.3: 3.3.1 preprocessing on, 3.3.2 kind words and stamp lines; 96 documents with the
+  skewed condition): **GO**, 76 % (scan 75 %, stamped 54 %, photo 83 %, skewed 5/10/15° 92 %; exact match title
+  88 %, issuer 96 %, date 86 %). The same readings scored by the 3.3.1 extractor give 71 % (title 83 %, issuer
+  94 %), so preprocessing brings the share over the limit and the guessed kind words add 5 points.
 
 Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
 

@@ -31,6 +31,7 @@ class FieldExtractorTest {
 
     private static final long OWNER = 7L;
     private static final String REGION = "Шаховий клуб «Буковина»";
+    private static final double GUESSED_CAP = 0.75;
 
     private FieldExtractor extractor;
     private IssuerAliases aliases;
@@ -266,6 +267,59 @@ class FieldExtractorTest {
         Map<String, FieldExtractor.Field> fields = extractor.extract(lines("ГРАМОТА", longer));
 
         assertThat(fields.get(FieldExtractor.DESCRIPTION).value()).hasSize(FieldExtractor.MAX_DESCRIPTION);
+    }
+
+    @Test
+    void ac21_takes_a_misread_kind_word_in_the_top_third_of_the_first_page_with_a_capped_confidence() {
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines(REGION, "ФИТЛОМ", "висловлюється подяка",
+            "Дасенко Галині", "за сумлінну працю", "Наказ № 5 від 03.01.2025", "Голова   І. Б. Коваль", "x", "y"));
+
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Диплом");
+        assertThat(fields.get(FieldExtractor.TITLE).confidence()).isEqualTo(GUESSED_CAP, within(1e-9));
+        assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(REGION);
+        assertThat(extractor.extract(lines(MINISTRY, "ПОФЯКА", "x", "y", "z", "w")).get(FieldExtractor.TITLE).value())
+            .isEqualTo("Подяка Міністерства освіти і науки України");
+    }
+
+    @Test
+    void ac21_folds_upper_case_look_alikes_and_keeps_an_exact_kind_word_at_its_line_confidence() {
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines(REGION, "ВІДЗHAKA", "x"));
+
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Відзнака");
+        assertThat(fields.get(FieldExtractor.TITLE).confidence()).isEqualTo(0.9, within(1e-9));
+        assertThat(extractor.extract(lines(REGION, "ПОСВІДЧЕННЯ")).get(FieldExtractor.TITLE).value())
+            .isEqualTo("Посвідчення");
+    }
+
+    @Test
+    void ac21_guesses_no_kind_below_the_top_third_on_a_later_page_or_from_fewer_than_five_letters() {
+        List<OcrReading.Line> low = lines(REGION, "нагороджується", "Коваленко О. П.", "ФИТЛОМ", "x", "y");
+        assertThat(extractor.extract(low).get(FieldExtractor.TITLE).value()).isEqualTo("Фитлом");
+
+        List<OcrReading.Line> later = List.of(new OcrReading.Line(REGION, 0.9, 1),
+            new OcrReading.Line("нагороджується", 0.9, 1), new OcrReading.Line("ФИТЛОМ", 0.9, 2));
+        assertThat(extractor.extract(later).get(FieldExtractor.TITLE).value()).isEqualTo("Фитлом");
+
+        assertThat(extractor.extract(lines("ДИПЛ", "x", "y")).get(FieldExtractor.TITLE).value()).isEqualTo("Дипл");
+        assertThat(extractor.extract(lines("Вчена рада", "нагороджується"))).doesNotContainKey(FieldExtractor.TITLE);
+    }
+
+    @Test
+    void ac22_never_takes_a_stamp_line_for_the_title() {
+        Map<String, FieldExtractor.Field> fields = extractor.extract(lines("ПЕЧАТКА", "М.П.", "ДЛЯ ДОКУМЕНТІВ",
+            "ІДЕНТИФІКАЦІЙНИЙ КОД", "ЄДРПОУ", "02071240 АБ", "ПEЧATKA", "висловлюється щира подяка",
+            "ЗА ПЕРЕМОГУ"));
+
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("За перемогу");
+        assertThat(extractor.extract(lines("Чернівецька обласна державна адміністрація", "ПЕЧАТКА", "М. П.")))
+            .doesNotContainKey(FieldExtractor.TITLE);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Наказ № 7 від 15 березня 20__ р.", "Наказ № 7 від 15.03.20", "Наказ № 7 від 15.03.2O24",
+        "Наказ № 7 від «15» березня", "Наказ № 7 від 15.03.", "15 березня 2 24 р."})
+    void ac23_suggests_no_date_when_the_year_is_unreadable(String line) {
+        assertThat(extractor.extract(lines("ГРАМОТА", line))).doesNotContainKey(FieldExtractor.DATE);
     }
 
     private static List<OcrReading.Line> lines(String... texts) {

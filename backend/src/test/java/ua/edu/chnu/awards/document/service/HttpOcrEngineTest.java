@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,9 @@ class HttpOcrEngineTest {
             .containsExactly("ПОЧЕСНА ГРАМОТА", "Наказ від", "друга");
         assertThat(reading.lines()).extracting(OcrReading.Line::confidence)
             .containsExactly(0.8, 0.7, 0.5);
+        assertThat(reading.lines()).extracting(OcrReading.Line::page).containsExactly(1, 1, 2);
+        assertThat(OcrReading.of("TEXT_LAYER", "a\fb\n\fc", 1, 3, 1, Map.of()).lines())
+            .extracting(OcrReading.Line::page).containsExactly(1, 2, 3);
     }
 
     @Test

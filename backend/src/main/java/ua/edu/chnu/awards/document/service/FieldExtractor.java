@@ -43,6 +43,8 @@ public class FieldExtractor {
     private static final double FALLBACK = 0.6;
     private static final int SIGNATURE_LINES = 3;
     private static final int HEADER_LINES = 3;
+    private static final double GUESSED_CAP = 0.75;
+    private static final int TOP_PARTS = 3;
     private static final double ROUNDING = 10_000;
     private static final LocalDate EARLIEST = LocalDate.of(1991, 1, 1);
     private static final ZoneId KYIV = ZoneId.of("Europe/Kyiv");
@@ -103,6 +105,13 @@ public class FieldExtractor {
     private static int kindLine(List<OcrReading.Line> lines) {
         for (int i = 0; i < lines.size(); i++) {
             if (CertificateKindUtils.kind(lines.get(i).text()).isPresent()) {
+                return i;
+            }
+        }
+        long firstPage = lines.stream().filter(line -> line.page() == 1).count();
+        long topThird = (firstPage + TOP_PARTS - 1) / TOP_PARTS;
+        for (int i = 0; i < topThird; i++) {
+            if (CertificateKindUtils.guessed(lines.get(i).text()).isPresent()) {
                 return i;
             }
         }
@@ -170,17 +179,25 @@ public class FieldExtractor {
     private static Optional<Field> title(List<OcrReading.Line> lines, int kindLine, Optional<Found> issuer) {
         if (kindLine < 0) {
             return lines.stream()
-                .filter(line -> isCapitalised(line.text()))
+                .filter(line -> isCapitalised(line.text()) && !CertificateKindUtils.isStamp(line.text()))
                 .findFirst()
                 .map(line -> field(CertificateKindUtils.sentenceCase(SimilarityUtils.normalise(line.text())),
                     line.confidence() * POSITIONAL));
         }
         OcrReading.Line line = lines.get(kindLine);
-        if (kindLine + 1 < lines.size() && SimilarityUtils.normalise(line.text()).endsWith(" of")) {
-            line = joined(lines.subList(kindLine, kindLine + 2));
+        Optional<String> exact = CertificateKindUtils.kind(line.text());
+        String kind;
+        double confidence;
+        if (exact.isPresent()) {
+            if (kindLine + 1 < lines.size() && SimilarityUtils.normalise(line.text()).endsWith(" of")) {
+                line = joined(lines.subList(kindLine, kindLine + 2));
+            }
+            kind = CertificateKindUtils.kind(line.text()).orElseThrow();
+            confidence = line.confidence() * ANCHORED;
+        } else {
+            kind = CertificateKindUtils.guessed(line.text()).orElseThrow();
+            confidence = Math.min(line.confidence() * ANCHORED, GUESSED_CAP);
         }
-        String kind = CertificateKindUtils.kind(line.text()).orElseThrow();
-        double confidence = line.confidence() * ANCHORED;
         Optional<Found> named = issuer.filter(found -> found.known() != null && found.known().genitive() != null);
         if (named.isEmpty()) {
             return Optional.of(field(kind, confidence));

@@ -315,6 +315,10 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
    `OCR_PREPROCESS` defaults to `true`.
 2. `.\tools\ocr-bench.ps1 -Fields`. Expected: the field share and per-condition figures; `stamped-scan.jpg` never
    titled «Печатка». (AC-2.1-2.4)
+
+   Bench of 3.3.2 (2026-12-01, 96 documents, preprocessing on): **go**, 76 % of documents reach 0.9 (scan 75 %,
+   stamped 54 %, photo 83 %, skewed 92 %; exact match title 88 %, issuer 96 %, date 86 %); 71 % on the same
+   readings with the 3.3.1 extractor. In the unit tests a misread kind word («ФИТЛОМ») gives the title «Диплом» at 75 %.
 3. As `lecturer.fmi` submit three awards: A from `scan.png` with the filled fields kept; B from `scan.png` with the
    issuer changed; C with only a supporting document. psql `select award_id, document_check, document_confidence
    from awards where award_id in (…)`. Expected: A `MATCHES`, B `CHECK`, C null. (AC-3.1-3.3)
