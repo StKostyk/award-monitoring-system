@@ -27,7 +27,9 @@ class DocumentsOfAwardsTest {
     private final DocumentService service = mock(DocumentService.class);
     private final DocumentSharing sharing = mock(DocumentSharing.class);
     private final CorrectionRecorder corrections = mock(CorrectionRecorder.class);
-    private final DocumentsOfAwards awardDocuments = new DocumentsOfAwards(documents, service, sharing, corrections);
+    private final DocumentCheck check = mock(DocumentCheck.class);
+    private final DocumentsOfAwards awardDocuments = new DocumentsOfAwards(documents, service, sharing, corrections,
+        check);
 
     @Test
     void ac2_5_countsComeFromTheStoredDocuments() {
@@ -62,5 +64,8 @@ class DocumentsOfAwardsTest {
 
         awardDocuments.recordOutcome(award);
         verify(corrections).record(award);
+
+        awardDocuments.checkDocuments(award);
+        verify(check).refresh(award);
     }
 }

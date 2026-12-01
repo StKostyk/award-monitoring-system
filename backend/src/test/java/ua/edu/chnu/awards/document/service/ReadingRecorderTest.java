@@ -2,6 +2,8 @@ package ua.edu.chnu.awards.document.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -38,9 +40,10 @@ class ReadingRecorderTest {
 
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    private final DocumentCheck check = mock(DocumentCheck.class);
     private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
         new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
-        clock);
+        check, clock);
 
     @Test
     void ac2_2_anAttemptMovesTheDocumentToProcessingAndCountsTheAttempts() {
@@ -94,7 +97,7 @@ class ReadingRecorderTest {
         when(aliases.lookup(ArgumentMatchers.eq(OWNER_ID), ArgumentMatchers.anyString()))
             .thenReturn(Optional.of(new IssuerAliases.Alias("Шаховий клуб", true)));
         ReadingRecorder learning = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
-            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), clock);
+            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), check, clock);
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
         learning.succeed(attempt(1), reading(0.9, CERTIFICATE));
@@ -137,6 +140,16 @@ class ReadingRecorderTest {
         when(documents.findById(DOCUMENT_ID)).thenReturn(Optional.empty());
         assertThat(recorder.fail(attempt(1), "unreadable")).isFalse();
         assertThat(recorder.succeed(attempt(1), reading(0.9, "x"))).isEmpty();
+        verify(check, times(1)).refresh(document.getAward());
+    }
+
+    @Test
+    void ac33_aFinishedReadingChecksItsAwardAgain() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        recorder.succeed(attempt(1), reading(0.9, CERTIFICATE));
+
+        verify(check).refresh(document.getAward());
     }
 
     private Document document(DocumentProcessingStatus status) {

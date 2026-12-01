@@ -62,8 +62,8 @@ public class ReviewQueue {
             && grants.stream().noneMatch(grant -> tree.covers(grant.organizationId(), query.organizationId()))) {
             throw invalid("organizationId", "Organisation " + query.organizationId() + " is outside your scope");
         }
-        PageRequest pageable = PageResponse.request(page, size,
-            Sort.by(Sort.Order.asc("deadline"), Sort.Order.asc("id")));
+        PageRequest pageable = PageResponse.request(page, size, query.order() == ReviewQuery.Order.CHECK
+            ? Sort.unsorted() : Sort.by(Sort.Order.asc("deadline"), Sort.Order.asc("id")));
         if (grants.isEmpty()) {
             return Page.empty(pageable);
         }

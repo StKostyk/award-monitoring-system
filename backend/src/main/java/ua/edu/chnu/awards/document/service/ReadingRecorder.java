@@ -34,6 +34,7 @@ public class ReadingRecorder {
     private final DocumentRepository documents;
     private final OcrProperties properties;
     private final FieldExtractor extractor;
+    private final DocumentCheck check;
     private final Clock clock;
 
     /**
@@ -82,6 +83,7 @@ public class ReadingRecorder {
             DocumentProcessingStatus status = confidence.compareTo(properties.threshold()) >= 0
                 ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW;
             document.finishReading(status, confidence, metadata, Instant.now(clock));
+            check.refresh(document.getAward());
             return status;
         });
     }
@@ -98,6 +100,7 @@ public class ReadingRecorder {
         return reading(attempt.documentId()).map(document -> {
             document.finishReading(DocumentProcessingStatus.FAILED, null,
                 Map.of(ATTEMPTS, attempt.number(), "error", error), Instant.now(clock));
+            check.refresh(document.getAward());
             return true;
         }).orElse(false);
     }

@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.award.entity;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -88,6 +89,13 @@ public class Award {
 
     @Column(name = "verification_badge", nullable = false)
     private boolean verificationBadge;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "document_check", insertable = false, updatable = false, length = 10)
+    private DocumentCheckStatus documentCheck;
+
+    @Column(name = "document_confidence", insertable = false, updatable = false, precision = 5, scale = 4)
+    private BigDecimal documentConfidence;
 
     @Column(name = "impact_score")
     private Integer impactScore;

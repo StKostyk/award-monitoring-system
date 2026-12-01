@@ -185,6 +185,42 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await page.context().close();
   });
 
+  test('ac3_5 the queue shows the document check, filters and orders by it and keeps both in the url', async ({
+    browser,
+  }) => {
+    const token = uniqueToken();
+    const matches = await submittedBy(browser, owner, `Збіг з документом ${token}`);
+    const check = await submittedBy(browser, owner, `Поля до перевірки ${token}`);
+    sql(
+      `update awards set document_check = 'MATCHES', document_confidence = 0.95 where award_id = ${matches}`,
+    );
+    sql(
+      `update awards set document_check = 'CHECK', document_confidence = 0.4 where award_id = ${check}`,
+    );
+    const page = await signedInAs(browser, reviewer, FRESH_PASSWORD);
+
+    await page.goto('/reviews?check=CHECK&order=check');
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+    const rows = page.getByTestId('review-item');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().getByTestId('review-title')).toContainText(token);
+    await expect(rows.first().getByTestId('review-check')).toHaveText('Перевірте поля');
+    await expect(page.getByTestId('review-order-check')).toHaveClass(/mat-button-toggle-checked/);
+
+    await page.getByTestId('review-filter-check').click();
+    await page.getByRole('option', { name: 'Збігається з документом', exact: true }).click();
+    await expect(page).toHaveURL(/check=MATCHES/);
+    await page.reload();
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+    await expect(page.getByTestId('review-filter-check')).toContainText('Збігається з документом');
+    await expect(page.getByTestId('review-order-check')).toHaveClass(/mat-button-toggle-checked/);
+    await expect(rows.filter({ hasText: token }).getByTestId('review-check')).toHaveText(
+      'Збігається з документом',
+    );
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.context().close();
+  });
+
   test('edge a request closed elsewhere leaves the selection on the next refresh with a snack bar', async ({
     browser,
   }) => {

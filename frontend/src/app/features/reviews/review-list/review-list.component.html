@@ -72,6 +72,19 @@
             }
           </mat-select>
         </mat-form-field>
+        <mat-form-field class="reviews__filter" subscriptSizing="dynamic">
+          <mat-label>{{ 'reviews.filters.check' | transloco }}</mat-label>
+          <mat-select
+            [ngModel]="filters().check"
+            (ngModelChange)="filter({ check: $event })"
+            data-testid="review-filter-check"
+          >
+            <mat-option [value]="null">{{ 'reviews.filters.all' | transloco }}</mat-option>
+            @for (check of checks; track check) {
+              <mat-option [value]="check">{{ 'reviews.check.' + check | transloco }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
         <mat-checkbox
           class="reviews__filter-noticed"
           [checked]="filters().noticed === true"
@@ -198,7 +211,21 @@
       }
 
       <app-pane icon="inbox" [heading]="'reviews.queue.title' | transloco" flush>
-        <span paneMeta>{{ 'reviews.queue.oldestFirst' | transloco }}</span>
+        <mat-button-toggle-group
+          class="reviews__order"
+          [value]="filters().order"
+          (change)="filter({ order: $event.value })"
+          [attr.aria-label]="'reviews.queue.order' | transloco"
+          hideSingleSelectionIndicator
+          data-testid="review-order"
+        >
+          <mat-button-toggle [value]="null" data-testid="review-order-deadline">{{
+            'reviews.queue.oldestFirst' | transloco
+          }}</mat-button-toggle>
+          <mat-button-toggle value="check" data-testid="review-order-check">{{
+            'reviews.queue.checkFirst' | transloco
+          }}</mat-button-toggle>
+        </mat-button-toggle-group>
         <div class="reviews__rows-head">
           @if (visible().length > 0) {
             <mat-checkbox
@@ -259,6 +286,15 @@
                   }
                   @if (item.reviewer; as reviewer) {
                     <span class="app-st" data-testid="review-reviewer">{{ reviewer.name }}</span>
+                  }
+                  @if (item.documentCheck; as check) {
+                    <span
+                      class="app-st"
+                      [class.app-st--ok]="check === 'MATCHES'"
+                      [class.app-st--wait]="check === 'CHECK'"
+                      data-testid="review-check"
+                      >{{ 'reviews.check.' + check | transloco }}</span
+                    >
                   }
                 </span>
               </button>

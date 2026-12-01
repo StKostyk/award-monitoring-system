@@ -93,7 +93,8 @@ the readings are, so a no-go in 3.3.1 does not stop the feature.
 - **AC-3.1** (Per field) Given an award submitted with at least one `CERTIFICATE` or `DIPLOMA` that was read, then
   for `titleUk`, `awardingOrganization` and `awardDate` the check is `MATCH` when the submitted value equals the
   read value under the comparison of the 3.2 outcome (`CorrectionRecorder`: NFC, case, spaces, quotes; an issuer
-  alias counts as equal) and the reading's confidence is at or above the field's threshold; `LOW` when it equals
+  alias counts as equal when it names a known issuer, and an owner's own alias only when it names the issuer the
+  recognised text names, so an owner's vote cannot turn a different issuer into a match) and the reading's confidence is at or above the field's threshold; `LOW` when it equals
   but below the threshold; `DIFFERS` when it does not equal; `NOT_FOUND` when no document read that field. With
   several documents the best matching reading counts.
 - **AC-3.2** (Per award) Then the award's `document_check` is `MATCHES` when all three fields are `MATCH`; `CHECK`
@@ -321,7 +322,9 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
    readings with the 3.3.1 extractor. In the unit tests a misread kind word («ФИТЛОМ») gives the title «Диплом» at 75 %.
 3. As `lecturer.fmi` submit three awards: A from `scan.png` with the filled fields kept; B from `scan.png` with the
    issuer changed; C with only a supporting document. psql `select award_id, document_check, document_confidence
-   from awards where award_id in (…)`. Expected: A `MATCHES`, B `CHECK`, C null. (AC-3.1-3.3)
+   from awards where award_id in (…)`. Expected: A `MATCHES`, B `CHECK`, C null. Then submit D from `scan.png` with
+   the OCR engine stopped (`docker compose stop ocr`): `PENDING`; start the engine and wait for the retry: D
+   `MATCHES`. As `secretary.fmi` correct B's issuer back to the document's: B `MATCHES`. (AC-3.1-3.3)
 4. As `secretary.fmi` open `/reviews`. Expected: A «Збігається з документом», B «Перевірте поля», C no chip; filter
    «Перевірка документа» = «Перевірте поля» shows B only; «Спершу ті, що треба перевірити» puts B first; reload keeps
    both. (AC-3.4, AC-3.5)

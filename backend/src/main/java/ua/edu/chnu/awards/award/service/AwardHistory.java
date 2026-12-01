@@ -67,8 +67,8 @@ public class AwardHistory {
     }
 
     /**
-     * Records the submitted award, and for each read document what the owner did with its suggestions (AC-5.1),
-     * inside the caller's transaction.
+     * Records the submitted award, for each read document what the owner did with its suggestions (AC-5.1), and
+     * how the award compares with its certificates (3.3), inside the caller's transaction.
      *
      * @param award the award, flushed so that its version number is current
      */
@@ -76,6 +76,7 @@ public class AwardHistory {
     public void submitted(Award award) {
         record(award, VersionAction.SUBMITTED);
         documents.recordOutcome(award);
+        documents.checkDocuments(award);
     }
 
     /**
@@ -89,7 +90,8 @@ public class AwardHistory {
     }
 
     /**
-     * Records a reviewer's correction of a pending award with its reason, inside the caller's transaction.
+     * Records a reviewer's correction of a pending award with its reason and compares the corrected award with its
+     * certificates again, inside the caller's transaction.
      *
      * @param award  the award, flushed so that its version number is current
      * @param reason why the reviewer corrected it
@@ -97,6 +99,7 @@ public class AwardHistory {
     @Transactional(propagation = Propagation.MANDATORY)
     public void corrected(Award award, String reason) {
         record(award, VersionAction.CORRECTED, reason);
+        documents.checkDocuments(award);
     }
 
     private void record(Award award, VersionAction action) {

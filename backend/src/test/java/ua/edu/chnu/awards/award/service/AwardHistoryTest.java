@@ -121,6 +121,7 @@ class AwardHistoryTest {
         assertThat(saved.getSnapshot().impactScore()).isEqualTo(80);
         assertThat(saved.getChangedFields()).containsExactly("status", "impactScore");
         verify(documents).recordOutcome(award);
+        verify(documents).checkDocuments(award);
     }
 
     @Test

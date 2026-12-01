@@ -1323,7 +1323,15 @@
       "notFoundHint": "It may have been removed or is not available to you. Choose another request in the queue.",
       "loadFailed": "The request could not be loaded",
       "loadFailedHint": "Check the connection and choose the request again.",
-      "oldestFirst": "oldest first"
+      "oldestFirst": "oldest first",
+      "checkFirst": "to check first",
+      "order": "Queue order"
+    },
+    "check": {
+      "MATCHES": "Matches the document",
+      "CHECK": "Check the fields",
+      "PENDING": "Reading the document",
+      "NONE": "No recognised document"
     },
     "title": "Reviews",
     "tabs": {
@@ -1355,7 +1363,8 @@
       "unit": "Unit",
       "all": "All",
       "noticed": "Manager notified",
-      "lowerOverdue": "Overdue at the level below"
+      "lowerOverdue": "Overdue at the level below",
+      "check": "Document check"
     },
     "columns": {
       "recipient": "Recipient",

@@ -35,6 +35,19 @@ public final class SimilarityUtils {
     }
 
     /**
+     * Whether a submitted value equals a read one after {@link #normalise(String)}: the comparison of the document
+     * check (3.3) and of the recorded outcome (3.2).
+     *
+     * @param read      the value read
+     * @param submitted the value submitted
+     * @return true when the submitted value is not empty and both are equal
+     */
+    public static boolean same(String read, String submitted) {
+        String value = normalise(submitted);
+        return !value.isEmpty() && value.equals(normalise(read));
+    }
+
+    /**
      * How alike two texts are after {@link #normalise(String)}.
      *
      * @param first  one text

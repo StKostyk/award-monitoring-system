@@ -40,6 +40,10 @@ export interface ReviewItem {
   overdue: boolean;
   overdueNoticedAt: string | null;
   documentCount: number;
+  /** How the submitted fields compare with the recognised document; null without a recognised document. */
+  documentCheck: DocumentCheck | null;
+  /** The lowest field confidence of the reading, 0 to 1; null when not read yet. */
+  documentConfidence: number | null;
   delegatedFrom: UserRef | null;
   /** Set by `item()`, null on queue pages and claim responses. */
   canTakeOver: boolean | null;
@@ -125,12 +129,30 @@ export interface ReviewTemplate {
 /** Whose requests the queue shows: the caller's, nobody's or everybody's (null). */
 export type ReviewAssignment = 'me' | 'unassigned';
 
+/** The comparison of an award's fields with its recognised document. */
+export type DocumentCheck = 'MATCHES' | 'CHECK' | 'PENDING';
+
+/** The document check the queue filters by; `NONE` lists requests without one. */
+export type DocumentCheckFilter = DocumentCheck | 'NONE';
+
+export const DOCUMENT_CHECK_FILTERS: readonly DocumentCheckFilter[] = [
+  'CHECK',
+  'PENDING',
+  'MATCHES',
+  'NONE',
+];
+
+/** The queue order: `check` puts requests to check first; null keeps the deadline order. */
+export type ReviewOrder = 'check';
+
 export interface ReviewFilters {
   assigned: ReviewAssignment | null;
   level: ApprovalLevel | null;
   organizationId: number | null;
   /** True for requests whose missed deadline the next level was told about; null shows all. */
   noticed: true | null;
+  check: DocumentCheckFilter | null;
+  order: ReviewOrder | null;
 }
 
 /** The working days each faculty level has for a request of the faculty. */
@@ -147,6 +169,8 @@ export const NO_REVIEW_FILTERS: ReviewFilters = {
   level: null,
   organizationId: null,
   noticed: null,
+  check: null,
+  order: null,
 };
 
 /** The reviewer queue and who works on a request. */

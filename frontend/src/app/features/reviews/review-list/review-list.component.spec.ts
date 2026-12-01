@@ -65,6 +65,8 @@ function reviewItem(overrides: Partial<ReviewItem> = {}): ReviewItem {
     overdue: false,
     overdueNoticedAt: null,
     documentCount: 2,
+    documentCheck: null,
+    documentConfidence: null,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,
@@ -96,6 +98,11 @@ const translations = {
       overdue: 'Прострочено',
       noticed: 'Керівника повідомлено {{date}}',
       filters: { noticed: 'Повідомлені', lowerOverdue: 'Прострочені нижчого рівня' },
+      check: {
+        MATCHES: 'Збігається з документом',
+        CHECK: 'Перевірте поля',
+        PENDING: 'Документ читається',
+      },
       empty: 'Немає нагород на розгляді',
       batch: {
         selected: 'Вибрано: {{count}}',
@@ -286,6 +293,69 @@ describe('ReviewListComponent', () => {
       ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, noticed: true } }),
     );
     expect(element.querySelector('[data-testid="review-filter-lower-overdue"]')).toBeNull();
+  });
+
+  it('ac3_5_rows_show_the_document_check_chip', async () => {
+    await create();
+    load([
+      reviewItem({ documentCheck: 'MATCHES', documentConfidence: 0.93 }),
+      reviewItem({ awardId: 6, requestId: 9, documentCheck: 'CHECK', documentConfidence: 0.41 }),
+      reviewItem({ awardId: 7, requestId: 10, documentCheck: 'PENDING' }),
+      reviewItem({ awardId: 8, requestId: 11 }),
+    ]);
+    const chips = Array.from(element().querySelectorAll('[data-testid="review-item"]')).map(
+      (row) => row.querySelector('[data-testid="review-check"]')?.textContent?.trim() ?? null,
+    );
+
+    expect(chips).toEqual([
+      'Збігається з документом',
+      'Перевірте поля',
+      'Документ читається',
+      null,
+    ]);
+  });
+
+  it('ac3_5_the_check_filter_and_the_order_reach_the_query_and_the_url', async () => {
+    await create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.filter({ check: 'CHECK' });
+    element().querySelector<HTMLElement>('[data-testid="review-order-check"] button')?.click();
+
+    expect(store.dispatch).toHaveBeenCalledWith(
+      ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, check: 'CHECK' } }),
+    );
+    expect(store.dispatch).toHaveBeenCalledWith(
+      ReviewsActions.filtersChanged({
+        filters: { ...NO_REVIEW_FILTERS, check: 'CHECK', order: 'check' },
+      }),
+    );
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { check: 'CHECK', order: 'check' },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  });
+
+  it('ac3_5_a_link_with_check_and_order_opens_the_queue_filtered', async () => {
+    query.next(convertToParamMap({ check: 'check', order: 'CHECK' }));
+    await create();
+
+    expect(store.dispatch).toHaveBeenCalledWith(
+      ReviewsActions.filtersChanged({
+        filters: { ...NO_REVIEW_FILTERS, check: 'CHECK', order: 'check' },
+      }),
+    );
+    expect(store.dispatch).not.toHaveBeenCalledWith(ReviewsActions.opened());
+  });
+
+  it('ac3_5_unknown_values_in_the_url_are_ignored', async () => {
+    query.next(convertToParamMap({ check: 'maybe', order: 'title' }));
+    await create();
+
+    expect(store.dispatch).toHaveBeenCalledWith(ReviewsActions.opened());
   });
 
   it('ac2_4_a_dean_lists_the_noticed_requests_of_the_faculty_secretaries', async () => {

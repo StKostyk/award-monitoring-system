@@ -10,6 +10,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
@@ -53,7 +54,9 @@ import { ReviewQueueComponent } from '../review-queue/review-queue.component';
 import { ReworkListComponent } from '../rework-list/rework-list.component';
 import {
   BatchItemResult,
+  DOCUMENT_CHECK_FILTERS,
   DecisionType,
+  DocumentCheckFilter,
   ReviewAssignment,
   ReviewFilters,
   ReviewItem,
@@ -99,6 +102,8 @@ const TABS: { assigned: ReviewAssignment | null; label: string }[] = [
     FormsModule,
     RouterLink,
     MatButton,
+    MatButtonToggle,
+    MatButtonToggleGroup,
     MatCheckbox,
     MatFormField,
     MatLabel,
@@ -141,6 +146,7 @@ export class ReviewListComponent implements OnInit {
   protected readonly lowerLevel: ApprovalLevel | null =
     this.levels.at(-1) === 'DEAN' ? 'FACULTY_SECRETARY' : null;
   protected readonly pageSizes = PAGE_SIZES;
+  protected readonly checks = DOCUMENT_CHECK_FILTERS;
   protected readonly units = signal<OrganizationSummary[]>([]);
   private readonly wide = toSignal(
     inject(BreakpointObserver)
@@ -215,7 +221,7 @@ export class ReviewListComponent implements OnInit {
 
   ngOnInit(): void {
     this.notice.set((history.state as { notice?: string } | null)?.notice ?? null);
-    this.store.dispatch(ReviewsActions.opened());
+    this.openQueue();
     forkJoin([
       this.organizationList.ofType('FACULTY'),
       this.organizationList.ofType('DEPARTMENT'),
@@ -245,11 +251,23 @@ export class ReviewListComponent implements OnInit {
     }
   }
 
+  /**
+   * Applies a filter change; the document check and the order also go to the URL.
+   *
+   * @param change the filters to change
+   */
   filter(change: Partial<ReviewFilters>): void {
     this.ticked.set(new Set());
-    this.store.dispatch(
-      ReviewsActions.filtersChanged({ filters: { ...this.filters(), ...change } }),
-    );
+    const filters = { ...this.filters(), ...change };
+    this.store.dispatch(ReviewsActions.filtersChanged({ filters }));
+    if ('check' in change || 'order' in change) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { check: filters.check, order: filters.order },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
   }
 
   page(event: PageEvent): void {
@@ -396,6 +414,22 @@ export class ReviewListComponent implements OnInit {
     }
     if (failed.length > 0) {
       this.refresh();
+    }
+  }
+
+  /** Loads the queue with the document check and the order of the URL, ignoring values it does not know. */
+  private openQueue(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const check = params.get('check')?.toUpperCase() as DocumentCheckFilter | undefined;
+    const fromUrl: Partial<ReviewFilters> = {
+      check: check !== undefined && this.checks.includes(check) ? check : null,
+      order: params.get('order')?.toLowerCase() === 'check' ? 'check' : null,
+    };
+    const filters = this.filters();
+    if (fromUrl.check === filters.check && fromUrl.order === filters.order) {
+      this.store.dispatch(ReviewsActions.opened());
+    } else {
+      this.store.dispatch(ReviewsActions.filtersChanged({ filters: { ...filters, ...fromUrl } }));
     }
   }
 
