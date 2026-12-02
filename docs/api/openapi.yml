@@ -1904,8 +1904,8 @@ paths:
       tags: [Documents]
       summary: Document check threshold with its error guarantee
       description: >
-        The latest threshold the nightly job chose by Learn-then-Test: among awards whose check is `MATCHES`, the
-        share with a wrong field is at most `epsilon` with probability at least 1 − `delta`, computed from reviewer
+        The latest threshold the nightly job chose by Learn-then-Test: the share of checked awards that are
+        `MATCHES` and have a wrong field is at most `epsilon` with probability at least 1 − `delta`, computed from reviewer
         marks (`MARKS`) or the counts shipped with the model (`SHIPPED`); the curve lists every tested threshold
         (`SYSTEM_ADMIN`, story 3.4.5).
       x-status: planned
@@ -6834,10 +6834,10 @@ components:
           enum: [MARKS, SHIPPED]
         units:
           type: integer
-          description: Calibration documents at or above the threshold
+          description: Calibration documents (all of them; the bound is on the joint share)
         errors:
           type: integer
-          description: Of them, documents with a wrong field
+          description: Documents at or above the threshold with a wrong field
         computedAt:
           type: [string, 'null']
           format: date-time
