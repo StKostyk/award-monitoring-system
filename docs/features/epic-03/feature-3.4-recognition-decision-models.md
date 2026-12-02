@@ -1,0 +1,402 @@
+# Feature 3.4: Recognition decision models
+
+> **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
+> **Sprint**: 12 to 13 (2026-12-02 to 2026-12-13) · **Points**: 30
+> **Status**: Approved 2026-12-02
+> **Author**: Stefan Kostyk
+> **Governing docs**: US-006 (suggestions, learning), US-007 (confidence per field, bulk approval, thresholds from
+> flagged errors), Feature 3.2 PRD (§7 D4 threshold 0.7, D5 aliases, D9 text never in an answer, §8.3
+> `parsed_metadata`), Feature 3.3 PRD (AC-3.1 comparison, AC-4.4 reviewer marks, AC-4.5 `verified`, 3.3.6 replaced
+> here), Feature 2.x duplicate check (`DuplicateFinder`, problem `award-possible-duplicate`), ADR-025 (engine),
+> ADR-022 (extraction), `DATA_DICTIONARY.md` §2.3 `documents`, `awards`, `ocr_field_reviews`
+
+## 1. Problem and personas
+
+The document check of 3.3.3 compares a confidence with a fixed 0.7. That confidence is a product of the Tesseract
+line score and a hand-set rule certainty (1.0, 0.8, 0.6, a 0.75 cap); nothing says that a field read at 0.8 is
+right 80 % of the time, and the bench shows it is not (stamped scans: high line scores, wrong titles). Bulk approval
+of `MATCHES` awards (3.3.5) therefore rests on a number without a measured error rate, and the per-field rule of
+3.3.6 (smallest t with at most 5 % flagged) has no statement of how sure that 5 % is with 30 marks. The duplicate
+check needs the same award date and a title similarity of 0.6: a typo in the date hides a real duplicate, and
+yearly events with the same title («Чемпіонат області з стрільби з лука») on the same date of different years are
+the only thing keeping them apart.
+
+- **Alina, faculty secretary** (US-007): approves matching awards together and needs to know how many of them can
+  be wrong, not a colour; sees per field how likely the reading is right.
+- **Anastasia, lecturer** (US-006): is warned about a duplicate she entered with a slightly different date, and not
+  warned about this year's championship because last year's has the same title.
+- **System administrator**: sees the threshold in force, the evidence behind it and the error bound it gives.
+
+## 2. Scope
+
+**In**
+- Reading features: the numbers the engine and the extractor already compute (line confidence, rule, issuer
+  similarity, skew angle, gray range, source, pages) kept per field in the stored reading, no text (3.4.1).
+- A labelled set: the synthetic generator at scale (thousands of certificates, more templates and conditions) and a
+  local labelling tool for a private set of real certificates and diplomas; aggregates only in the repository
+  (3.4.2).
+- A model study outside the gate: logistic regression, logistic regression with an issuer random intercept, random
+  forest, gradient boosting and a small neural network predicting a wrong field; grouped cross-validation by person
+  and by issuer; synthetic to real transfer; Platt and isotonic calibration; Brier score, ECE, AUC, reliability
+  diagrams; cost-sensitive threshold; the chosen model exported for the backend (3.4.3).
+- The calibrated probability per field in the document check and the pane instead of the raw confidence (3.4.4).
+- A threshold with a guarantee: Learn-then-Test over the calibrated probabilities, so that among awards the check
+  calls `MATCHES` the share with a wrong field is at most ε with probability at least 1 − δ; recomputed nightly from
+  reviewer marks; shown in the bulk approval dialog and to the administrator. Replaces 3.3.6 (3.4.5, SCRUM-217).
+- Duplicate detection by the Fellegi-Sunter model with parameters estimated by EM, replacing the fixed trigram
+  rule; the match probability in the existing problem answer and dialog (3.4.6).
+
+**Out**
+- Title to category classification (same method as 3.4.3, no new decision in the system).
+- Image models (CNN) and any model on the recognised text: the sets are too small and the text stays out of the
+  model (3.2 D9).
+- Active learning for the labelling order; survival or queueing models of review time (no real logs).
+- Real documents in the repository, CI or the demo server; training inside the application.
+- Owner corrections as labels (3.3 D6 still holds: owners also correct by preference).
+
+## 3. Stories
+
+| # | Story | Pts | Parallel | Depends on |
+|---|-------|-----|----------|------------|
+| 3.4.1 | Reading features in the engine answer and the stored reading | 5 | no | 3.3.4 merged |
+| 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | no | 3.4.1 |
+| 3.4.3 | Model study: wrong-field prediction and calibration | 5 | no | 3.4.2 |
+| 3.4.4 | Calibrated field probability in the document check | 5 | no | 3.4.3 |
+| 3.4.5 | Document check threshold with an error guarantee (SCRUM-217) | 5 | no | 3.4.4, 3.3.5 |
+| 3.4.6 | Probabilistic duplicate detection | 5 | no | 3.4.2 |
+
+Order 3.4.1 → 3.4.5, then 3.4.6 (it needs only the labelled awards of 3.4.2). Feature 3.3 keeps 3.3.4 and 3.3.5;
+its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
+
+## 4. Acceptance criteria
+
+### 3.4.1 Reading features in the engine answer and the stored reading (SCRUM-218)
+
+- **AC-1.1** (Engine answer) Given a raster page read with preprocessing, when the engine answers, then each page
+  carries `angle` (the applied deskew in degrees, 0 when none) and `grayRange` ((p99 − p1) / 255 before the
+  stretch, 0 to 1); a text-layer page carries neither. The answer stays free of image data.
+- **AC-1.2** (Field features) Given a reading, when the extractor finds a field, then the stored reading keeps
+  under `fields.<field>.features` the numbers `lineConfidence` (mean of its lines), `rule` (`ANCHORED`,
+  `POSITIONAL`, `FALLBACK`, `GUESSED`), `issuerSimilarity` (normalised Levenshtein similarity to the nearest known
+  issuer or alias, issuer only), `length` (characters), `letterShare`, `dateComplete` (date only), and per document
+  `source`, `pages`, `angle`, `grayRange`, `meanConfidence` (all lines), `lineCount`, with `featuresVersion` 1. No
+  value in `features` is text from the document.
+- **AC-1.3** (Unchanged behaviour) Given the features stored, then the field values, confidences, document status
+  and the document check are the same as before the story (the features are recorded, not used, until 3.4.4).
+- **AC-1.4** (Privacy) Given `GET /documents/{id}/extraction` or any other answer, then `features` is not returned to
+  the owner or a reviewer; the export of the owner (format 1.11) keeps the stored reading as before.
+
+### 3.4.2 Labelled set: synthetic generator at scale and the labelling tool (SCRUM-219)
+
+- **AC-2.1** (Generator) Given `tools/ml-dataset.ps1 -Synthetic -Count n` (default 3000), when it runs, then it
+  generates certificates from at least 40 templates (school, university, sport, science and civic kinds; one and two
+  pages; varied layouts and fonts), issuers from a list of at least 60 organisations, random recipients and dates in
+  four formats, under the bench conditions plus blur, JPEG quality and uneven light, reads them with the engine
+  image, extracts the fields with the backend extractor and writes `build/ml/synthetic.csv`: one row per extracted
+  field with the features of AC-1.2, `template`, `condition`, `issuerGroup`, `field` and the label `wrong`.
+- **AC-2.2** (Label) Given a read field and its truth, then `wrong` is 0 when the values are equal under the
+  comparison of 3.3 AC-3.1 (NFC, case, spaces, quotes, a known issuer alias) and 1 otherwise; a field the extractor
+  did not find gives no row and counts in a separate `notFound` share.
+- **AC-2.3** (Labelling tool) Given a private directory with subdirectories `P1` … `Pn` (one per person), when `python
+  ml/label.py <dir>` runs, then a page on `127.0.0.1` only (random port, a token in the URL) shows each document with
+  the fields read by the engine prefilled (title, issuer, date), keys to accept, correct, mark «unreadable» and name
+  another file as the same certificate (`sameAs`); it saves `truth.json` in that directory atomically after each
+  document and resumes where it stopped.
+- **AC-2.4** (Real set) Given the labelled private directory, when `tools/ml-dataset.ps1 -Private <dir>` runs, then
+  it writes `<dir>/ml/real.csv` with the same columns plus `person` (P1 … Pn) and never writes a file name, a value
+  or text into the repository or `build/`; `build/ml/real-summary.md` gets counts only (documents, fields, wrong
+  share per field, per person and per kind).
+- **AC-2.5** (Tests) Given `ml/tests`, then pytest covers the label comparison against the Java comparison on a
+  shared fixture, the CSV writer's column set and the tool's refusal to bind to anything but `127.0.0.1`; the gate
+  runs them when `ml/` changed.
+
+### 3.4.3 Model study: wrong-field prediction and calibration (SCRUM-220)
+
+- **AC-3.1** (Models) Given the synthetic and real CSV files, when `python ml/study.py --out <dir>` runs, then it fits
+  and compares: M0 the current confidence (isotonic only), M1 logistic regression (L2), M2 logistic regression with
+  a Gaussian random intercept per issuer group (penalised likelihood, variance chosen by inner cross-validation;
+  an unseen issuer gets 0), M3 random forest, M4 gradient boosting, M5 a one-hidden-layer neural network.
+- **AC-3.2** (Validation) Then every model is evaluated by leave-one-person-out on the real set, by 5-fold grouped
+  by issuer on the real set, trained on synthetic and tested on real, and trained on synthetic plus real folds;
+  hyperparameters are chosen inside the training folds only.
+- **AC-3.3** (Metrics) Then the report gives per model and scheme AUC, average precision, Brier score with its
+  reliability-resolution decomposition, log loss and ECE (15 equal-mass bins), each with a 95 % cluster bootstrap
+  interval over persons or issuers, reliability diagrams, ROC and PR curves, and a learning curve over the size of
+  the real training set.
+- **AC-3.4** (Calibration) Then Platt and isotonic calibration are compared on held-out folds for M1-M5 and the
+  better one by Brier score is kept per model.
+- **AC-3.5** (Cost threshold) Then the report gives the expected cost per document over the threshold for cost
+  ratios c_miss / c_review of 5, 10 and 20, the Bayes threshold τ* = c_review / (c_review + c_miss) on the calibrated
+  probability of a wrong field, and its observed cost against the 0.7 rule.
+- **AC-3.6** (Choice and export) Then the model with the lowest grouped Brier score is chosen, the simpler one when
+  the bootstrap intervals overlap, refit on all data and written to `backend/src/main/resources/ocr/field-model.json`
+  (`version`, `trainedAt`, `family`, feature list, coefficients or trees, calibration map, a fallback calibration
+  of the raw confidence for readings without features, the aggregate counts of 3.4.5 and the metrics summary); no
+  row, id or text of the real set is in it, and tree leaves hold at least 20 rows.
+- **AC-3.7** (Reproducibility) Then the run is deterministic for a given seed and data, `ml/requirements.txt` pins
+  every package, and `docs/ml/MODEL_REPORT.md` records the aggregates of the chosen run.
+
+### 3.4.4 Calibrated field probability in the document check (SCRUM-221)
+
+- **AC-4.1** (Probability) Given a new reading, then each field gets `probability` (the calibrated probability that
+  the read value is right, from `field-model.json`) next to `confidence`; a stored reading without features gets it
+  from the fallback calibration when the check is computed.
+- **AC-4.2** (Check) Given the document check of 3.3 AC-3.1, then the field result uses `probability` against the
+  threshold in force (0.7 until 3.4.5) instead of `confidence`; `document_confidence` becomes the lowest probability;
+  `MANUAL_REVIEW` of a new reading follows the same rule.
+- **AC-4.3** (Recompute) Given a deployment with a new model version, when the application starts, then the check of
+  every award with an open request is recomputed once (keyed on the stored model version) and logged with the count.
+- **AC-4.4** (Pane and API) Given `GET /awards/{id}/document-check`, then each field carries `probability`; the pane
+  shows «Імовірність правильного розпізнавання · NN %» instead of «Розпізнано · NN %»; marks of 3.3.4 store the
+  probability the pane showed.
+- **AC-4.5** (Switch) Given `APP_OCR_MODEL_ENABLED=false`, then the check and the pane use `confidence` as in 3.3.3;
+  a model file that fails to load (version, feature list) keeps the application up with the switch effectively off
+  and a health detail `fieldModel: DOWN`.
+
+### 3.4.5 Document check threshold with an error guarantee (SCRUM-217)
+
+- **AC-5.1** (Procedure) Given calibration units (one per document with its compared fields: the lowest probability
+  and whether any field is wrong), when the threshold is computed, then for λ = 0.99, 0.98, …, 0.50 in that order
+  n(λ) is the number of units with lowest probability ≥ λ, k(λ) those of them with a wrong field and p(λ) =
+  P(Bin(n(λ), ε) ≤ k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99
+  already fails, λ̂ = 1 (no award is `MATCHES`). Defaults ε = 0.05, δ = 0.10 (`app.ocr.risk.*`).
+- **AC-5.2** (Guarantee) Given exchangeable units, then the procedure gives P(error share among `MATCHES` ≤ ε) ≥ 1 − δ;
+  the unit test checks it on simulated data (10 000 runs, observed violation rate within the binomial interval of
+  δ), and the admin guide states the condition.
+- **AC-5.3** (Source) Given reviewer marks of verified approvals of the last 365 days (3.3 AC-4.5: unit wrong when a
+  field is flagged), when there are at least 200 units, then they are the calibration units; otherwise the counts
+  shipped in `field-model.json` (the real set's calibration split) are used; the source is stored.
+- **AC-5.4** (Job) The job runs at `APP_OCR_CALIBRATION_CRON` (default `0 0 5 * * *`, Europe/Kyiv), stores a row in
+  `ocr_risk_thresholds` (λ̂, ε, δ, source, n and k at λ̂, curve, computed_at), recomputes the check of awards with
+  an open request when λ̂ changed and writes one audit row `OCR_THRESHOLD_COMPUTED` (old → new, source).
+- **AC-5.5** (Visibility) Given a system administrator, when it calls `GET /ocr/thresholds`, then 200 `OcrRiskThreshold
+  {threshold, epsilon, delta, source, units, errors, computedAt, curve[]}`; 403 for anyone else. Given the batch
+  dialog of 3.3.5 with «Документи перевірено» and λ̂ < 1, then it shows «Серед нагород, що збігаються з документом,
+  помилкових не більше 5 % з імовірністю 90 %» with the values in force.
+- **AC-5.6** (Replaces) The per-field 5 % rule and `ocr_field_thresholds` of the 3.3 PRD are not built; the 3.3 PRD
+  points here.
+
+### 3.4.6 Probabilistic duplicate detection (SCRUM-222)
+
+- **AC-6.1** (Comparison vector) Given two awards of the same block (personal: same owner; unit: same recipient
+  unit, as `DuplicateFinder` today), then the comparison vector has title similarity (highest pg_trgm similarity of
+  the Ukrainian and English titles: ≥ 0.9, 0.7-0.9, 0.5-0.7, below), date (same, ≤ 7 days, ≤ 366 days, more or
+  missing), issuer (same organisation or equal text, similarity ≥ 0.8, different, missing), category (same,
+  different) and a shared document file (yes, no); candidate pairs need title similarity ≥ 0.3.
+- **AC-6.2** (Model) Then the match probability is P(M | γ) = p ∏ m_j(γ_j) / (p ∏ m_j(γ_j) + (1 − p) ∏ u_j(γ_j)) under
+  conditional independence, with p, m and u estimated by EM (add-one smoothing, stop when the log-likelihood gains
+  less than 1e-6 or after 200 iterations, m of the top title level above u); a pair is a possible duplicate when the
+  probability is at least 0.5.
+- **AC-6.3** (Parameters) Given at least 500 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
+  MON`), then EM refits on them and a row goes to `duplicate_model_fits` (parameters, pairs, iterations,
+  log-likelihood, source); with fewer pairs the parameters shipped in `duplicate-model.json` (fit on the synthetic
+  and real labelled awards by the study) are used.
+- **AC-6.4** (Answer) Given a save that finds possible duplicates, then the problem `award-possible-duplicate` lists
+  them as before with `matchProbability` added, and the dialog shows «Імовірність дубліката NN %»; acknowledging
+  works as before.
+- **AC-6.5** (Study) Given `python ml/duplicates.py`, then the report compares the model with EM parameters, with
+  supervised parameters and the current rule (same date and similarity ≥ 0.6) by precision, recall and F1 on the
+  real labelled awards (`sameAs` pairs, yearly events as hard negatives) and on synthetic perturbed copies, with
+  bootstrap intervals; `docs/ml/MODEL_REPORT.md` records the aggregates.
+
+## 5. Edge cases
+
+| Case | Expected | AC |
+|------|----------|----|
+| Text-layer PDF | no `angle`, `grayRange`; `source` = text layer; the model uses its own level | 1.1, 1.2 |
+| Reading stored before 3.4.1 | fallback calibration of the raw confidence | 4.1 |
+| Field not found | `NOT_FOUND` as before; no probability | 2.2, 4.2 |
+| Model file of a newer feature version than the extractor writes | load refused, switch off, health DOWN | 4.5 |
+| One person dominates the real set | leave-one-person-out shows it; summary flags a person above 40 % | 3.2, 2.4 |
+| Issuer never seen in training | random intercept 0; trees use the numeric features only | 3.1 |
+| Fewer than 200 marked units | shipped counts used, source `SHIPPED` | 5.3 |
+| No λ passes | λ̂ = 1, every award `CHECK`, dialog shows no bound | 5.1, 5.5 |
+| Job twice in a day, two instances | same λ̂, one audit row per change | 5.4 |
+| Yearly event with the same title and day, another year | date level «more» keeps the probability below 0.5 | 6.1, 6.2 |
+| Same certificate entered with the date off by two days | date level «≤ 7 days» and the same file or issuer give ≥ 0.5 | 6.1, 6.2 |
+| EM converges to swapped classes | constraint m(top title) > u(top title) swaps them back | 6.2 |
+| Labelling tool opened from another machine | not reachable (loopback bind, token) | 2.3 |
+| A real file name or value in `build/` or a commit | never written; pytest and a grep of `build/ml` in the gate | 2.4, 2.5 |
+
+## 6. Dependencies
+
+**Tables**: `documents.parsed_metadata` (JSONB, features added, no migration); `awards.document_check`,
+`document_confidence` (V059); `ocr_field_reviews` (V060, 3.3.4); new `ocr_risk_thresholds` (V061), new
+`duplicate_model_fits` (V062).
+
+**Endpoints**: changed `GET /awards/{id}/document-check` (probability), `GET /ocr/thresholds` (new schema), the
+problem `award-possible-duplicate` (`matchProbability`); no new path.
+
+**Services**: `ocr/` `Preprocessor` (angle, gray range in the answer), `FieldExtractor` (features),
+`ReadingRecorder`, new `FieldModel` (load, evaluate, calibrate), `DocumentCheck`, new `RiskThreshold` (procedure)
+and its job, `DuplicateFinder` (comparison vector, probability), new `DuplicateModel` (EM) and its job.
+
+**Tooling**: `ml/` (Python 3.12+, numpy, scipy, pandas, scikit-learn, matplotlib, pytest; pinned),
+`tools/ml-dataset.ps1`, the gate runs `ml/tests` when `ml/` changed.
+
+**Frontend**: review pane wording, batch dialog bound line, duplicate dialog probability, i18n uk/en.
+
+**External**: none; the private set stays in a directory outside the repository.
+
+## 7. Technical decisions
+
+Inherited: engine and port (ADR-025), the text stays out of every answer (3.2 D9), comparison of 3.3 AC-3.1, marks
+and `verified` (3.3 D5, D7), nightly jobs in Europe/Kyiv outside the DST hour, duplicate blocks and acknowledgement
+of the duplicate check.
+
+Proposed deviations:
+- **D1** The models are fitted in Python outside the application (`ml/`, run by hand like the bench) and evaluated
+  in Java from a versioned JSON file; no ML runtime in the backend. Logistic regression is a dot product and a
+  sigmoid; a tree ensemble is a loop over split tables; isotonic calibration is a step function. New ADR-026.
+- **D2** Real labelled data: my own certificates and diplomas and those of four people who agreed to it, in a
+  directory outside the repository with one subdirectory per person; only aggregates reach the repository. The
+  shipped model holds coefficients or trees with at least 20 rows per leaf, which carry no single document.
+  This is not university data, so the research authorisation of the open item does not apply to it.
+- **D3** The displayed «NN %» becomes the calibrated probability that the field is right; the raw confidence stays
+  stored as a feature and for the fallback.
+- **D4** 3.3.6 (SCRUM-217) is replaced by 3.4.5: one threshold on the lowest field probability chosen by
+  Learn-then-Test with a stated guarantee, instead of per-field thresholds from a 5 % rule without one;
+  `ocr_field_thresholds` (planned V061 of 3.3) is not created, V061 is `ocr_risk_thresholds`.
+- **D5** The guarantee is on the share of `MATCHES` awards with a wrong field (the risk bulk approval takes), not on
+  single fields; λ walks from strict to lenient so no multiple-testing correction is needed (fixed-sequence
+  testing).
+- **D6** Duplicates: Fellegi-Sunter with EM because pairs are unlabelled in production; the same date is no longer
+  required (a date typo was invisible), the blocks stay as they are, and the problem shape gains one field.
+- **D7** The issuer random intercept and the neural network are compared in the study; the shipped model is chosen
+  by the rule of AC-3.6, so an interpretable logistic regression wins ties.
+- **D8** Python tests join the gate only when `ml/` changed (about 5 s); the study and the dataset runs stay outside
+  it (minutes to hours, needs the engine and the private directory).
+
+## 8. Contract
+
+### 8.1 OpenAPI changes
+
+Written in this PRD's PR, `x-status: planned`:
+- `GET /awards/{id}/document-check` (3.4.4): `DocumentCheckField` gains `probability` (number 0-1, nullable); the
+  description names the calibrated probability and the threshold in force.
+- `GET /ocr/thresholds` (3.4.5): replaces the 3.3.6 stub; 200 `OcrRiskThreshold {threshold (0.5-1), epsilon,
+  delta, source enum [MARKS, SHIPPED], units, errors, computedAt nullable, curve: [{threshold, units, errors,
+  pValue}]}`; 401; 403. `OcrFieldThreshold` is removed.
+- Problem `award-possible-duplicate` (3.4.6): `DuplicateMatch` gains `matchProbability` (number 0-1); its
+  description no longer requires the same award date.
+
+### 8.2 Migrations
+
+- **V061__ocr_risk_thresholds.sql** (3.4.5): `ocr_risk_thresholds (computation_id BIGSERIAL PK, threshold
+  NUMERIC(3,2) NOT NULL CK 0.50-1.00, epsilon NUMERIC(4,3) NOT NULL, delta NUMERIC(4,3) NOT NULL, source VARCHAR(10)
+  NOT NULL CK `MARKS`, `SHIPPED`, units INTEGER NOT NULL, errors INTEGER NOT NULL, curve JSONB NOT NULL, computed_at
+  TIMESTAMPTZ NOT NULL DEFAULT now())`, index `(computed_at DESC)`; no seed (no row = shipped counts on first run).
+- **V062__duplicate_model_fits.sql** (3.4.6): `duplicate_model_fits (fit_id BIGSERIAL PK, source VARCHAR(10) NOT
+  NULL CK `EM`, `SHIPPED`, pairs INTEGER NOT NULL, match_share NUMERIC(6,5) NOT NULL, parameters JSONB NOT NULL,
+  iterations INTEGER NOT NULL, log_likelihood DOUBLE PRECISION NULL, fitted_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  index `(fitted_at DESC)`.
+
+### 8.3 Configuration
+
+`APP_OCR_MODEL_ENABLED` (default `true`), `app.ocr.risk.epsilon` 0.05, `app.ocr.risk.delta` 0.10,
+`app.ocr.risk.min-units` 200, `app.ocr.risk.window-days` 365, `APP_OCR_CALIBRATION_CRON` (`0 0 5 * * *`),
+`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 500, `app.duplicates.probability` 0.5.
+
+## 9. Test plan
+
+| AC | Unit | IT | FT | E2E |
+|----|------|----|----|-----|
+| 1.1 | `Preprocessor` angle and gray range | engine answer of a rotated sample | - | - |
+| 1.2-1.4 | `FieldExtractorTest` features per rule, no text | stored reading has features | reading answer without `features` | - |
+| 2.1, 2.2, 2.4 | pytest label comparison, CSV columns | - | - | - |
+| 2.3, 2.5 | pytest loopback bind, token, atomic save | - | - | - |
+| 3.1-3.7 | pytest on a small fixture set (shapes, determinism, no ids in the export) | - | - | - |
+| 4.1, 4.2 | `FieldModel` logistic, trees, isotonic, fallback; Java and Python agree on fixtures | check with probability | - | - |
+| 4.3, 4.5 | load refusal | recompute on start, switch off | health detail | - |
+| 4.4 | component spec | - | document-check `probability` | pane wording |
+| 5.1, 5.2 | `RiskThreshold` table of cases; 10 000-run simulation of the guarantee | - | - | - |
+| 5.3, 5.4 | - | job from marks and from shipped counts, audit, recheck | - | - |
+| 5.5 | dialog spec | - | 200/403 | batch dialog line |
+| 6.1, 6.2 | comparison levels; EM on simulated pairs recovers the parameters | - | - | - |
+| 6.3 | - | weekly fit and fallback | - | - |
+| 6.4 | dialog spec | duplicate on a near date | problem with `matchProbability` | duplicate dialog |
+| 6.5 | pytest on the duplicate fixture | - | - | - |
+
+## 10. Manual verification
+
+Preconditions: `docker compose up -d --build` from `develop` with the feature merged (includes `ocr`), dev seed,
+accounts `lecturer.fmi` (owner), `secretary.fmi` and `secretary2.fmi` (level 1 reviewers of ФМІ), `admin@chnu.edu.ua`
+with the seed password; samples from `.\tools\ocr-bench.ps1 -Export build\ocr-samples`; the private directory with
+`truth.json` labelled; Python with `ml/requirements.txt`; Chrome at `http://localhost`. For steps 8-9
+`APP_OCR_CALIBRATION_CRON` a minute ahead and `app.ocr.risk.min-units` = 20; for step 11 `APP_DUPLICATE_FIT_CRON` a
+minute ahead and `app.duplicates.min-pairs` = 10.
+
+1. Upload `stamped-scan.jpg` and `skewed-10.jpg` as `lecturer.fmi`; psql `select parsed_metadata->'fields' from
+   documents where …`. Expected: `features` per field with the AC-1.2 keys, `angle` near 10 for the skewed one, no
+   text in `features`; `GET /documents/{id}/extraction` has no `features`. (AC-1.1-1.4)
+2. `.\tools\ml-dataset.ps1 -Synthetic -Count 200`. Expected: `build/ml/synthetic.csv` with the AC-2.1 columns, at
+   least 40 templates in `template`, a `wrong` share per condition in the console. (AC-2.1, AC-2.2)
+3. `python ml/label.py D:\Secrets\ocr-samples`; open the printed URL, label three documents, stop, start again.
+   Expected: prefilled fields, `truth.json` updated after each, resumes at the fourth; the URL without the token and
+   the port from another machine are refused. (AC-2.3)
+4. `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples`; `git status`; grep `build/ml` for a labelled title.
+   Expected: `real.csv` in the private directory, `build/ml/real-summary.md` with counts only, nothing new tracked,
+   no match. (AC-2.4)
+5. `python ml/study.py --out build\ml\study`. Expected: the report with the six models, four schemes, metrics with
+   intervals, reliability, ROC, PR and cost figures; `field-model.json` without ids or text; a second run gives the
+   same numbers. (AC-3.1-3.7)
+6. Restart the backend; submit award A from `scan.png` as `lecturer.fmi`; as `secretary.fmi` open it in `/reviews`.
+   Expected: «Імовірність правильного розпізнавання · NN %» per field, `probability` in `GET
+   /awards/{A}/document-check`, the start log names the model version and the recomputed count. (AC-4.1-4.4)
+7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result. (AC-4.5)
+8. Seed 30 verified units with psql (documents with marks, 2 flagged at high probability), wait for the job.
+   Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ and the curve; audit `OCR_THRESHOLD_COMPUTED`;
+   checks of open requests recomputed. (AC-5.1, AC-5.3, AC-5.4)
+9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403. (AC-5.5)
+10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Серед
+    нагород, що збігаються з документом, помилкових не більше 5 % з імовірністю 90 %». (AC-5.5)
+11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
+    Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
+    later: no dialog. After the weekly job: a `duplicate_model_fits` row with source `EM`. (AC-6.1-6.4)
+12. `python ml/duplicates.py --out build\ml\dup`. Expected: precision, recall, F1 of the three methods with
+    intervals. (AC-6.5)
+
+### Detours
+
+- D1 Replace `field-model.json` with a file of feature version 2 and restart. Expected: the application starts,
+  health `fieldModel: DOWN`, the check uses `confidence`.
+- D2 Run the job twice in a minute and from two backend instances. Expected: one audit row, same λ̂.
+- D3 Leave fewer than 200 units (default). Expected: source `SHIPPED`, λ̂ from the shipped counts.
+- D4 Seed units so that λ = 0.99 already fails. Expected: λ̂ = 1, every award «Перевірте поля», no bound line in
+  the dialog.
+- D5 Session expired with the batch dialog open, then approve. Expected: sign-in, nothing decided.
+- D6 Hidden in state: the bound line is absent when the filter is not «Збігається з документом» and in a batch
+  without «Документи перевірено».
+- D7 Revoked mid-flow: with the batch dialog open, `admin` removes `secretary.fmi`'s faculty secretary role.
+  Expected: approval 403 per item, the queue reloads to the denied state; `secretary2.fmi` approves the same awards.
+- D8 Revoked mid-flow (admin): `admin` loses `SYSTEM_ADMIN` while `/ocr/thresholds` is open in a tab; reload gives
+  403.
+- D9 Back after acknowledging a duplicate and save again. Expected: the dialog again with the same probability; no
+  second award created.
+- D10 Labelling tool killed mid-save. Expected: `truth.json` is the previous or the new version, never cut.
+- D11 DST: the two cron values lie outside 03:00-04:00 Kyiv (`CronExpression.next` over 2027-03-28 and 2027-10-31).
+
+## 11. Risks
+
+| Risk | Likelihood | Impact | Mitigation |
+|------|-----------|--------|------------|
+| The learned model barely beats the current confidence | Medium | Medium | M0 is in the comparison; the calibration and the guarantee hold for either; a recorded result |
+| Synthetic to real gap large | High | Medium | real folds in training; the gap is a reported result |
+| Labelled real set too small or one person dominates | Medium | High | target 300 to 400 documents, at most 40 % per person; leave-one-person-out |
+| Reviewer marks biased (only verified approvals marked) | High | Medium | exchangeability condition stated; shipped counts as fallback; source stored |
+| λ̂ = 1 for long (no evidence) | Medium | Low | bulk approval still works by choice; the dialog shows no bound |
+| EM poor on few pairs | Medium | Medium | minimum 500 pairs, shipped parameters otherwise |
+| Real data leaks into the repository | Low | High | private directory only, loopback tool, grep check in the gate, aggregates only |
+
+## 12. Definition of Done
+
+- `.\tools\gate.ps1` green incl. `ocr/` and `ml/tests`: unit, IT, FT, JaCoCo ≥ 85 %, Checkstyle, PMD, SpotBugs 0,
+  frontend lint and tests; Playwright for 3.4.4 to 3.4.6.
+- Study and duplicate reports run and their aggregates in `docs/ml/MODEL_REPORT.md`; `field-model.json` and
+  `duplicate-model.json` committed with their version.
+- Screenshots of the pane, the batch dialog and the duplicate dialog at 360 and 1280 px, light and dark, uk and en;
+  axe 0.
+- Docs in the story that changes them: `openapi.yml` (`x-status: implemented`), `DATA_DICTIONARY.md`
+  (`parsed_metadata` features, the two tables, audit action), ADR-026, the accuracy and threshold section of
+  `docs/user/ADMIN_GUIDE.md` (guarantee and its condition), the reviewer section of `docs/user/USER_GUIDE.md`,
+  `CHANGELOG.md [Unreleased]`, the epic tracker and `BACKLOG.md`.
