@@ -41,7 +41,8 @@ the only thing keeping them apart.
   diagrams; cost-sensitive threshold; the chosen model exported for the backend (3.4.3).
 - The calibrated probability per field in the document check and the pane instead of the raw confidence (3.4.4).
 - A threshold with a guarantee: Learn-then-Test over the calibrated probabilities, so that among awards the check
-  calls `MATCHES` the share with a wrong field is at most ε with probability at least 1 − δ; recomputed nightly from
+  calls `MATCHES` and that have a wrong field make up at most ε of all checked awards, with probability at least
+  1 − δ; recomputed nightly from
   reviewer marks; shown in the bulk approval dialog and to the administrator. Replaces 3.3.6 (3.4.5, SCRUM-217).
 - Duplicate detection by the Fellegi-Sunter model with parameters estimated by EM, replacing the fixed trigram
   rule; the match probability in the existing problem answer and dialog (3.4.6).
@@ -155,12 +156,14 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
 
 ### 3.4.5 Document check threshold with an error guarantee (SCRUM-217)
 
-- **AC-5.1** (Procedure) Given calibration units (one per document with its compared fields: the lowest probability
-  and whether any field is wrong), when the threshold is computed, then for λ = 0.99, 0.98, …, 0.50 in that order
-  n(λ) is the number of units with lowest probability ≥ λ, k(λ) those of them with a wrong field and p(λ) =
-  P(Bin(n(λ), ε) ≤ k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99
-  already fails, λ̂ = 1 (no award is `MATCHES`). Defaults ε = 0.05, δ = 0.10 (`app.ocr.risk.*`).
-- **AC-5.2** (Guarantee) Given exchangeable units, then the procedure gives P(error share among `MATCHES` ≤ ε) ≥ 1 − δ;
+- **AC-5.1** (Procedure) Given n calibration units (one per document with its compared fields: the lowest
+  probability and whether any field is wrong), when the threshold is computed, then for λ = 0.99, 0.98, …, 0.50 in
+  that order k(λ) is the number of units with lowest probability ≥ λ and a wrong field and p(λ) = P(Bin(n, ε) ≤
+  k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99 already fails, λ̂ = 1
+  (no award is `MATCHES`). Defaults ε = 0.02, δ = 0.10 (`app.ocr.risk.*`). The share of wrong units among those at
+  or above λ̂ is stored as an estimate, not a bound.
+- **AC-5.2** (Guarantee) Given exchangeable units, then the procedure gives P(share of awards that are `MATCHES` and
+  have a wrong field ≤ ε) ≥ 1 − δ (the joint risk is monotone in λ, so the fixed sequence needs no correction);
   the unit test checks it on simulated data (10 000 runs, observed violation rate within the binomial interval of
   δ), and the admin guide states the condition.
 - **AC-5.3** (Source) Given reviewer marks of verified approvals of the last 365 days (3.3 AC-4.5: unit wrong when a
@@ -171,8 +174,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   an open request when λ̂ changed and writes one audit row `OCR_THRESHOLD_COMPUTED` (old → new, source).
 - **AC-5.5** (Visibility) Given a system administrator, when it calls `GET /ocr/thresholds`, then 200 `OcrRiskThreshold
   {threshold, epsilon, delta, source, units, errors, computedAt, curve[]}`; 403 for anyone else. Given the batch
-  dialog of 3.3.5 with «Документи перевірено» and λ̂ < 1, then it shows «Серед нагород, що збігаються з документом,
-  помилкових не більше 5 % з імовірністю 90 %» with the values in force.
+  dialog of 3.3.5 with «Документи перевірено» and λ̂ < 1, then it shows «Нагород, що збігаються з документом і
+  містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %» with the values in force.
 - **AC-5.6** (Replaces) The per-field 5 % rule and `ocr_field_thresholds` of the 3.3 PRD are not built; the 3.3 PRD
   points here.
 
@@ -183,11 +186,13 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   the Ukrainian and English titles: ≥ 0.9, 0.7-0.9, 0.5-0.7, below), date (same, ≤ 7 days, ≤ 366 days, more or
   missing), issuer (same organisation or equal text, similarity ≥ 0.8, different, missing), category (same,
   different) and a shared document file (yes, no); candidate pairs need title similarity ≥ 0.3.
-- **AC-6.2** (Model) Then the match probability is P(M | γ) = p ∏ m_j(γ_j) / (p ∏ m_j(γ_j) + (1 − p) ∏ u_j(γ_j)) under
-  conditional independence, with p, m and u estimated by EM (add-one smoothing, stop when the log-likelihood gains
-  less than 1e-6 or after 200 iterations, m of the top title level above u); a pair is a possible duplicate when the
-  probability is at least 0.5.
-- **AC-6.3** (Parameters) Given at least 500 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
+- **AC-6.2** (Model) Then a pair belongs to one of three latent classes, duplicate D, series S (the same event of
+  another year) and unrelated U, with the comparison levels conditionally independent within a class; the match
+  probability is P(D | γ) = π_D ∏ θ_Dj(γ_j) / Σ_c π_c ∏ θ_cj(γ_j), with π and θ estimated by EM (add-one smoothing,
+  stop when the log-likelihood gains less than 1e-6 or after 300 iterations; D is the class with the highest
+  probability of the top title level and the same date); a pair is a possible duplicate when the probability is at
+  least 0.5. The two-class model is kept in the study as the baseline.
+- **AC-6.3** (Parameters) Given at least 2000 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
   MON`), then EM refits on them and a row goes to `duplicate_model_fits` (parameters, pairs, iterations,
   log-likelihood, source); with fewer pairs the parameters shipped in `duplicate-model.json` (fit on the synthetic
   and real labelled awards by the study) are used.
@@ -257,6 +262,12 @@ Proposed deviations:
 - **D4** 3.3.6 (SCRUM-217) is replaced by 3.4.5: one threshold on the lowest field probability chosen by
   Learn-then-Test with a stated guarantee, instead of per-field thresholds from a 5 % rule without one;
   `ocr_field_thresholds` (planned V061 of 3.3) is not created, V061 is `ocr_risk_thresholds`.
+- **D5a** (amended 2026-12-02 after the Monte Carlo study) The guarantee bounds the joint risk P(`MATCHES` and
+  wrong), not the share among `MATCHES`: the conditional bound with a fixed sequence from 0.99 never passes (too few
+  units at strict λ) and with Bonferroni over the grid needs about 3000 labelled documents to approve anything,
+  while the joint bound is valid from about 200 units and lets 24 to 34 % of awards through. The conditional share
+  is reported as an estimate. Duplicates use three latent classes: yearly events break the conditional independence
+  of the two-class model (F1 0.17 against 0.93 with three classes at 10 000 pairs), hence the minimum of 2000 pairs.
 - **D5** The guarantee is on the share of `MATCHES` awards with a wrong field (the risk bulk approval takes), not on
   single fields; λ walks from strict to lenient so no multiple-testing correction is needed (fixed-sequence
   testing).
@@ -293,9 +304,9 @@ Written in this PRD's PR, `x-status: planned`:
 
 ### 8.3 Configuration
 
-`APP_OCR_MODEL_ENABLED` (default `true`), `app.ocr.risk.epsilon` 0.05, `app.ocr.risk.delta` 0.10,
+`APP_OCR_MODEL_ENABLED` (default `true`), `app.ocr.risk.epsilon` 0.02, `app.ocr.risk.delta` 0.10,
 `app.ocr.risk.min-units` 200, `app.ocr.risk.window-days` 365, `APP_OCR_CALIBRATION_CRON` (`0 0 5 * * *`),
-`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 500, `app.duplicates.probability` 0.5.
+`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 2000, `app.duplicates.probability` 0.5.
 
 ## 9. Test plan
 
@@ -348,8 +359,8 @@ minute ahead and `app.duplicates.min-pairs` = 10.
    Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ and the curve; audit `OCR_THRESHOLD_COMPUTED`;
    checks of open requests recomputed. (AC-5.1, AC-5.3, AC-5.4)
 9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403. (AC-5.5)
-10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Серед
-    нагород, що збігаються з документом, помилкових не більше 5 % з імовірністю 90 %». (AC-5.5)
+10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Нагород, що
+    збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %». (AC-5.5)
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
     Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
     later: no dialog. After the weekly job: a `duplicate_model_fits` row with source `EM`. (AC-6.1-6.4)
@@ -385,7 +396,7 @@ minute ahead and `app.duplicates.min-pairs` = 10.
 | Labelled real set too small or one person dominates | Medium | High | target 300 to 400 documents, at most 40 % per person; leave-one-person-out |
 | Reviewer marks biased (only verified approvals marked) | High | Medium | exchangeability condition stated; shipped counts as fallback; source stored |
 | λ̂ = 1 for long (no evidence) | Medium | Low | bulk approval still works by choice; the dialog shows no bound |
-| EM poor on few pairs | Medium | Medium | minimum 500 pairs, shipped parameters otherwise |
+| EM poor on few pairs | Medium | Medium | minimum 2000 pairs, shipped parameters otherwise |
 | Real data leaks into the repository | Low | High | private directory only, loopback tool, grep check in the gate, aggregates only |
 
 ## 12. Definition of Done
