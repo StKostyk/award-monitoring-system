@@ -32,7 +32,8 @@ stamped and script-font certificates (AC-3.5: 64 % against 70 %; stamped scans 4
 - The check in the queue pane, per-field marks «Розпізнано неправильно», documents `VERIFIED` on an approval with
   «Документи перевірено» (3.3.4).
 - Bulk approval of the matching awards through the existing batch decision (3.3.5).
-- Per-field thresholds computed nightly from the reviewers' marks, never below 0.7 (3.3.6).
+- ~~Per-field thresholds computed nightly from the reviewers' marks (3.3.6)~~: replaced on 2026-12-02 by a
+  threshold with an error guarantee, Feature 3.4 story 3.4.5 (same SCRUM-217).
 
 **Out**
 - Model training, a second engine, PaddleOCR or a cloud OCR (ADR-025; a no-go in 3.3.1 records the gap instead).
@@ -50,7 +51,7 @@ stamped and script-font certificates (AC-3.5: 64 % against 70 %; stamped scans 4
 | 3.3.3 | Document check of submitted awards in the queue | 5 | no | - |
 | 3.3.4 | Document check in the review pane with reviewer marks | 5 | no | 3.3.3 |
 | 3.3.5 | Bulk approval of awards that match their documents | 2 | no | 3.3.4 |
-| 3.3.6 | Per-field thresholds from reviewer marks | 5 | no | 3.3.4 |
+| 3.3.6 | Moved to Feature 3.4 as 3.4.5 (threshold with an error guarantee) | - | - | - |
 
 Order 3.3.1 → 3.3.6. 3.3.1 and 3.3.2 change the engine and the extractor only; 3.3.3 to 3.3.6 work on whatever
 the readings are, so a no-go in 3.3.1 does not stop the feature.
@@ -151,21 +152,12 @@ the readings are, so a no-go in 3.3.1 does not stop the feature.
 - **AC-5.3** (Verified documents) Given a batch approval with `verified: true`, then AC-4.5 holds for every `DONE`
   item and none for a `FAILED` one.
 
-### 3.3.6 Per-field thresholds from reviewer marks (SCRUM-217)
+### 3.3.6 Moved to Feature 3.4
 
-- **AC-6.1** (Rule) Given the `ocr_field_reviews` rows of the last 180 days for a field, when the job runs, then
-  the field's threshold is the smallest t of 0.70, 0.75, …, 0.95 for which the flagged share among rows with
-  confidence ≥ t is at most 5 %, or 0.95 when none qualifies; with fewer than 30 rows at ≥ 0.70 it stays 0.70.
-  Never below `app.ocr.threshold`.
-- **AC-6.2** (Job) The job runs at `APP_OCR_CALIBRATION_CRON` (default `0 0 5 * * *`, Europe/Kyiv, outside the
-  03:00-04:00 DST hour), writes `ocr_field_thresholds` (threshold, rows, flagged, computed_at), recomputes the
-  document check of awards with an open request when a threshold changed, and writes one audit row
-  `OCR_THRESHOLDS_COMPUTED` with the changed fields (old → new).
-- **AC-6.3** (Use) Given a stored threshold, then new readings use it for `needsReview` per field and for
-  `MANUAL_REVIEW` (a field below its own threshold), and the document check uses it; older readings keep their
-  status.
-- **AC-6.4** (Visibility) Given a system administrator, when it calls `GET /ocr/thresholds`, then 200 with
-  per field `{field, threshold, reviews, flagged, computedAt}`; 403 for anyone else.
+Replaced on 2026-12-02 by story 3.4.5 of
+[Feature 3.4](feature-3.4-recognition-decision-models.md) (same SCRUM-217, #596): one threshold on the calibrated
+field probability chosen by Learn-then-Test with a stated error guarantee, instead of per-field thresholds from a
+5 % rule. The rows of 3.3.6 in §5, §8, §9 and §10 below no longer apply; `ocr_field_thresholds` is not created.
 
 ## 5. Edge cases
 

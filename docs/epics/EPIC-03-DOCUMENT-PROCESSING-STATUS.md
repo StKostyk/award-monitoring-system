@@ -13,7 +13,8 @@
 | 3.0 Production configuration (deployment preparation) | Done (3.0.1–3.0.4) | 2026-10-02 | 2026-10-04 |
 | 3.1 Document Upload & Storage | Validated 2026-10-05, passed with notes; fixes merged in 3.1.5, manual run pending ([feature-3.1](../features/epic-03/feature-3.1-document-upload-storage.md) §12) | 2026-10-02 | 2026-10-05 |
 | 3.2 OCR & Intelligent Parsing | Done 2026-11-30, passed with notes: 7 stories (2 fixes from the validation), 27 points; AC-3.5 no-go (64 % against 70 %) carried into 3.3 ([feature-3.2](../features/epic-03/feature-3.2-ocr-parsing.md)) | 2026-11-30 | 2026-11-30 |
-| 3.3 Confidence Scoring & Manual Review | PRD approved 2026-11-30: 6 stories, 25 points, sprints 12 and 13 ([feature-3.3](../features/epic-03/feature-3.3-confidence-review.md)) | 2026-11-30 | |
+| 3.3 Confidence Scoring & Manual Review | PRD approved 2026-11-30: 5 stories, 20 points (3.3.6 moved to 3.4.5 on 2026-12-02), sprints 12 and 13 ([feature-3.3](../features/epic-03/feature-3.3-confidence-review.md)) | 2026-11-30 | |
+| 3.4 Recognition Decision Models | PRD approved 2026-12-02: 6 stories, 30 points, sprints 12 and 13 ([feature-3.4](../features/epic-03/feature-3.4-recognition-decision-models.md)) | 2026-12-02 | |
 
 ## Current focus
 
@@ -50,12 +51,17 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | Done |
 | 10f | 3.2.6 Stamped skewed scans read as empty text | 3.2 | 2 | SCRUM-210 | #584 | no | Done |
 | 10g | 3.2.7 Issuer alias votes keyed on the recognised text | 3.2 | 2 | SCRUM-211 | #587 | no | Done |
-| 10m | 3.3.6 Per-field thresholds from reviewer marks | 3.3 | 5 | SCRUM-217 | #596 | no | To do |
+| 10m | 3.4.5 Document check threshold with an error guarantee | 3.4 | 5 | SCRUM-217 | #596 | no | To do |
 | 10l | 3.3.5 Bulk approval of awards that match their documents | 3.3 | 2 | SCRUM-216 | #595 | no | To do |
 | 10k | 3.3.4 Document check in the review pane with reviewer marks | 3.3 | 5 | SCRUM-215 | #594 | no | To do |
 | 10j | 3.3.3 Document check of submitted awards in the queue | 3.3 | 5 | SCRUM-214 | #593 | no | In review |
 | 10i | 3.3.2 Script-font titles and stamp words in the extraction | 3.3 | 3 | SCRUM-213 | #592 | no | Done |
 | 10h | 3.3.1 Deskew and contrast in the OCR engine | 3.3 | 5 | SCRUM-212 | #591 | no | Done |
+| 10r | 3.4.6 Probabilistic duplicate detection | 3.4 | 5 | SCRUM-222 | #605 | no | To do |
+| 10q | 3.4.4 Calibrated field probability in the document check | 3.4 | 5 | SCRUM-221 | #604 | no | To do |
+| 10p | 3.4.3 Model study: wrong-field prediction and calibration | 3.4 | 5 | SCRUM-220 | #603 | no | To do |
+| 10o | 3.4.2 Labelled set: synthetic generator at scale and the labelling tool | 3.4 | 5 | SCRUM-219 | #602 | no | To do |
+| 10n | 3.4.1 Reading features in the engine answer and the stored reading | 3.4 | 5 | SCRUM-218 | #601 | no | To do |
 
 Total: 34 points, sprints 3–4.
 
@@ -63,6 +69,7 @@ Total: 34 points, sprints 3–4.
 
 | Date | Decision | Rationale | Reference |
 |------|----------|-----------|-----------|
+| 2026-12-02 | Feature 3.4 PRD approved: models fitted in Python outside the application and evaluated in Java from a versioned JSON file; a private labelled set of real certificates of five consenting people outside the repository, aggregates only; the displayed confidence becomes a calibrated probability; 3.3.6 replaced by one threshold chosen by Learn-then-Test with a stated error guarantee (3.4.5, same SCRUM-217); duplicates by the Fellegi-Sunter model with EM | A confidence without a measured error rate cannot back bulk approval; the guarantee states how many matching awards can be wrong; a date typo no longer hides a duplicate | 3.4 PRD §7 D1-D8 |
 | 2026-11-30 | Feature 3.3 PRD approved: preprocessing in Java inside the engine behind a switch; a document check per submitted award stored on `awards` and shared with the 3.2 outcome comparison; queue order by deadline by default, `order=check` opt-in; reviewer marks per field in `ocr_field_reviews`; `VERIFIED` set by an approval with «Документи перевірено»; nightly per-field thresholds from reviewer marks, never below 0.7 | One comparison for chip and pane, an indexed queue under 2 s, deadlines keep driving escalation; feedback that can move thresholds both ways without training a model | 3.3 PRD §7 D1-D8 |
 | 2026-11-30 | Feature 3.2 closed with AC-3.5 as a recorded no-go (field share 64 % against 70 %; stamped scans 42 %) instead of holding the feature; D4 accepted on the E2E test | The pipeline, fallback to manual entry and learning work end to end; the accuracy gap is preprocessing, which is Feature 3.3's scope | 3.2 PRD §10, §Validation |
 | 2026-11-30 | Feature 3.2 PRD approved: Tesseract 5 (`ukr+eng`) in its own container on an internal network, behind an `OcrEngine` port; processing of certificates and diplomas after the commit through the event registry; new status `SKIPPED`; threshold 0.7; rule-based fields with confidence; learning as issuer aliases with a two-owner rule; synthetic benchmark with a go/no-go in 3.2.1, real certificates in a private run recorded as aggregates | Free and self-hosted, no new processor of personal data; ADR-022 criteria 1 and 2 met; a cloud OCR or PaddleOCR stays an adapter if photos miss the target | 3.2 PRD §7 D1-D9 |

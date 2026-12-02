@@ -1902,23 +1902,23 @@ paths:
   /ocr/thresholds:
     get:
       tags: [Documents]
-      summary: Per-field confidence thresholds
+      summary: Document check threshold with its error guarantee
       description: >
-        The thresholds the nightly job computed from reviewer marks; a field without a row uses the base 0.7
-        (`SYSTEM_ADMIN`, story 3.3.6).
+        The latest threshold the nightly job chose by Learn-then-Test: among awards whose check is `MATCHES`, the
+        share with a wrong field is at most `epsilon` with probability at least 1 − `delta`, computed from reviewer
+        marks (`MARKS`) or the counts shipped with the model (`SHIPPED`); the curve lists every tested threshold
+        (`SYSTEM_ADMIN`, story 3.4.5).
       x-status: planned
       security:
         - bearerAuth: []
-      operationId: listOcrThresholds
+      operationId: getOcrThreshold
       responses:
         '200':
-          description: One entry per field
+          description: The threshold in force
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/OcrFieldThreshold'
+                $ref: '#/components/schemas/OcrRiskThreshold'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5601,8 +5601,16 @@ components:
 
     DuplicateMatch:
       type: object
-      description: An award of the same owner with the same award date and a similar title
+      description: >
+        An award of the same block (owner or recipient unit) that the duplicate model rates a possible duplicate;
+        from story 3.4.6 (x-status planned) the same award date is no longer required and `matchProbability` is
+        the model's probability
       properties:
+        matchProbability:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Fellegi-Sunter probability that both awards are the same (story 3.4.6, x-status planned)
         id:
           type: integer
           format: int64
@@ -6771,10 +6779,18 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
+        probability:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: >
+            Calibrated probability that the read value is right (`field-model.json`); compared with the threshold
+            instead of `confidence` (story 3.4.4, x-status planned)
         threshold:
           type: number
-          minimum: 0.7
-          maximum: 0.95
+          minimum: 0.5
+          maximum: 1
+          description: The threshold in force, chosen with an error guarantee (story 3.4.5)
         result:
           type: string
           enum: [MATCH, LOW, DIFFERS, NOT_FOUND]
@@ -6798,25 +6814,47 @@ components:
             type: string
             enum: [titleUk, descriptionUk, awardingOrganization, awardDate]
 
-    OcrFieldThreshold:
+    OcrRiskThreshold:
       type: object
-      required: [field, threshold, reviews, flagged]
+      required: [threshold, epsilon, delta, source, units, errors, curve]
       properties:
-        field:
-          type: string
-          enum: [titleUk, descriptionUk, awardingOrganization, awardDate]
         threshold:
           type: number
-          minimum: 0.7
-          maximum: 0.95
-        reviews:
+          minimum: 0.5
+          maximum: 1
+          description: Lowest field probability an award needs for `MATCHES`; 1 when no threshold passed
+        epsilon:
+          type: number
+          description: Bound on the share of `MATCHES` awards with a wrong field
+        delta:
+          type: number
+          description: Allowed probability that the bound does not hold
+        source:
+          type: string
+          enum: [MARKS, SHIPPED]
+        units:
           type: integer
-          description: Reviewed readings of the window at confidence 0.7 or more
-        flagged:
+          description: Calibration documents at or above the threshold
+        errors:
           type: integer
+          description: Of them, documents with a wrong field
         computedAt:
           type: [string, 'null']
           format: date-time
+        curve:
+          type: array
+          items:
+            type: object
+            required: [threshold, units, errors, pValue]
+            properties:
+              threshold:
+                type: number
+              units:
+                type: integer
+              errors:
+                type: integer
+              pValue:
+                type: number
 
     ReturnedReviewItem:
       type: object
