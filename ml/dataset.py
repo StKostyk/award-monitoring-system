@@ -31,8 +31,9 @@ GROUPS = ROOT / "ocr" / "src" / "test" / "resources" / "dataset" / "issuers.txt"
 FIELDS = ("titleUk", "awardingOrganization", "awardDate")
 FEATURES = ("featuresVersion", "source", "pages", "angle", "grayRange", "meanConfidence", "lineCount",
             "lineConfidence", "rule", "issuerSimilarity", "length", "letterShare", "dateComplete")
-COLUMNS = ("document", "template", "condition", "issuerGroup", "field", *FEATURES, "wrong")
-REAL_COLUMNS = ("document", "person", "template", "condition", "issuerGroup", "field", *FEATURES, "wrong")
+COLUMNS = ("document", "template", "condition", "issuerGroup", "field", *FEATURES, "confidence", "wrong")
+REAL_COLUMNS = ("document", "person", "template", "condition", "issuerGroup", "field", *FEATURES, "confidence",
+                "wrong")
 PERSON = re.compile(r"^P\d+$")
 LARGE_SHARE = 0.4
 

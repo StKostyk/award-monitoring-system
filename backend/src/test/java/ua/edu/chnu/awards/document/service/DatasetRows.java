@@ -101,6 +101,7 @@ class DatasetRows {
             row.put("found", field != null);
             row.put("value", field == null ? null : field.value());
             row.put("recognised", field == null ? null : field.recognised());
+            row.put("confidence", field == null ? null : field.confidence());
             row.set("features", JSON.valueToTree(field == null ? Map.of()
                 : ReadingFeaturesUtils.field(key, field, document)));
             if (!expected.isEmpty()) {
