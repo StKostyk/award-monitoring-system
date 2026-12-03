@@ -58,7 +58,7 @@ PDFs with native libraries.
 | Answer | When |
 |--------|------|
 | 200 | Read. Body below |
-| 413 `too-large` | Body over 10 MB (`OCR_MAX_BYTES`), refused from `Content-Length` or while reading |
+| 413 `too-large` | Body over 10 MB (`OCR_MAX_BYTES`), refused from `Content-Length` or while reading; a body declared up to twice the limit is read and discarded before it takes a queue place, so the client receives the answer; one declared larger, or one without a length found over the limit while reading, is refused with `Connection: close` |
 | 415 `unsupported-type`, `type-mismatch` | Type not one of the four, content none of them, or content of another type |
 | 422 `unreadable` | Image over 40 megapixels (`OCR_MAX_PIXELS`, read from the header before any decoding), a PDF page over 40 megapixels at 300 DPI, a truncated header, an empty body, a program that fails |
 | 503 `busy` | One job runs and 8 wait (`OCR_QUEUE`); the next is refused at once |
