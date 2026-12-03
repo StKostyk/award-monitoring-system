@@ -113,6 +113,8 @@ export class ReviewQueueComponent {
   readonly decided = output<number>();
   /** Emits after the request changed hands, so the queue is read again. */
   readonly changed = output<void>();
+  /** Emits the shown request after a mark found it closed or out of reach and already said why. */
+  readonly explained = output<number>();
 
   protected readonly checks = QUEUE_CHECKS;
   readonly busy = signal(false);
@@ -309,6 +311,15 @@ export class ReviewQueueComponent {
     this.changed.emit();
   }
 
+  /** Reads the shown request and the queue again after a mark was refused; the mark already showed the reason. */
+  markStale(): void {
+    const id = this.shownId();
+    if (id !== null) {
+      this.explained.emit(id);
+    }
+    this.refresh();
+  }
+
   title(item: Pick<Award, 'title' | 'titleUk'>): string {
     return awardTitle(item, this.language.current());
   }
@@ -342,7 +353,7 @@ export class ReviewQueueComponent {
   private after(message: string): void {
     this.busy.set(false);
     this.snackBar.open(this.transloco.translate(message), undefined, { duration: 5000 });
-    this.refresh();
+    this.markStale();
   }
 }
 

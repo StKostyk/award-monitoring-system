@@ -81,15 +81,15 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.2.5 | Corrections and learned issuer aliases | 3 | ✅ Done | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
 | 3.2.6 | Stamped skewed scans read as empty text | 2 | ✅ Done | SCRUM-210 | [#584](https://github.com/StKostyk/award-monitoring-system/issues/584) |
 | 3.2.7 | Issuer alias votes keyed on the recognised text | 2 | ✅ Done | SCRUM-211 | [#587](https://github.com/StKostyk/award-monitoring-system/issues/587) |
-| 3.2.8 | OCR engine drains an oversized body before refusing it | 1 | 👀 In review | SCRUM-223 | [#612](https://github.com/StKostyk/award-monitoring-system/issues/612) |
+| 3.2.8 | OCR engine drains an oversized body before refusing it | 1 | ✅ Done | SCRUM-223 | [#612](https://github.com/StKostyk/award-monitoring-system/issues/612) |
 | 3.3.1 | Deskew and contrast in the OCR engine | 5 | ✅ Done | SCRUM-212 | [#591](https://github.com/StKostyk/award-monitoring-system/issues/591) |
 | 3.3.2 | Script-font titles and stamp words in the extraction | 3 | ✅ Done | SCRUM-213 | [#592](https://github.com/StKostyk/award-monitoring-system/issues/592) |
 | 3.3.3 | Document check of submitted awards in the queue | 5 | ✅ Done | SCRUM-214 | [#593](https://github.com/StKostyk/award-monitoring-system/issues/593) |
-| 3.3.4 | Document check in the review pane with reviewer marks | 5 | 👀 In review (12) | SCRUM-215 | [#594](https://github.com/StKostyk/award-monitoring-system/issues/594) |
-| 3.3.5 | Bulk approval of awards that match their documents | 2 | 👀 In review (12) | SCRUM-216 | [#595](https://github.com/StKostyk/award-monitoring-system/issues/595) |
-| 3.3.6 | Stale field mark shows why it was refused | 1 | 12 | SCRUM-224 | [#615](https://github.com/StKostyk/award-monitoring-system/issues/615) |
+| 3.3.4 | Document check in the review pane with reviewer marks | 5 | ✅ Done | SCRUM-215 | [#594](https://github.com/StKostyk/award-monitoring-system/issues/594) |
+| 3.3.5 | Bulk approval of awards that match their documents | 2 | ✅ Done | SCRUM-216 | [#595](https://github.com/StKostyk/award-monitoring-system/issues/595) |
+| 3.3.6 | Stale field mark shows why it was refused | 1 | 👀 In review (12) | SCRUM-224 | [#615](https://github.com/StKostyk/award-monitoring-system/issues/615) |
 | 3.4.5 | Document check threshold with an error guarantee | 5 | 13 | SCRUM-217 | [#596](https://github.com/StKostyk/award-monitoring-system/issues/596) |
-| 3.4.1 | Reading features in the engine answer and the stored reading | 5 | 👀 In review (13) | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
+| 3.4.1 | Reading features in the engine answer and the stored reading | 5 | ✅ Done | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
 | 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | 👀 In review (13) | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |
 | 3.4.3 | Model study: wrong-field prediction and calibration | 5 | 13 | SCRUM-220 | [#603](https://github.com/StKostyk/award-monitoring-system/issues/603) |
 | 3.4.4 | Calibrated field probability in the document check | 5 | 13 | SCRUM-221 | [#604](https://github.com/StKostyk/award-monitoring-system/issues/604) |

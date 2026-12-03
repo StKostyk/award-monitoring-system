@@ -109,7 +109,7 @@
       <app-award-documents class="queue__documents" [awardId]="item.awardId" />
 
       @for (id of [item.awardId]; track id) {
-        <app-document-check-panel [awardId]="id" [canMark]="canDecide()" (stale)="refresh()" />
+        <app-document-check-panel [awardId]="id" [canMark]="canDecide()" (stale)="markStale()" />
       }
 
       <fieldset class="queue__checks" data-testid="queue-checklist">

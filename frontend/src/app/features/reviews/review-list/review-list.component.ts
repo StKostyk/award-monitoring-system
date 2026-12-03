@@ -4,8 +4,10 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -203,10 +205,21 @@ export class ReviewListComponent implements OnInit {
   );
   readonly busy = signal(false);
   readonly summary = signal<BatchSummary | null>(null);
+  private explainedId: number | null = null;
+  private explainedOnLoad: number | null = null;
 
   constructor() {
     this.heldDecisions.returned.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
     this.heldDecisions.sent.pipe(takeUntilDestroyed()).subscribe(() => this.readReworkCount());
+    let wasLoading = untracked(this.loading);
+    effect(() => {
+      const loading = this.loading();
+      if (wasLoading && !loading) {
+        this.explainedOnLoad = this.explainedId;
+        this.explainedId = null;
+      }
+      wasLoading = loading;
+    });
     watchLeftSelection(
       {
         selectedId: this.selectedId,
@@ -215,12 +228,26 @@ export class ReviewListComponent implements OnInit {
         check: (awardId) => this.reviews.item(awardId),
       },
       () => {
+        const explained = this.explainedOnLoad === this.selectedId();
+        this.explainedOnLoad = null;
         this.select(null);
-        this.snackBar.open(this.transloco.translate('reviews.queue.selectionGone'), undefined, {
-          duration: 5000,
-        });
+        if (!explained) {
+          this.snackBar.open(this.transloco.translate('reviews.queue.selectionGone'), undefined, {
+            duration: 5000,
+          });
+        }
       },
     );
+  }
+
+  /**
+   * Notes that the pane already told the reviewer why the request is out of date, so its departure on the next load of
+   * the queue goes unannounced.
+   *
+   * @param awardId the award of the shown request
+   */
+  explainedGone(awardId: number): void {
+    this.explainedId = awardId;
   }
 
   ngOnInit(): void {
