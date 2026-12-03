@@ -3,6 +3,8 @@ package ua.edu.chnu.awards.ocr;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.image.BufferedImage;
+import java.net.InetAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -106,6 +108,33 @@ class OcrServerTest {
     }
 
     @Test
+    void ac1_a_declared_body_over_the_limit_is_drained_and_answered_413() throws Exception {
+        start(Map.of(), new FakeRunnerFixture());
+
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertThat(post("image/png", new byte[10 * 1024 * 1024 + 1]).statusCode()).isEqualTo(413);
+        }
+        assertThat(client.send(HttpRequest.newBuilder(uri("/health")).GET().build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void ac2_a_body_declared_over_the_drain_cap_is_refused_without_reading_it() throws Exception {
+        start(Map.of("OCR_MAX_BYTES", "1000"), new FakeRunnerFixture());
+
+        try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+            socket.setSoTimeout(5000);
+            String head = "POST /v1/read HTTP/1.1\r\nHost: localhost\r\nContent-Type: image/png\r\n"
+                    + "Content-Length: 1000000\r\n\r\n";
+            socket.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            String status = new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII);
+
+            assertThat(status).startsWith("HTTP/1.1 413");
+        }
+    }
+
+    @Test
     void ac13_engine_timeout_answers_504() throws Exception {
         start(Map.of(), new FakeRunnerFixture().on("tesseract", (command, dir) -> {
             throw ReadFailure.timeout();
@@ -135,6 +164,7 @@ class OcrServerTest {
 
         assertThat(refused.statusCode()).isEqualTo(503);
         assertThat(JSON.readTree(refused.body()).path("code").asText()).isEqualTo("busy");
+        assertThat(post("image/png", new byte[10 * 1024 * 1024 + 1]).statusCode()).isEqualTo(413);
         release.countDown();
         for (CompletableFuture<HttpResponse<String>> request : pending) {
             assertThat(request.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(422);

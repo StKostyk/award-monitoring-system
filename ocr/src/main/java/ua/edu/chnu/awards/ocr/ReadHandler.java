@@ -2,6 +2,7 @@ package ua.edu.chnu.awards.ocr;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.logging.Level;
@@ -22,6 +23,7 @@ public final class ReadHandler implements HttpHandler {
     private static final int NOT_FOUND = 404;
     private static final int METHOD_NOT_ALLOWED = 405;
     private static final int INTERNAL_ERROR = 500;
+    private static final int DRAIN_FACTOR = 2;
 
     private final CertificateReader reader;
     private final long maxBytes;
@@ -61,8 +63,9 @@ public final class ReadHandler implements HttpHandler {
     private int answer(HttpExchange exchange) throws IOException {
         ReadFailure failure;
         try {
+            long declared = admittedLength(exchange);
             ReadResult result = reader.read(exchange.getRequestHeaders().getFirst("Content-Type"),
-                    () -> readBody(exchange));
+                    () -> readBody(exchange, declared));
             return HttpResponseUtils.send(exchange, HttpResponseUtils.OK, JsonUtils.result(result));
         } catch (ReadFailure refused) {
             failure = refused;
@@ -76,17 +79,29 @@ public final class ReadHandler implements HttpHandler {
         return HttpResponseUtils.send(exchange, failure.status(), JsonUtils.error(failure));
     }
 
-    private byte[] readBody(HttpExchange exchange) throws IOException, ReadFailure {
+    private long admittedLength(HttpExchange exchange) throws IOException, ReadFailure {
         String length = exchange.getRequestHeaders().getFirst("Content-Length");
         long declared = length == null ? -1 : parseLength(length);
-        if (declared > maxBytes) {
+        if (declared > drainCap()) {
+            exchange.getResponseHeaders().set("Connection", "close");
             throw ReadFailure.tooLarge(maxBytes);
         }
+        if (declared > maxBytes) {
+            try (InputStream in = exchange.getRequestBody()) {
+                in.transferTo(OutputStream.nullOutputStream());
+            }
+            throw ReadFailure.tooLarge(maxBytes);
+        }
+        return declared;
+    }
+
+    private byte[] readBody(HttpExchange exchange, long declared) throws IOException, ReadFailure {
         try (InputStream in = exchange.getRequestBody()) {
             byte[] body = declared >= 0
                     ? in.readNBytes((int) declared)
                     : in.readNBytes((int) Math.min(Integer.MAX_VALUE - 1, maxBytes + 1));
             if (body.length > maxBytes) {
+                exchange.getResponseHeaders().set("Connection", "close");
                 throw ReadFailure.tooLarge(maxBytes);
             }
             if (body.length == 0) {
@@ -94,6 +109,10 @@ public final class ReadHandler implements HttpHandler {
             }
             return body;
         }
+    }
+
+    private long drainCap() {
+        return maxBytes > Long.MAX_VALUE / DRAIN_FACTOR ? Long.MAX_VALUE : maxBytes * DRAIN_FACTOR;
     }
 
     private static long parseLength(String length) throws ReadFailure {
