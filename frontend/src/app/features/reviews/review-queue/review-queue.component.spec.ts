@@ -351,6 +351,32 @@ describe('ReviewQueueComponent', () => {
     expect(changed).toHaveLength(1);
   });
 
+  it('scrum224_a_hand_over_names_the_shown_request_so_its_message_stays', () => {
+    dialog.open.mockReturnValue({ afterClosed: () => of({ id: 40, name: 'Ігор' }) });
+    reviews.claim.mockReturnValue(of({ ...items[0], requestVersion: 3 }));
+    reviews.handOver.mockReturnValue(of(items[0]));
+    const explained: number[] = [];
+    fixture.componentInstance.explained.subscribe((id) => explained.push(id));
+
+    (element.querySelector('[data-testid="queue-hand-over"]') as HTMLButtonElement).click();
+
+    expect(explained).toEqual([5]);
+  });
+
+  it('scrum224_a_stale_mark_names_the_shown_request_and_reads_the_queue_again', () => {
+    fixture.componentRef.setInput('selectedId', 5);
+    fixture.detectChanges();
+    const explained: number[] = [];
+    const changed: boolean[] = [];
+    fixture.componentInstance.explained.subscribe((id) => explained.push(id));
+    fixture.componentInstance.changed.subscribe(() => changed.push(true));
+
+    fixture.componentInstance.markStale();
+
+    expect(explained).toEqual([5]);
+    expect(changed).toHaveLength(1);
+  });
+
   it('ac5_3_a_request_no_longer_waiting_shows_its_state_without_actions', () => {
     fixture.componentRef.setInput('selectedId', 99);
 

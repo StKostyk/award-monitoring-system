@@ -178,6 +178,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- A refused field mark or hand-over keeps its reason on screen instead of the generic 'request no longer in the queue' notice.
 - The OCR engine answers an upload over the size limit with a 413 the client receives, instead of resetting the connection (SCRUM-223).
 - Issuer alias votes follow the recognised text, one certificate per award votes, and vote values are normalised
 - OCR engine reads an image again as one block, then as sparse text, when the automatic page layout finds no text (stamped, skewed scans)

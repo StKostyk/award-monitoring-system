@@ -342,7 +342,8 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
   only for the unmarked fields.
 - D4 Session expired in an open pane, then mark a field. Expected: sign-in, the mark not stored, nothing half-done.
 - D5 Two reviewers (`secretary.fmi`, `secretary2.fmi`) on B: the first approves, the second then marks a field
-  from the stale pane. Expected: 409 «Розгляд уже завершено», pane reloads.
+  from the stale pane. Expected: 409 «Розгляд уже завершено», pane reloads; the snackbar keeps «Розгляд цієї
+  нагороди вже завершено; позначку не збережено» for its 5 s and «Цього запиту більше немає в черзі.» does not replace it (3.3.6, SCRUM-224).
 - D6 Back after a batch approval and approve again. Expected: Back leaves the queue for the previous route; the same
   batch sent again with the loaded request versions (`POST /reviews/decisions`) gives items `FAILED`
   `request-closed`, documents unchanged.

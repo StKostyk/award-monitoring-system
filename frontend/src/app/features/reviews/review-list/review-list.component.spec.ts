@@ -433,6 +433,53 @@ describe('ReviewListComponent', () => {
     });
   });
 
+  it('scrum224_a_request_a_mark_found_closed_leaves_without_replacing_the_reason', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+
+    fixture.componentInstance.explainedGone(6);
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { request: null } }),
+    );
+    expect(snack).not.toHaveBeenCalled();
+  });
+
+  it('scrum224_an_explained_request_still_listed_keeps_the_next_departure_announced', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+
+    fixture.componentInstance.explainedGone(6);
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(snack).toHaveBeenCalledWith('Цього запиту більше немає в черзі.', undefined, {
+      duration: 5000,
+    });
+  });
+
   it('edge_a_request_hidden_by_a_filter_stays_selected', async () => {
     await create();
     const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
