@@ -74,7 +74,8 @@ Errors are `{status, code, detail}`. A 200 answer:
   "millis": 6400,
   "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng",
              "languageData": "ukr 1:4.1.0-2, eng 1:4.1.0-2"},
-  "pages": [{"number": 1, "width": 3508, "height": 2480, "confidence": 0.8612, "text": "…",
+  "pages": [{"number": 1, "width": 3508, "height": 2480, "confidence": 0.8612, "angle": -2.14,
+             "grayRange": 0.6196, "text": "…",
              "words": [{"text": "ПОЧЕСНА", "confidence": 0.965,
                         "box": {"left": 812, "top": 402, "width": 690, "height": 120}}]}]
 }
@@ -84,6 +85,9 @@ Errors are `{status, code, detail}`. A 200 answer:
   then have confidence 1 and no words. Otherwise the first two pages are rendered at 300 DPI and read (`OCR`).
 - Word confidence is Tesseract's 0-100 scaled to 0-1; a page's confidence is the mean over its words weighted by
   their length; the document's is the mean over the pages. Pages are separated by a form feed in `text`.
+- A raster page that preprocessing decoded carries `angle` (the applied deskew in degrees, 0 when the page was not
+  rotated) and `grayRange` ((p99 − p1) / 255 before the contrast stretch); a text-layer page, or a page read as it
+  came (preprocessing off, format not decoded, deadline), carries neither (3.4.1). No image data is returned.
 
 `GET /health`: 200 `{status: "UP", engine, jobs}` once the start-up probe found Tesseract and the configured
 languages; without them the process exits and Compose restarts it.

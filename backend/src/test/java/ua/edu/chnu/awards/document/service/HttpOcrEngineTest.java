@@ -64,6 +64,20 @@ class HttpOcrEngineTest {
     }
 
     @Test
+    void ac1_1_theAngleAndGrayRangeOfEachPreprocessedPageAreKept() {
+        fake.answer(HttpStatus.OK.value(), """
+            {"source":"OCR","text":"a\\fb\\fc","confidence":0.8,"millis":1,"engine":{},
+             "pages":[{"confidence":0.8,"angle":-9.5,"grayRange":0.31,"words":[]},
+             {"confidence":0.7,"words":[]},{"confidence":0.6,"angle":0.0,"grayRange":0.97,"words":[]}]}""");
+
+        OcrReading reading = engine.read(PNG, "image/png");
+
+        assertThat(reading.pageFeatures()).containsExactly(new OcrReading.PageFeatures(1, -9.5, 0.31),
+            new OcrReading.PageFeatures(3, 0.0, 0.97));
+        assertThat(OcrReading.of("TEXT_LAYER", "a", 1, 1, 1, Map.of()).pageFeatures()).isEmpty();
+    }
+
+    @Test
     void ac2_4_busyAndTimeoutAreWorthARetryAndRefusalsAreNot() {
         fake.answer(HttpStatus.SERVICE_UNAVAILABLE.value(), "{\"code\":\"busy\"}");
         assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOf(OcrUnavailableException.class)

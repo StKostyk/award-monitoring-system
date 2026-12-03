@@ -542,13 +542,24 @@ The minimum approval level is the lowest role that may give the final approval; 
   "millis": 6400,
   "text": "ПОЧЕСНА ГРАМОТА …",
   "fields": {
-    "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86}
+    "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86,
+      "features": {"lineConfidence": 0.86, "rule": "ANCHORED", "length": 51, "letterShare": 0.8824,
+        "featuresVersion": 1, "source": "OCR", "pages": 1, "angle": -2.1, "grayRange": 0.62,
+        "meanConfidence": 0.81, "lineCount": 9}}
   },
   "outcome": {"titleUk": "ACCEPTED", "awardingOrganization": "CORRECTED", "awardDate": "ACCEPTED"}
 }
 ```
 
 `text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`, the awarding organisation with `recognised` when a learned alias replaced the suggestion (the key its votes use, 3.2.7); a field not found is absent.
+`features` (3.4.1, `featuresVersion` 1) are numbers for the recognition models of 3.4.4, never text of the
+document: the field's `lineConfidence` (mean of its lines), the `rule` that placed it (`ANCHORED`, `POSITIONAL`,
+`FALLBACK`, `GUESSED`), `issuerSimilarity` (issuer only: similarity to the nearest known issuer, 1 for a learned
+alias), `length` and `letterShare` of the value, `dateComplete` (date only), then the document numbers repeated in
+every field: `source`, `pages`, `angle` (largest applied deskew over the preprocessed pages, degrees) and
+`grayRange` (smallest gray range before the stretch, 0 to 1), both absent for a text layer or when no page was
+preprocessed, `meanConfidence` of all lines and `lineCount`. Readings stored before 3.4.1 have no `features`; no
+API answer returns them, only the owner's export.
 While an attempt runs only `attempts` is set; a failure stores `attempts` and `error` (the engine's code,
 `unavailable` or `content-missing`). `outcome` (3.2.5) is added when the award is submitted, once per document:
 per suggested field `ACCEPTED` (submitted value equal to the suggestion after NFC and whitespace normalisation),

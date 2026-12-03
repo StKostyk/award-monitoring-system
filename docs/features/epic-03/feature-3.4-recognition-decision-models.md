@@ -327,7 +327,7 @@ with the seed password; samples from `.\tools\ocr-bench.ps1 -Export build\ocr-sa
 minute ahead and `app.duplicates.min-pairs` = 10.
 
 1. Upload `stamped-scan.jpg` and `skewed-10.jpg` as `lecturer.fmi`; psql `select parsed_metadata->'fields' from
-   documents where …`. Expected: `features` per field with the AC-1.2 keys, `angle` near 10 for the skewed one, no
+   documents where …`. Expected: `features` per field with the AC-1.2 keys, `angle` near ±10 (sign of the skew) for the skewed one, the document numbers in every field, no
    text in `features`; `GET /documents/{id}/extraction` has no `features`. (AC-1.1-1.4)
 2. `.\tools\ml-dataset.ps1 -Synthetic -Count 200`. Expected: `build/ml/synthetic.csv` with the AC-2.1 columns, at
    least 40 templates in `template`, a `wrong` share per condition in the console. (AC-2.1, AC-2.2)

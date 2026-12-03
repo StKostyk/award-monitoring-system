@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import javax.imageio.IIOImage;
@@ -46,7 +47,7 @@ class PreprocessorTest {
     void ac11_a_skewed_png_is_read_from_a_straightened_tiff_page() throws Exception {
         Files.write(dir.resolve("input.png"), ConditionFixture.png(skewedPage(8)));
 
-        String prepared = preprocessor.prepare(dir, "input.png", later());
+        String prepared = preprocessor.prepare(dir, "input.png", later()).image();
 
         assertThat(prepared).isEqualTo("pre-input.tif");
         assertThat(new Deskew().angle(gray(dir.resolve(prepared)))).isCloseTo(0, within(0.5));
@@ -57,7 +58,7 @@ class PreprocessorTest {
     void ac11_the_prepared_page_keeps_the_resolution_the_source_declared() throws Exception {
         Files.write(dir.resolve("input.png"), pngWithDpi(skewedPage(8), 300));
 
-        String prepared = preprocessor.prepare(dir, "input.png", later());
+        String prepared = preprocessor.prepare(dir, "input.png", later()).image();
 
         assertThat(dpi(dir.resolve("input.png"))).isCloseTo(300, within(1.0));
         assertThat(dpi(dir.resolve(prepared))).isCloseTo(300, within(1.0));
@@ -81,15 +82,15 @@ class PreprocessorTest {
         Files.write(dir.resolve("input.jpg"), ConditionFixture.jpeg(skewedPage(-6), 0.9f));
         PgmUtils.write(skewedPage(12), dir.resolve("page-1.pgm"));
 
-        assertThat(preprocessor.prepare(dir, "input.jpg", later())).isEqualTo("pre-input.tif");
-        assertThat(preprocessor.prepare(dir, "page-1.pgm", later())).isEqualTo("pre-page-1.tif");
+        assertThat(preprocessor.prepare(dir, "input.jpg", later()).image()).isEqualTo("pre-input.tif");
+        assertThat(preprocessor.prepare(dir, "page-1.pgm", later()).image()).isEqualTo("pre-page-1.tif");
     }
 
     @Test
     void ac12_a_faded_straight_page_is_stretched_without_rotation() throws Exception {
         PgmUtils.write(PageFixture.faded(PageFixture.lines(600, 800, 4), 90, 170), dir.resolve("page-1.pgm"));
 
-        String prepared = preprocessor.prepare(dir, "page-1.pgm", later());
+        String prepared = preprocessor.prepare(dir, "page-1.pgm", later()).image();
 
         byte[] pixels = PageFixture.pixels(gray(dir.resolve(prepared)));
         assertThat(pixels[0] & 0xFF).isEqualTo(255);
@@ -100,8 +101,8 @@ class PreprocessorTest {
         Files.write(dir.resolve("input.png"), ConditionFixture.png(PageFixture.lines(600, 800, 9)));
         PgmUtils.write(PageFixture.blank(400, 400, 255), dir.resolve("page-1.pgm"));
 
-        assertThat(preprocessor.prepare(dir, "input.png", later())).isEqualTo("input.png");
-        assertThat(preprocessor.prepare(dir, "page-1.pgm", later())).isEqualTo("page-1.pgm");
+        assertThat(preprocessor.prepare(dir, "input.png", later()).image()).isEqualTo("input.png");
+        assertThat(preprocessor.prepare(dir, "page-1.pgm", later()).image()).isEqualTo("page-1.pgm");
         assertThat(dir.resolve("pre-input.tif")).doesNotExist();
     }
 
@@ -112,10 +113,41 @@ class PreprocessorTest {
         Files.write(dir.resolve("input.webp"), new byte[] {1, 2, 3});
         Files.writeString(dir.resolve("page-1.pgm"), "P5\n6000 6000\n255\n", StandardCharsets.US_ASCII);
 
-        assertThat(new Preprocessor(false).prepare(dir, "input.png", later())).isEqualTo("input.png");
-        assertThat(preprocessor.prepare(dir, "input.webp", later())).isEqualTo("input.webp");
-        assertThat(preprocessor.prepare(dir, "page-1.pgm", later())).isEqualTo("page-1.pgm");
-        assertThat(preprocessor.prepare(dir, "input.png", Instant.now().minusSeconds(1))).isEqualTo("input.png");
+        assertThat(new Preprocessor(false).prepare(dir, "input.png", later()).image()).isEqualTo("input.png");
+        assertThat(preprocessor.prepare(dir, "input.webp", later()).image()).isEqualTo("input.webp");
+        assertThat(preprocessor.prepare(dir, "page-1.pgm", later()).image()).isEqualTo("page-1.pgm");
+        assertThat(preprocessor.prepare(dir, "input.png", Instant.now().minusSeconds(1)).image())
+                .isEqualTo("input.png");
+    }
+
+    @Test
+    void ac1_1_a_skewed_page_reports_the_applied_angle_and_its_gray_range() throws Exception {
+        Files.write(dir.resolve("input.png"), ConditionFixture.png(skewedPage(8)));
+
+        Preprocessor.Prepared prepared = preprocessor.prepare(dir, "input.png", later());
+
+        assertThat(Math.abs(prepared.features().angle())).isCloseTo(8, within(0.5));
+        assertThat(prepared.features().grayRange()).isBetween(0.9, 1.0);
+    }
+
+    @Test
+    void ac1_1_a_straight_faded_page_reports_no_angle_and_the_range_before_the_stretch() throws Exception {
+        PgmUtils.write(PageFixture.faded(PageFixture.lines(600, 800, 4), 90, 170), dir.resolve("page-1.pgm"));
+
+        Preprocessor.Prepared prepared = preprocessor.prepare(dir, "page-1.pgm", later());
+
+        assertThat(prepared.features().angle()).isZero();
+        assertThat(prepared.features().grayRange()).isCloseTo(80 / 255.0, within(0.02));
+    }
+
+    @Test
+    void ac1_1_a_page_that_is_not_preprocessed_carries_no_features() throws Exception {
+        Files.write(dir.resolve("input.png"), ConditionFixture.png(skewedPage(8)));
+        Files.write(dir.resolve("input.webp"), new byte[] {1, 2, 3});
+
+        assertThat(new Preprocessor(false).prepare(dir, "input.png", later()).features()).isNull();
+        assertThat(preprocessor.prepare(dir, "input.webp", later()).features()).isNull();
+        assertThat(preprocessor.prepare(dir, "input.png", Instant.now().minusSeconds(1)).features()).isNull();
     }
 
     @Test
@@ -124,10 +156,10 @@ class PreprocessorTest {
         Files.write(dir.resolve("input.jpg"), new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0});
         Files.writeString(dir.resolve("page-1.pgm"), "P5\n10 10\n255\nshort", StandardCharsets.US_ASCII);
 
-        assertThat(preprocessor.prepare(dir, "input.png", later())).isEqualTo("input.png");
-        assertThat(preprocessor.prepare(dir, "input.jpg", later())).isEqualTo("input.jpg");
-        assertThat(preprocessor.prepare(dir, "page-1.pgm", later())).isEqualTo("page-1.pgm");
-        assertThat(preprocessor.prepare(dir, "missing.png", later())).isEqualTo("missing.png");
+        assertThat(preprocessor.prepare(dir, "input.png", later()).image()).isEqualTo("input.png");
+        assertThat(preprocessor.prepare(dir, "input.jpg", later()).image()).isEqualTo("input.jpg");
+        assertThat(preprocessor.prepare(dir, "page-1.pgm", later()).image()).isEqualTo("page-1.pgm");
+        assertThat(preprocessor.prepare(dir, "missing.png", later()).image()).isEqualTo("missing.png");
     }
 
     @Test
@@ -148,6 +180,26 @@ class PreprocessorTest {
 
         assertThat(runner.calls().get(3)).contains("pre-page-1.tif");
         assertThat(runner.calls().get(4)).contains("page-2.pgm");
+    }
+
+    @Test
+    void ac1_1_each_rendered_pdf_page_carries_the_features_of_its_own_preprocessing() throws Exception {
+        BufferedImage skewed = skewedPage(9);
+        FakeRunnerFixture runner = new FakeRunnerFixture()
+                .on("pdfinfo", (command, workDir) -> "Pages: 2\n")
+                .on("pdftotext", (command, workDir) -> "")
+                .on("pdftoppm", (command, workDir) -> {
+                    writePgm(skewed, workDir.resolve("page-1.pgm"));
+                    FakeRunnerFixture.write(workDir.resolve("page-2.pgm"), "not a page");
+                    return "";
+                });
+        EngineLimits limits = EngineLimits.fromEnvironment(Map.of("OCR_PREPROCESS", "true"));
+        PdfReader reader = new PdfReader(runner, new TesseractReader(runner, "ukr"), preprocessor, limits);
+
+        List<OcrPage> pages = reader.read(dir, "input.pdf", later()).pages();
+
+        assertThat(Math.abs(pages.get(0).features().angle())).isCloseTo(9, within(0.5));
+        assertThat(pages.get(1).features()).isNull();
     }
 
     @Test

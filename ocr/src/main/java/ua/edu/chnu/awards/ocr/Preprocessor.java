@@ -12,20 +12,12 @@ import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageTypeSpecifier;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
 import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.metadata.IIOMetadataNode;
-import javax.imageio.plugins.tiff.BaselineTIFFTagSet;
-import javax.imageio.plugins.tiff.TIFFDirectory;
-import javax.imageio.plugins.tiff.TIFFField;
-import javax.imageio.plugins.tiff.TIFFTag;
 import javax.imageio.stream.ImageInputStream;
-import javax.imageio.stream.ImageOutputStream;
 
 import org.w3c.dom.NodeList;
 
@@ -49,7 +41,6 @@ public final class Preprocessor {
     private static final double MIN_DPI = 50;
     private static final double MAX_DPI = 2400;
     private static final int BITS_PER_BYTE = 8;
-    private static final long RATIONAL_SCALE = 100;
 
     private final boolean enabled;
     private final Deskew deskew = new Deskew();
@@ -71,40 +62,44 @@ public final class Preprocessor {
      * @param workDir the job directory
      * @param image the page file name inside the job directory
      * @param deadline when the job must stop
-     * @return the file name to read: the straightened page, or the page itself when nothing changed or a step
-     *         failed
+     * @return the file name to read (the straightened page, or the page itself when nothing changed or a step
+     *         failed) and what preprocessing measured, null when the page was not preprocessed
      */
-    public String prepare(Path workDir, String image, Instant deadline) {
+    public Prepared prepare(Path workDir, String image, Instant deadline) {
         if (!enabled) {
-            return image;
+            return new Prepared(image, null);
         }
         try {
             return process(workDir, image, deadline);
         } catch (Exception | OutOfMemoryError e) {
             LOG.log(Level.WARNING, "Preprocessing failed; the page is read as it came");
-            return image;
+            return new Prepared(image, null);
         }
     }
 
-    private String process(Path workDir, String image, Instant deadline) throws IOException {
+    private Prepared process(Path workDir, String image, Instant deadline) throws IOException {
         Optional<Page> loaded = load(workDir.resolve(image));
         if (loaded.isEmpty() || Instant.now().isAfter(deadline)) {
-            return image;
+            return new Prepared(image, null);
         }
         BufferedImage gray = loaded.get().gray();
+        double grayRange = contrast.grayRange(gray);
         boolean stretched = contrast.apply(gray);
         double skew = deskew.angle(gray);
-        if (Math.abs(skew) > Deskew.MIN_ANGLE) {
+        boolean rotated = Math.abs(skew) > Deskew.MIN_ANGLE;
+        PageFeatures features = new PageFeatures(rotated ? skew : 0, grayRange);
+        if (rotated) {
             gray = deskew.rotate(gray, skew);
-        } else if (!stretched) {
-            return image;
+        }
+        if (!rotated && !stretched) {
+            return new Prepared(image, features);
         }
         if (Instant.now().isAfter(deadline)) {
-            return image;
+            return new Prepared(image, null);
         }
         String prepared = PREFIX + baseName(image) + ".tif";
-        writeTiff(gray, loaded.get().dpi(), workDir.resolve(prepared));
-        return prepared;
+        TiffUtils.write(gray, loaded.get().dpi(), workDir.resolve(prepared));
+        return new Prepared(prepared, features);
     }
 
     private static Optional<Page> load(Path file) throws IOException {
@@ -176,32 +171,6 @@ public final class Preprocessor {
         return dpi >= MIN_DPI && dpi <= MAX_DPI ? dpi : 0;
     }
 
-    private static void writeTiff(BufferedImage gray, double dpi, Path file) throws IOException {
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("tiff").next();
-        try (ImageOutputStream out = ImageIO.createImageOutputStream(file.toFile())) {
-            writer.setOutput(out);
-            ImageWriteParam param = writer.getDefaultWriteParam();
-            IIOMetadata metadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(gray), param);
-            IIOMetadata written = dpi > 0 ? withResolution(metadata, dpi) : metadata;
-            writer.write(null, new IIOImage(gray, null, written), param);
-        } finally {
-            writer.dispose();
-        }
-    }
-
-    private static IIOMetadata withResolution(IIOMetadata metadata, double dpi) throws IOException {
-        TIFFDirectory directory = TIFFDirectory.createFromMetadata(metadata);
-        BaselineTIFFTagSet tags = BaselineTIFFTagSet.getInstance();
-        long[][] rational = {{Math.round(dpi * RATIONAL_SCALE), RATIONAL_SCALE}};
-        directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_X_RESOLUTION),
-                TIFFTag.TIFF_RATIONAL, 1, rational));
-        directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_Y_RESOLUTION),
-                TIFFTag.TIFF_RATIONAL, 1, rational));
-        directory.addTIFFField(new TIFFField(tags.getTag(BaselineTIFFTagSet.TAG_RESOLUTION_UNIT),
-                BaselineTIFFTagSet.RESOLUTION_UNIT_INCH));
-        return directory.getAsMetadata();
-    }
-
     private static BufferedImage gray(BufferedImage image) {
         if (image.getType() == BufferedImage.TYPE_BYTE_GRAY) {
             return image;
@@ -221,5 +190,14 @@ public final class Preprocessor {
     }
 
     private record Page(BufferedImage gray, double dpi) {
+    }
+
+    /**
+     * A page ready for reading.
+     *
+     * @param image the file name to read inside the job directory
+     * @param features what preprocessing measured, or null when the page was not preprocessed
+     */
+    public record Prepared(String image, PageFeatures features) {
     }
 }
