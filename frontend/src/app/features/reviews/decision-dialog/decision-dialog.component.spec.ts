@@ -225,12 +225,48 @@ describe('DecisionDialogComponent', () => {
     );
   });
 
-  it('ac4_6_a_batch_shows_its_count_and_no_documents_mark', async () => {
+  it('ac4_6_a_batch_shows_its_count_and_no_documents_mark_when_an_award_has_no_document', async () => {
     const element = await create({ decision: 'APPROVE', target: null, documents: 3, count: 4 });
 
     expect(find(element, 'decision-count')?.textContent?.trim()).toBe('Нагород: 4');
     expect(find(element, 'decision-verified')).toBeNull();
     expect(find(element, 'decision-template')).toBeNull();
+  });
+
+  it('ac5_1_a_matching_batch_offers_documents_verified_ticked_and_sends_it', async () => {
+    const element = await create({
+      decision: 'APPROVE',
+      target: null,
+      documents: 4,
+      count: 4,
+      verifiedDefault: true,
+    });
+
+    expect(find(element, 'decision-verified')?.querySelector('input')?.checked).toBe(true);
+    find(element, 'decision-confirm')?.click();
+
+    expect(submit).toHaveBeenCalledWith({ verified: true });
+  });
+
+  it('ac5_1_a_batch_with_documents_offers_the_mark_unticked_without_the_default', async () => {
+    const element = await create({ decision: 'APPROVE', target: null, documents: 2, count: 2 });
+
+    expect(find(element, 'decision-verified')?.querySelector('input')?.checked).toBe(false);
+    find(element, 'decision-confirm')?.click();
+
+    expect(submit).toHaveBeenCalledWith({});
+  });
+
+  it('ac5_1_the_default_never_ticks_a_mark_the_decision_does_not_offer', async () => {
+    const element = await create({
+      decision: 'RETURN',
+      target: null,
+      documents: 2,
+      count: 2,
+      verifiedDefault: true,
+    });
+
+    expect(find(element, 'decision-verified')).toBeNull();
   });
 
   it('ac4_6_a_mixed_level_escalation_goes_to_the_next_level', async () => {

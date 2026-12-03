@@ -304,6 +304,55 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await page.context().close();
   });
 
+  test('ac5_1 ac5_2 ac5_3 matching awards are approved together with their documents verified', async ({
+    browser,
+  }) => {
+    const token = uniqueToken();
+    const kept = await submittedBy(browser, owner, `Пакет збіг ${token}`);
+    const changed = await submittedBy(browser, owner, `Пакет змінено ${token}`);
+    sql(`update users set last_name = 'Петренко' where user_id = ${user(owner)}`);
+    const keptDocument = certificate(
+      kept,
+      `Пакет збіг ${token}`,
+      'Міністерство освіти і науки України',
+    );
+    const changedDocument = certificate(
+      changed,
+      `Пакет змінено ${token}`,
+      'Міністерство освіти і науки України',
+    );
+    sql(
+      `update awards set document_check = case when award_id in (${kept}, ${changed}) then 'MATCHES' end
+       where user_id = ${user(owner)}`,
+    );
+    const page = await signedInAs(browser, reviewer, FRESH_PASSWORD);
+
+    await page.goto('/reviews?check=MATCHES');
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+    await expect(page.getByTestId('review-item').filter({ hasText: token })).toHaveCount(2);
+    sql(`update awards set document_check = 'CHECK' where award_id = ${changed}`);
+    await page.getByTestId('batch-select-all').locator('input').check();
+    await page.getByTestId('batch-approve').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('decision-verified').locator('input')).toBeChecked();
+    await dialog.getByTestId('decision-confirm').click();
+
+    await expect(page.getByTestId('batch-done')).toBeVisible();
+    await expect(page.getByTestId('batch-failed').filter({ hasText: token })).toHaveCount(0);
+    const notes = page.getByTestId('batch-note');
+    await expect(notes).toHaveCount(1);
+    await expect(notes).toContainText(`Пакет змінено ${token}`);
+    await expect(notes).toContainText('Перевірка документа змінилася');
+    expect(
+      sql(
+        `select string_agg(processing_status, ',' order by document_id) from documents
+         where document_id in (${keptDocument}, ${changedDocument})`,
+      ),
+    ).toBe('VERIFIED,VERIFIED');
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.context().close();
+  });
+
   test('edge a request closed elsewhere leaves the selection on the next refresh with a snack bar', async ({
     browser,
   }) => {

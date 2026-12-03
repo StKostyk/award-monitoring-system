@@ -1530,6 +1530,7 @@
     },
     "batch": {
       "selectAll": "Вибрати всі на сторінці",
+      "notes": { "checkChanged": "Перевірка документа змінилася" },
       "selectRow": "Вибрати «{{title}}»",
       "selected": "Вибрано: {{count}}",
       "approve": "Затвердити ({{count}})",

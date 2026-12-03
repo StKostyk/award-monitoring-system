@@ -1143,7 +1143,7 @@ paths:
       description: >
         Runs the single decision of `POST /awards/{id}/decisions` for every item, each in its own transaction, so a
         failed item never undoes the others. The answer holds one result per item in the order sent: `DONE` with
-        the award's `status` and `level`, or `FAILED` with the problem type slug of that item (`request-claimed`,
+        the award's `status`, `level` and `documentCheck` as found when deciding, or `FAILED` with the problem type slug of that item (`request-claimed`,
         `request-stale`, `request-closed`, `no-higher-level`, `escalation-not-upward`, `validation-failed`,
         `not-found`, or `try-again` when
         the database refused the item, e.g. a lock timeout) and a `detail`.
@@ -7290,6 +7290,11 @@ components:
         requestVersion:
           type: integer
           format: int64
+        documentCheck:
+          description: The award's document check when it was decided; null without a certificate or diploma (3.3.5)
+          oneOf:
+            - $ref: '#/components/schemas/DocumentCheckStatus'
+            - type: 'null'
 
     BatchDecision:
       type: object
@@ -7345,6 +7350,11 @@ components:
           $ref: '#/components/schemas/AwardStatus'
         level:
           $ref: '#/components/schemas/ApprovalLevel'
+        documentCheck:
+          $ref: '#/components/schemas/DocumentCheckStatus'
+          description: >
+            The award's document check when a decided item was decided; absent without a certificate or diploma.
+            A client that differs from the check it listed tells the reviewer the check changed meanwhile (3.3.5)
 
     ReviewTemplate:
       type: object

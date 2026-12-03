@@ -105,6 +105,7 @@ const translations = {
       },
       empty: 'Немає нагород на розгляді',
       batch: {
+        notes: { checkChanged: 'Перевірка документа змінилася' },
         selected: 'Вибрано: {{count}}',
         approve: 'Затвердити ({{count}})',
         escalateTo: 'Передати {{level}}',
@@ -705,8 +706,9 @@ describe('ReviewListComponent', () => {
       expect.objectContaining({
         decision: 'APPROVE',
         target: null,
-        documents: 0,
+        documents: 3,
         count: 3,
+        verifiedDefault: false,
         draft: expect.stringMatching(/^batch:\d+(-\d+){2}$/),
       }),
     );
@@ -729,6 +731,70 @@ describe('ReviewListComponent', () => {
     expect(store.dispatch).toHaveBeenCalledWith(
       ReviewsActions.pageChanged({ pageIndex: 0, pageSize: 20 }),
     );
+  });
+
+  it('ac5_1_ac5_2_a_matching_batch_ticks_verified_and_notes_a_check_that_changed', async () => {
+    await create();
+    store.dispatch(
+      ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, check: 'MATCHES' } }),
+    );
+    load([
+      reviewItem({ documentCheck: 'MATCHES' }),
+      reviewItem({ awardId: 6, requestId: 9, documentCheck: 'MATCHES', titleUk: 'Подяка ректора' }),
+    ]);
+    reviews.decideBatch.mockReturnValue(
+      of([
+        { awardId: 5, outcome: 'DONE', documentCheck: 'MATCHES' },
+        { awardId: 6, outcome: 'DONE', documentCheck: 'CHECK' },
+      ]),
+    );
+    dialog.open.mockImplementation((_, config: { data: DecisionDialogData }) => ({
+      afterClosed: () => config.data.submit({ verified: true }),
+    }));
+    tick('batch-select-all');
+
+    element().querySelector<HTMLElement>('[data-testid="batch-approve"]')?.click();
+    fixture.detectChanges();
+
+    expect(dialog.open.mock.calls[0][1].data).toEqual(
+      expect.objectContaining({ documents: 2, count: 2, verifiedDefault: true }),
+    );
+    expect(reviews.decideBatch).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: 'APPROVE', verified: true }),
+    );
+    expect(text('batch-done')).toBe('Опрацьовано: 2 з 2');
+    expect(text('batch-failed')).toBe('');
+    const notes = element().querySelectorAll('[data-testid="batch-note"]');
+    expect(notes.length).toBe(1);
+    expect(notes[0].textContent).toContain('Подяка ректора');
+    expect(notes[0].textContent).toContain('Перевірка документа змінилася');
+  });
+
+  it('ac5_1_ac5_2_a_stale_page_under_the_matches_filter_is_not_ticked_and_new_readings_are_no_note', async () => {
+    await create();
+    store.dispatch(
+      ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, check: 'MATCHES' } }),
+    );
+    load([
+      reviewItem({ documentCheck: 'MATCHES' }),
+      reviewItem({ awardId: 6, requestId: 9, documentCheck: null, documentCount: 0 }),
+    ]);
+    reviews.decideBatch.mockReturnValue(
+      of([
+        { awardId: 5, outcome: 'DONE', documentCheck: 'MATCHES' },
+        { awardId: 6, outcome: 'DONE', documentCheck: 'CHECK' },
+      ]),
+    );
+    confirmWith();
+    tick('batch-select-all');
+
+    element().querySelector<HTMLElement>('[data-testid="batch-approve"]')?.click();
+    fixture.detectChanges();
+
+    expect(dialog.open.mock.calls[0][1].data).toEqual(
+      expect.objectContaining({ documents: 1, count: 2, verifiedDefault: false }),
+    );
+    expect(element().querySelectorAll('[data-testid="batch-note"]').length).toBe(0);
   });
 
   it('ac4_7_a_batch_without_failures_does_not_reload_the_queue', async () => {

@@ -139,6 +139,19 @@
               }
             </ul>
           }
+          @if (summary.changed.length > 0) {
+            <ul class="reviews__summary-list">
+              @for (note of summary.changed; track note.awardId) {
+                <li data-testid="batch-note">
+                  <a class="reviews__link" [routerLink]="['/awards', note.awardId]">{{
+                    note.title
+                  }}</a>
+                  —
+                  <span>{{ 'reviews.batch.notes.checkChanged' | transloco }}</span>
+                </li>
+              }
+            </ul>
+          }
           <button mat-button type="button" (click)="dismiss()" data-testid="batch-dismiss">
             {{ 'reviews.batch.dismiss' | transloco }}
           </button>

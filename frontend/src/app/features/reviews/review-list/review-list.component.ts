@@ -82,11 +82,15 @@ const REASONS = [
   'try-again',
 ];
 
-/** The outcome of the last batch: how many were decided and which awards failed, with the reason key. */
+/**
+ * The outcome of the last batch: how many were decided, which awards failed, with the reason key, and which decided
+ * awards listed as matching their documents no longer matched when decided.
+ */
 export interface BatchSummary {
   done: number;
   total: number;
   failed: { awardId: number; title: string; reason: string }[];
+  changed: { awardId: number; title: string }[];
 }
 
 /** The tabs of the queue, by the `assigned` filter they set. */
@@ -321,8 +325,11 @@ export class ReviewListComponent implements OnInit {
     const data: DecisionDialogData<BatchItemResult[]> = {
       decision,
       target: decision === 'ESCALATE' ? this.escalateTarget() : null,
-      documents: 0,
+      documents: chosen.filter((item) => item.documentCount > 0).length,
       count: chosen.length,
+      verifiedDefault:
+        this.filters().check === 'MATCHES' &&
+        chosen.every((item) => item.documentCheck === 'MATCHES'),
       draft: `batch:${chosen.map((item) => item.awardId).join('-')}`,
       submit: (input: DecisionInput) => {
         this.busy.set(true);
@@ -391,6 +398,7 @@ export class ReviewListComponent implements OnInit {
     this.busy.set(false);
     const failed = results.filter((result) => result.outcome === 'FAILED');
     const titles = new Map(chosen.map((item) => [item.awardId, this.title(item)]));
+    const listed = new Map(chosen.map((item) => [item.awardId, item.documentCheck]));
     this.summary.set({
       done: results.length - failed.length,
       total: results.length,
@@ -399,6 +407,17 @@ export class ReviewListComponent implements OnInit {
         title: titles.get(result.awardId) ?? String(result.awardId),
         reason: reasonOf(result),
       })),
+      changed: results
+        .filter(
+          (result) =>
+            result.outcome === 'DONE' &&
+            listed.get(result.awardId) === 'MATCHES' &&
+            result.documentCheck !== 'MATCHES',
+        )
+        .map((result) => ({
+          awardId: result.awardId,
+          title: titles.get(result.awardId) ?? String(result.awardId),
+        })),
     });
     this.ticked.set(new Set(failed.map((result) => result.awardId)));
     const done = results
