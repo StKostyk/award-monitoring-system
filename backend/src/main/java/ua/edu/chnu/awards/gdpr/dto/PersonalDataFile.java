@@ -40,8 +40,10 @@ import ua.edu.chnu.awards.user.entity.AccountStatus;
  * @param notifications   in-app notifications and the delivery log of mails, newest first
  * @param notificationPreferences the notification choices the person changed from the default
  * @param dashboardPreferences    scheme, layouts and getting-started progress; defaults when never saved
- * @param ocrAliasVotes   corrections of recognised issuers the person submitted, used for later readings
+ * @param ocrAliasVotes   issuer corrections the person submitted
+ * @param ocrFieldReviews field marks the person left as a reviewer, without content
  */
+@SuppressWarnings("PMD.CommentSize")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record PersonalDataFile(Metadata exportMetadata, PersonalData personalData, List<RoleEntry> roles,
                                List<DelegationEntry> delegations, List<AwardEntry> awards,
@@ -52,7 +54,7 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
                                List<ActivityEntry> activityLog, List<NotificationEntry> notifications,
                                List<NotificationPreferenceEntry> notificationPreferences,
                                DashboardPreferenceEntry dashboardPreferences,
-                               List<AliasVoteEntry> ocrAliasVotes) {
+                               List<AliasVoteEntry> ocrAliasVotes, List<FieldReviewEntry> ocrFieldReviews) {
 
     /**
      * Keeps unmodifiable copies of the sections.
@@ -73,6 +75,7 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
         notifications = List.copyOf(notifications);
         notificationPreferences = List.copyOf(notificationPreferences);
         ocrAliasVotes = List.copyOf(ocrAliasVotes);
+        ocrFieldReviews = List.copyOf(ocrFieldReviews);
     }
 
     /**
@@ -97,6 +100,7 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
         counts.put("notifications", notifications.size());
         counts.put("notification_preferences", notificationPreferences.size());
         counts.put("ocr_alias_votes", ocrAliasVotes.size());
+        counts.put("ocr_field_reviews", ocrFieldReviews.size());
         return counts;
     }
 
@@ -284,6 +288,17 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record AliasVoteEntry(String field, String recognised, String value, Instant createdAt) {
+    }
+
+    /**
+     * One mark the person left as a reviewer on a read certificate field.
+     *
+     * @param field      the read field
+     * @param flagged    true when marked as read wrong, false when confirmed by a verified approval
+     * @param reviewedAt when the mark was written or last replaced
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record FieldReviewEntry(String field, boolean flagged, Instant reviewedAt) {
     }
 
     /**

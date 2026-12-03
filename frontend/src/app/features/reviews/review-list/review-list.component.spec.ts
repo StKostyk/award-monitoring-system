@@ -132,6 +132,7 @@ describe('ReviewListComponent', () => {
     decideBatch: vi.fn(),
     reviewPeriod: vi.fn(() => EMPTY),
     item: vi.fn((): Observable<unknown> => EMPTY),
+    documentCheck: vi.fn(() => EMPTY),
     returned: vi.fn(() => of({ content: [], totalElements: 3, totalPages: 3, size: 1, number: 0 })),
   };
   const dialog = { open: vi.fn() };

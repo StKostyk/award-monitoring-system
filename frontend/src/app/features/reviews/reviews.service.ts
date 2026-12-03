@@ -132,6 +132,35 @@ export type ReviewAssignment = 'me' | 'unassigned';
 /** The comparison of an award's fields with its recognised document. */
 export type DocumentCheck = 'MATCHES' | 'CHECK' | 'PENDING';
 
+/** The fields the document check compares. */
+export type CheckedField = 'titleUk' | 'awardingOrganization' | 'awardDate';
+
+/** How one field compares with the best reading of it. */
+export type FieldResult = 'MATCH' | 'LOW' | 'DIFFERS' | 'NOT_FOUND';
+
+/** One compared field; `documentId` is the document of the reading, null when no document read the field. */
+export interface DocumentCheckField {
+  field: CheckedField;
+  awardValue: string | null;
+  readValue: string | null;
+  confidence: number | null;
+  threshold: number;
+  result: FieldResult;
+  documentId: number | null;
+  /** A reviewer marked the reading of this field as wrong. */
+  flagged: boolean;
+}
+
+/** The live comparison of an award's fields with its recognised documents; a draft has no check and no fields. */
+export interface DocumentCheckResult {
+  awardId: number;
+  check: DocumentCheck | null;
+  confidence: number | null;
+  /** The recipient's surname appears in a read document; null without text or for a unit award. */
+  recipientNamed: boolean | null;
+  fields: DocumentCheckField[];
+}
+
 /** The document check the queue filters by; `NONE` lists requests without one. */
 export type DocumentCheckFilter = DocumentCheck | 'NONE';
 
@@ -230,6 +259,25 @@ export class ReviewsService {
       params: { decision },
       headers: { 'Accept-Language': this.language.current() },
     });
+  }
+
+  /** How the award's fields compare with its recognised documents. */
+  documentCheck(awardId: number): Observable<DocumentCheckResult> {
+    return this.http.get<DocumentCheckResult>(`${this.base}/${awardId}/document-check`);
+  }
+
+  /**
+   * Replaces the fields of a document whose reading the caller marks as wrong; an empty list clears them.
+   *
+   * @param documentId the document
+   * @param fields every field of that document marked as wrong
+   * @returns the marked fields of the document
+   */
+  flagFields(documentId: number, fields: CheckedField[]): Observable<{ fields: CheckedField[] }> {
+    return this.http.put<{ fields: CheckedField[] }>(
+      `${environment.apiUrl}/documents/${documentId}/field-flags`,
+      { fields },
+    );
   }
 
   candidates(awardId: number): Observable<ReviewerCandidate[]> {

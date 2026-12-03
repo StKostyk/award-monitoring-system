@@ -1,0 +1,113 @@
+@if (shown() && check(); as check) {
+  <section
+    class="check"
+    [attr.aria-labelledby]="'document-check-' + check.awardId"
+    data-testid="document-check"
+  >
+    <header class="check__head">
+      <h3 class="check__title" [id]="'document-check-' + check.awardId">
+        {{ 'reviews.queue.documentCheck.title' | transloco }}
+      </h3>
+      @if (check.check; as status) {
+        <span
+          class="app-chip"
+          [class.check__chip--check]="status === 'CHECK'"
+          data-testid="document-check-status"
+          >{{ 'reviews.check.' + status | transloco }}</span
+        >
+      }
+    </header>
+
+    @if (check.fields.length > 0) {
+      <ul class="check__fields">
+        @for (field of check.fields; track field.field) {
+          <li
+            class="check__field"
+            [class.check__field--differs]="field.result === 'DIFFERS'"
+            [attr.data-field]="field.field"
+            [attr.data-result]="field.result"
+            data-testid="document-check-field"
+          >
+            <span class="check__label">{{
+              'reviews.queue.documentCheck.fields.' + field.field | transloco
+            }}</span>
+            <span class="check__values">
+              <span class="check__value">
+                <span class="check__caption">{{
+                  'reviews.queue.documentCheck.award' | transloco
+                }}</span>
+                {{
+                  isDate(field.awardValue)
+                    ? (field.awardValue | kyivDate)
+                    : (field.awardValue ?? '—')
+                }}
+              </span>
+              <span class="check__value">
+                <span class="check__caption">{{
+                  'reviews.queue.documentCheck.read' | transloco
+                }}</span>
+                @if (field.result === 'DIFFERS') {
+                  <mark class="check__differs" data-testid="document-check-read">{{
+                    isDate(field.readValue) ? (field.readValue | kyivDate) : field.readValue
+                  }}</mark>
+                } @else {
+                  <span data-testid="document-check-read">{{
+                    isDate(field.readValue)
+                      ? (field.readValue | kyivDate)
+                      : (field.readValue ?? '—')
+                  }}</span>
+                }
+              </span>
+            </span>
+            <span class="check__meta">
+              @if (field.confidence !== null) {
+                <span data-testid="document-check-confidence">{{
+                  'reviews.queue.documentCheck.confidence'
+                    | transloco: { percent: percent(field.confidence) }
+                }}</span>
+              }
+              <span
+                class="check__result"
+                [class]="'check__result--' + field.result"
+                data-testid="document-check-result"
+              >
+                <span aria-hidden="true">{{
+                  'reviews.queue.documentCheck.symbols.' + field.result | transloco
+                }}</span>
+                {{ 'reviews.queue.documentCheck.results.' + field.result | transloco }}
+              </span>
+            </span>
+            @if (markable(field)) {
+              <mat-checkbox
+                class="check__mark"
+                [checked]="field.flagged"
+                [disabled]="saving() !== null"
+                (change)="mark(field, $event)"
+                data-testid="document-check-mark"
+                >{{ 'reviews.queue.documentCheck.mark' | transloco }}</mat-checkbox
+              >
+            } @else if (field.flagged) {
+              <span class="check__flagged" data-testid="document-check-flagged">{{
+                'reviews.queue.documentCheck.flagged' | transloco
+              }}</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    @if (check.recipientNamed !== null) {
+      <p
+        class="check__recipient"
+        [class.check__recipient--missing]="!check.recipientNamed"
+        data-testid="document-check-recipient"
+      >
+        <span aria-hidden="true">{{ check.recipientNamed ? '✓' : '?' }}</span>
+        {{
+          'reviews.queue.documentCheck.recipient.' + (check.recipientNamed ? 'named' : 'missing')
+            | transloco
+        }}
+      </p>
+    }
+  </section>
+}

@@ -120,6 +120,20 @@ public class Document {
     }
 
     /**
+     * Records that a reviewer checked the read document against its award and approved it as verified.
+     *
+     * @return true when the status changed: only a reading that completed or needs review becomes verified
+     */
+    public boolean verify() {
+        if (processingStatus != DocumentProcessingStatus.COMPLETED
+            && processingStatus != DocumentProcessingStatus.MANUAL_REVIEW) {
+            return false;
+        }
+        processingStatus = DocumentProcessingStatus.VERIFIED;
+        return true;
+    }
+
+    /**
      * The metadata of the reading: engine, source, attempts, pages, time, recognised text and fields.
      *
      * @return a read-only view, empty before the first attempt

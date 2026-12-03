@@ -64,4 +64,12 @@ public interface AwardDocuments {
      * @param award the award, locked by the caller
      */
     void checkDocuments(Award award);
+
+    /**
+     * Records a verified approval on the read certificates and diplomas of an award, in the caller's transaction.
+     *
+     * @param awardId    the award
+     * @param reviewerId the reviewer who approved
+     */
+    void verify(long awardId, long reviewerId);
 }

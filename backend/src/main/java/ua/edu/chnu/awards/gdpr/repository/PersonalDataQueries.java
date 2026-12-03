@@ -18,6 +18,7 @@ import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.DashboardPreferenceEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.DecisionMadeEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.DocumentEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.ErasureRequestEntry;
+import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.FieldReviewEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.LegalHoldEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.ReviewDecisionEntry;
 
@@ -50,6 +51,12 @@ public class PersonalDataQueries {
           from ocr_alias_votes
          where user_id = :userId
          order by created_at desc, vote_id desc
+        """;
+    private static final String FIELD_REVIEWS = """
+        select field, flagged, reviewed_at
+          from ocr_field_reviews
+         where reviewer_id = :userId
+         order by reviewed_at desc, review_id desc
         """;
     private static final String DECISIONS = """
         select a.award_id, coalesce(a.title, a.title_uk) as title, coalesce(a.title_uk, a.title) as title_uk,
@@ -122,6 +129,17 @@ public class PersonalDataQueries {
     public List<AliasVoteEntry> ocrAliasVotes(long userId) {
         return jdbc.query(ALIAS_VOTES, Map.of(USER_ID, userId), (row, index) -> new AliasVoteEntry(
             row.getString("field"), row.getString("recognised"), row.getString("value"), instant(row, "created_at")));
+    }
+
+    /**
+     * Marks the person left as a reviewer on read certificate fields.
+     *
+     * @param userId the reviewer
+     * @return the marks, newest first
+     */
+    public List<FieldReviewEntry> ocrFieldReviews(long userId) {
+        return jdbc.query(FIELD_REVIEWS, Map.of(USER_ID, userId), (row, index) -> new FieldReviewEntry(
+            row.getString("field"), row.getBoolean("flagged"), instant(row, "reviewed_at")));
     }
 
     /**

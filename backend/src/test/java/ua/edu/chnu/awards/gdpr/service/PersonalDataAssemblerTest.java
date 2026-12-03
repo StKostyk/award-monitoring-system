@@ -78,7 +78,7 @@ class PersonalDataAssemblerTest {
     void ac32_theMetadataAndProfileDescribeThePersonWithDepartmentAndFaculty() {
         PersonalDataFile file = assembler.assemble(user);
 
-        assertThat(file.exportMetadata()).isEqualTo(new PersonalDataFile.Metadata(NOW, 5L, "1.10",
+        assertThat(file.exportMetadata()).isEqualTo(new PersonalDataFile.Metadata(NOW, 5L, "1.11",
             "Article 20 - Right to Data Portability"));
         PersonalDataFile.Profile profile = file.personalData().profile();
         assertThat(profile.email()).isEqualTo("employee.fmi@chnu.edu.ua");
@@ -108,10 +108,11 @@ class PersonalDataAssemblerTest {
         assertThat(file.notifications()).isEmpty();
         assertThat(file.notificationPreferences()).isEmpty();
         assertThat(file.ocrAliasVotes()).isEmpty();
+        assertThat(file.ocrFieldReviews()).isEmpty();
         assertThat(file.sectionCounts()).containsOnlyKeys("roles", "delegations", "awards", "award_versions",
             "documents", "review_decisions", "decisions_made", "consent_history", "legal_holds", "erasure_requests",
             "devices", "activity_log", "notifications", "notification_preferences",
-            "ocr_alias_votes")
+            "ocr_alias_votes", "ocr_field_reviews")
             .allSatisfy((key, count) -> assertThat(count).isEqualTo(0));
     }
 
@@ -123,7 +124,7 @@ class PersonalDataAssemblerTest {
 
         PersonalDataFile file = assembler.assemble(user);
 
-        assertThat(file.exportMetadata().formatVersion()).isEqualTo("1.10");
+        assertThat(file.exportMetadata().formatVersion()).isEqualTo("1.11");
         assertThat(file.dashboardPreferences()).isEqualTo(choice);
     }
 

@@ -85,6 +85,33 @@ async function selectInQueue(page: Page, title: string, department = DEPARTMENT)
   await expect(open).toHaveText(title);
 }
 
+/** A recognised certificate of the award whose reading names the owner Петренко and reads the award's date. */
+function certificate(awardId: string, title: string, issuer: string): string {
+  const date = sql(`select award_date from awards where award_id = ${awardId}`);
+  const reading = JSON.stringify({
+    text: `Нагороджується Петренко ${title}`,
+    fields: {
+      titleUk: { value: title, confidence: 0.93 },
+      awardingOrganization: { value: issuer, confidence: 0.95 },
+      awardDate: { value: date, confidence: 0.97 },
+    },
+  });
+  sql(
+    `insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key, uploaded_by,
+       document_type, processing_status, confidence_score, parsed_metadata)
+     select award_id, 'cert.pdf', 'PDF', 1024, 'awards', 'e2e/check/' || award_id, user_id, 'CERTIFICATE',
+       'COMPLETED', 0.93, cast('${reading}' as jsonb) from awards where award_id = ${awardId}`,
+  );
+  return sql(`select max(document_id) from documents where award_id = ${awardId}`);
+}
+
+/** The marks of a document as `field:flag` pairs. */
+function flags(documentId: string): string {
+  return sql(
+    `select string_agg(field || ':' || flagged, ',' order by field) from ocr_field_reviews where document_id = ${documentId}`,
+  );
+}
+
 async function approveWithKeyboard(page: Page): Promise<void> {
   await page.keyboard.press('a');
   const dialog = page.getByRole('dialog');
@@ -218,6 +245,62 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
       'Збігається з документом',
     );
     expect(await seriousViolations(page)).toEqual([]);
+    await page.context().close();
+  });
+
+  test('ac4_3 ac4_4 the pane compares the fields with the document and keeps the reviewer marks', async ({
+    browser,
+  }) => {
+    const title = `Грамота з документом ${uniqueToken()}`;
+    const id = await submittedBy(browser, owner, title);
+    const differing = await submittedBy(browser, owner, `${title} інша`);
+    sql(`update users set last_name = 'Петренко' where user_id = ${user(owner)}`);
+    certificate(id, title, 'Міністерство освіти і науки України');
+    const document = certificate(differing, `${title} інша`, 'Чернівецька міська рада');
+    sql(
+      `update awards set document_check = 'MATCHES', document_confidence = 0.93 where award_id = ${id}`,
+    );
+    sql(
+      `update awards set document_check = 'CHECK', document_confidence = 0.81 where award_id = ${differing}`,
+    );
+    const page = await signedInAs(browser, reviewer, FRESH_PASSWORD);
+
+    await page.goto(`/reviews?request=${id}`);
+    const panel = page.getByTestId('document-check');
+    await expect(panel).toContainText('Перевірка документа');
+    const rows = panel.getByTestId('document-check-field');
+    await expect(rows).toHaveCount(3);
+    for (const row of await rows.all()) {
+      await expect(row.getByTestId('document-check-result')).toContainText('✓ збігається');
+    }
+    await expect(rows.first()).toContainText('Розпізнано · 93 %');
+    await expect(panel.getByTestId('document-check-recipient')).toContainText(
+      'Ім’я отримувача є в документі',
+    );
+    await expect(page.getByTestId('queue-check-match').locator('input')).toBeChecked();
+
+    await page.goto(`/reviews?request=${differing}`);
+    const organization = page.locator(
+      '[data-testid="document-check-field"][data-field="awardingOrganization"]',
+    );
+    await expect(organization.getByTestId('document-check-result')).toContainText(
+      '≠ інакше в документі',
+    );
+    await expect(organization.locator('mark')).toHaveText('Чернівецька міська рада');
+    await expect(page.getByTestId('queue-check-match').locator('input')).not.toBeChecked();
+    expect(await seriousViolations(page)).toEqual([]);
+
+    const saved = page.waitForResponse((response) => response.url().endsWith('/field-flags'));
+    await organization.getByTestId('document-check-mark').locator('input').check();
+    expect((await saved).status()).toBe(200);
+    expect(flags(document)).toBe('awardingOrganization:true');
+    await page.reload();
+    await expect(
+      page
+        .locator('[data-testid="document-check-field"][data-field="awardingOrganization"]')
+        .getByTestId('document-check-mark')
+        .locator('input'),
+    ).toBeChecked();
     await page.context().close();
   });
 
