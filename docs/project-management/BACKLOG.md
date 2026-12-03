@@ -87,6 +87,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.3.3 | Document check of submitted awards in the queue | 5 | ✅ Done | SCRUM-214 | [#593](https://github.com/StKostyk/award-monitoring-system/issues/593) |
 | 3.3.4 | Document check in the review pane with reviewer marks | 5 | 👀 In review (12) | SCRUM-215 | [#594](https://github.com/StKostyk/award-monitoring-system/issues/594) |
 | 3.3.5 | Bulk approval of awards that match their documents | 2 | 👀 In review (12) | SCRUM-216 | [#595](https://github.com/StKostyk/award-monitoring-system/issues/595) |
+| 3.3.6 | Stale field mark shows why it was refused | 1 | 12 | SCRUM-224 | [#615](https://github.com/StKostyk/award-monitoring-system/issues/615) |
 | 3.4.5 | Document check threshold with an error guarantee | 5 | 13 | SCRUM-217 | [#596](https://github.com/StKostyk/award-monitoring-system/issues/596) |
 | 3.4.1 | Reading features in the engine answer and the stored reading | 5 | 👀 In review (13) | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
 | 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | 👀 In review (13) | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |

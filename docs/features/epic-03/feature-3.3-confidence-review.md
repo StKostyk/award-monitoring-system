@@ -314,7 +314,10 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
    issuer changed; C with only a supporting document. psql `select award_id, document_check, document_confidence
    from awards where award_id in (…)`. Expected: A `MATCHES`, B `CHECK`, C null. Then submit D from `scan.png` with
    the OCR engine stopped (`docker compose stop ocr`): `PENDING`; start the engine and wait for the retry: D
-   `MATCHES`. As `secretary.fmi` correct B's issuer back to the document's: B `MATCHES`. (AC-3.1-3.3)
+   `MATCHES`. As `secretary.fmi` correct B's issuer back to the document's: B `MATCHES`. Then submit B′ like B, with
+   an issuer that is not on the certificate (e.g. «Київський національний університет»): `CHECK`; steps 4-6 use B′.
+   A second B by the same owner with the read issuer is not enough: the owner's change on B taught an issuer alias
+   (3.2), and the check compares the recognised text. (AC-3.1-3.3)
 4. As `secretary.fmi` open `/reviews`. Expected: A «Збігається з документом», B «Перевірте поля», C no chip; filter
    «Перевірка документа» = «Перевірте поля» shows B only; «Спершу ті, що треба перевірити» puts B first; reload keeps
    both. (AC-3.4, AC-3.5)
@@ -340,9 +343,12 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
 - D4 Session expired in an open pane, then mark a field. Expected: sign-in, the mark not stored, nothing half-done.
 - D5 Two reviewers (`secretary.fmi`, `secretary2.fmi`) on B: the first approves, the second then marks a field
   from the stale pane. Expected: 409 «Розгляд уже завершено», pane reloads.
-- D6 Back after a batch approval and approve again. Expected: items `FAILED` `request-closed`, documents unchanged.
-- D7 Hidden in state: on a draft, a returned award and an approved award the pane shows no marks and `PUT
-  /documents/{id}/field-flags` answers 409 `request-closed`; the owner calling it answers 403.
+- D6 Back after a batch approval and approve again. Expected: Back leaves the queue for the previous route; the same
+  batch sent again with the loaded request versions (`POST /reviews/decisions`) gives items `FAILED`
+  `request-closed`, documents unchanged.
+- D7 Hidden in state: on a draft, a returned award and an approved award the pane shows no marks; `PUT
+  /documents/{id}/field-flags` answers 409 `request-closed` on the approved award and 404 on the draft and the
+  returned award (the reviewer reads neither); the owner calling it answers 403.
 - D8 Revoked mid-flow: with B's pane open, `admin` removes `secretary.fmi`'s faculty secretary role. Expected: the
   next mark 401/403 and the pane goes to the denied state; `secretary2.fmi` can still mark and decide B.
 - D9 Hidden in state for the filter: `check=NONE` with only supporting documents; `check=FOO` answers 400.
@@ -350,6 +356,34 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
 - D11 DST: the default `0 0 5 * * *` and the `docker-compose.yaml` value lie outside 03:00-04:00 Kyiv, so the job
   runs once on 2027-03-28 and 2027-10-31 (scheduler unit test with `CronExpression.next` over both days); running
   it twice in a day gives the same thresholds and no second audit row.
+
+### Run 2026-12-03
+
+docker compose stack from develop 81e0ed3 (app, ocr rebuilt), default settings (OCR_PREPROCESS true, event retry PT10M); owners mr33.owner / mr33.owner2 (fresh FMI, lecturer.fmi at storage quota); samples from ocr-bench -Export. Result: 18 pass, 1 fail, 2 skip.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 1 | PASS | ocr-bench.ps1 (Compare, -Export): build/ocr-bench.md, 4 conditions per engine, comparison, AC-1.4 GO; skewed median CER 29.4 % → 1.2 % (worst 96.7 % → 10.3 %); skewed-10.jpg uploaded (doc 541): COMPLETED, title/issuer/date prefilled 0.95-0.97 |
+| 2 | PASS | ocr-bench.ps1 -Fields: field accuracy GO, 76 % reach 0.9 (stamped 54 %, skewed 92 %); stamped-scan.jpg (doc 542) titled «Диплом Чернівецької обласної державної адміністрації» (0.66, MANUAL_REVIEW), never «Печатка» |
+| 3 | PASS | owner mr33.owner (fresh, FMI/DAI; lecturer.fmi at storage quota): A 3116 MATCHES 0.9553, B 3117 CHECK, C 3118 null; D 3119 with ocr stopped PENDING (attempt 1 13:42:50 'engine could not be reached'), after start + event retry (PT10M) read 13:58:00 → MATCHES; secretary.fmi correction of B's issuer → MATCHES. B‴ 3123 (issuer not on the certificate) → CHECK, used for steps 5-6 |
+| 4 | PASS | /reviews as secretary.fmi: A 3116 «Збігається з документом», B′ 3120 «Перевірте поля», C 3118 no chip, D 3119 «Документ читається»; check=CHECK shows only CHECK rows (B′ + 3 older CHECK rows), order=check: CHECK rows first, MATCHES last; reload keeps ?check=CHECK&order=check (select and toggle shown) |
+| 5 | PASS | pane of B‴ 3123: «Перевірка документа» «Перевірте поля», issuer row «У нагороді: Київський національний університет / У документі: Міністерство освіти і науки України · 97 % ≠ інакше в документі», title and date ✓, line «Ім’я отримувача в документі не знайдено»; GET /awards/3123/document-check keys awardId,check,confidence,fields,recipientNamed (no text); A 3116: «Назва й дата збігаються» checked |
+| 6 | PASS | B‴ title «Розпізнано неправильно» mark → unmark → mark (label clicks, 1.2 s apart): ocr_field_reviews for document 544 has one row 32 titleUk flagged=t conf 0.9632 reviewer 5 |
+| 7 | PASS | ?check=MATCHES: 5 rows, «Вибрати всі на сторінці», «Затвердити (5)», dialog «Нагород: 5» with «Документи перевірено» → 3116, 3117, 3119, 3122 (+1 older) APPROVED; documents 537/538/539/543 VERIFIED; unflagged ocr_field_reviews rows titleUk, descriptionUk, awardingOrganization, awardDate for each; 544 (B‴, not selected) still COMPLETED |
+| 8 | PASS | GET /users/me/export as secretary.fmi: format_version 1.11, ocr_field_reviews 21 rows with keys field, flagged, reviewed_at only (1 flagged: titleUk of 544); first call answered 429 retryAfter 60 after an earlier export, second 200 |
+| 9 | SKIP | moved to the Feature 3.4 scenario (story 3.4.5) by the PRD |
+| 10 | PASS | 500 open requests seeded with psql (generate_series, FT pattern) for fresh owner in FAB, fresh FAB faculty secretary; 20 calls GET /reviews?order=check&size=20: total 500, first rows CHECK; min 0.043 s, median 0.060 s, p95 0.080 s (< 2 s) |
+| D1 | PASS | fresh secretary2.fmi session opened at /reviews?check=CHECK&order=check: after sign-in the URL kept both, select «Перевірте поля», toggle «спершу ті, що треба перевірити», 7 rows all «Перевірте поля» |
+| D2 | PASS | D 3119 submitted with the engine stopped: chip «Документ читається» in /reviews; after the engine start and the event retry the row showed «Збігається з документом» on reload (batch list of step 7) without resubmission |
+| D3 | PASS | B‴ 3123 title marked (doc 544 titleUk flagged), docker restart award-backend, flag still there; APPROVE --verified: titleUk stays flagged, unflagged rows added only for awardDate, awardingOrganization, descriptionUk; document VERIFIED |
+| D4 | PASS | mr33.sec.d4 pane of A2 3626 open, sessions revoked by a password reset, then mark title: redirected to /login, ocr_field_reviews for doc 547 still 0 rows |
+| D5 | FAIL | B5 3624 open in secretary2.fmi pane, secretary.fmi approved it (API), secretary2 marks the title: API 409 request-closed (repeated by PUT /documents/545/field-flags: 409 request-closed), no flag stored, pane reloads to /reviews; but the visible snackbar is «Цього запиту більше немає в черзі.» (list selectionGone) which replaces the panel's «Розгляд уже завершено» at once |
+| D6 | PASS | M1 3628, M2 3629 batch-approved from ?check=MATCHES (dialog «Документи перевірено» ticked by default, AC-5.1); Back leaves /reviews (history = dashboard), so the replay ran as the stale page would send it: POST /reviews/decisions both items FAILED request-closed; documents 548/549 stay VERIFIED, ocr_field_reviews 8 rows unchanged (max reviewed_at 14:05:39); step text: Back reaches the previous route, not a stale queue |
+| D7 | PASS | PUT /documents/{id}/field-flags as secretary.fmi: approved 3628 (doc 548) 409 request-closed; draft 3630 (doc 550) and returned 3625 (doc 546) 404 document-not-found (secretary is not a reader of drafts, AC-4.4 404 rule); owner on draft 550 and returned 546 403; /reviews?request=3628 and /awards/3628 show no «Розпізнано неправильно» marks; step text corrected (draft/returned answer 404) |
+| D8 | PASS | mr33.sec.d8 (fresh FMI secretary) pane of A2 3626 open; admin revoked its FACULTY_SECRETARY: next mark → 401, pane gone, redirected to /login, no row stored; secretary2.fmi then PUT field-flags titleUk 200 and APPROVE 3626 → APPROVED |
+| D9 | PASS | GET /reviews?check=FOO → 400; check=NONE → 7 rows, all documentCheck null, incl. C 3118 (supporting document only) and 3627 (no document) |
+| D10 | PASS | award 3631 with titleUk and issuer pasted in NFD (title stored NFD, 52 chars, not NFC) against the scan.png reading: check MATCHES, titleUk MATCH, awardingOrganization MATCH |
+| D11 | SKIP | calibration job of 3.3.6 moved to the Feature 3.4 scenario with step 9 (not on develop) |
 
 ## 11. Risks
 
