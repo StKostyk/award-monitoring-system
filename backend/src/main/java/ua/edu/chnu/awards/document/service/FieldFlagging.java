@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ua.edu.chnu.awards.award.entity.AwardRequest;
-import ua.edu.chnu.awards.award.repository.AwardRequestRepository;
 import ua.edu.chnu.awards.award.service.AwardOwnership;
 import ua.edu.chnu.awards.award.service.ReviewGuards;
 import ua.edu.chnu.awards.award.service.ReviewProblemConstants;
@@ -37,7 +36,6 @@ public class FieldFlagging {
 
     private final DocumentRepository documents;
     private final AwardOwnership ownership;
-    private final AwardRequestRepository requests;
     private final ReviewerRule rule;
     private final ReviewGuards guards;
     private final FieldReviewStore reviews;
@@ -59,7 +57,7 @@ public class FieldFlagging {
         Document document = documents.findWithAwardById(documentId)
             .filter(found -> ownership.isReadable(found.getAward()))
             .orElseThrow(() -> new DocumentNotFoundException(documentId));
-        AwardRequest request = requests.findByAwardIdForUpdate(document.getAward().getId())
+        AwardRequest request = guards.locked(document.getAward().getId())
             .filter(found -> !rule.grantsOn(found).isEmpty())
             .orElseThrow(() -> new AccessDeniedException("The caller may not review this award"));
         if (!request.isOpen() || rule.grant(request).isEmpty()) {

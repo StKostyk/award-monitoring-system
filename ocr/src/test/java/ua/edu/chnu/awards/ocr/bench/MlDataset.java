@@ -1,0 +1,293 @@
+package ua.edu.chnu.awards.ocr.bench;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.GenericContainer;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import ua.edu.chnu.awards.ocr.fixture.OcrContainerFixture;
+import ua.edu.chnu.awards.ocr.fixture.SyntheticCertificateFixture;
+
+/**
+ * AC-2.1 and AC-2.4: reads the labelled set with the engine image, run by {@code tools/ml-dataset.ps1} and never by
+ * the gate (the class name matches no test pattern). Synthetic: {@code -Dml.count} certificates over the 45 templates
+ * and seven conditions, appended to {@code synthetic-readings.jsonl} in {@code -Dml.out}. Private: every file under
+ * {@code P1} ... {@code Pn} of {@code -Dml.private}, appended to {@code ml/readings.jsonl} inside that directory.
+ * Both files hold one document per line and a new run reads only the documents still missing; nothing of a private
+ * file is printed.
+ */
+class MlDataset {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int DEFAULT_COUNT = 3000;
+    private static final int DEFAULT_WORKERS = 2;
+    private static final int OK = 200;
+    private static final double MAX_FAILED_SHARE = 0.05;
+    private static final int PROGRESS_EVERY = 50;
+
+    @Test
+    void readsTheLabelledSetWithTheEngine() throws Exception {
+        String privateDir = System.getProperty("ml.private", "");
+        List<Job> jobs;
+        Path file;
+        if (privateDir.isBlank()) {
+            file = Path.of(System.getProperty("ml.out", "../build/ml")).resolve("synthetic-readings.jsonl");
+            jobs = synthetic(Integer.getInteger("ml.count", DEFAULT_COUNT));
+        } else {
+            Path dir = Path.of(privateDir);
+            file = dir.resolve("ml").resolve("readings.jsonl");
+            jobs = personal(dir);
+        }
+        Files.createDirectories(file.getParent());
+        Set<String> done = done(file);
+        List<Job> open = jobs.stream().filter(job -> !done.contains(job.document())).toList();
+        AtomicInteger failed = new AtomicInteger();
+        int workers = Math.max(1, Integer.getInteger("ml.workers", DEFAULT_WORKERS));
+        System.out.printf(Locale.ROOT, "Dataset: %d documents, %d already read, %d workers%n", jobs.size(),
+            jobs.size() - open.size(), workers);
+        try (BufferedWriter out = Files.newBufferedWriter(file, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND)) {
+            read(open, workers, out, failed);
+        }
+        System.out.printf(Locale.ROOT, "Dataset: %d read, %d failed%n", open.size() - failed.get(), failed.get());
+        assertThat(failed.get()).isLessThanOrEqualTo((int) Math.ceil(open.size() * MAX_FAILED_SHARE));
+    }
+
+    private static void read(List<Job> jobs, int workers, BufferedWriter out, AtomicInteger failed)
+            throws Exception {
+        BlockingQueue<GenericContainer<?>> engines = new ArrayBlockingQueue<>(workers);
+        List<GenericContainer<?>> started = new ArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(workers);
+        try {
+            for (int i = 0; i < workers; i++) {
+                GenericContainer<?> engine = OcrContainerFixture.engine(Map.of("OCR_PREPROCESS", "true"));
+                engine.start();
+                started.add(engine);
+                engines.add(engine);
+            }
+            List<Future<?>> results = new ArrayList<>();
+            AtomicInteger progress = new AtomicInteger();
+            for (Job job : jobs) {
+                results.add(pool.submit(() -> {
+                    GenericContainer<?> engine = engines.take();
+                    try {
+                        ObjectNode line = job.line();
+                        DatasetCondition.Encoded encoded = job.encoded();
+                        HttpResponse<String> response = readOnce(engine, encoded);
+                        if (response == null) {
+                            response = readOnce(engine, encoded);
+                        }
+                        int status = response == null ? 0 : response.statusCode();
+                        line.put("status", status);
+                        line.set("answer", status == OK ? JSON.readTree(response.body()) : null);
+                        if (status != OK) {
+                            failed.incrementAndGet();
+                        }
+                        write(out, line);
+                    } finally {
+                        engines.add(engine);
+                    }
+                    int count = progress.incrementAndGet();
+                    if (count % PROGRESS_EVERY == 0) {
+                        System.out.printf(Locale.ROOT, "Dataset: %d of %d%n", count, jobs.size());
+                    }
+                    return null;
+                }));
+            }
+            for (Future<?> result : results) {
+                result.get();
+            }
+        } finally {
+            pool.shutdownNow();
+            started.forEach(GenericContainer::stop);
+        }
+    }
+
+    private static HttpResponse<String> readOnce(GenericContainer<?> engine, DatasetCondition.Encoded encoded)
+            throws InterruptedException {
+        try {
+            return OcrContainerFixture.read(engine, encoded.type(), encoded.bytes());
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static void write(BufferedWriter out, JsonNode line) throws IOException {
+        String text = JSON.writeValueAsString(line);
+        synchronized (out) {
+            out.write(text);
+            out.newLine();
+            out.flush();
+        }
+    }
+
+    private static Set<String> done(Path file) throws IOException {
+        Set<String> done = new HashSet<>();
+        if (!Files.exists(file)) {
+            return done;
+        }
+        for (String text : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            JsonNode line = parsed(text);
+            if (line != null && line.path("answer").isObject()) {
+                done.add(line.path("document").asText());
+            }
+        }
+        byte[] bytes = Files.readAllBytes(file);
+        if (bytes.length > 0 && bytes[bytes.length - 1] != '\n') {
+            Files.writeString(file, System.lineSeparator(), StandardOpenOption.APPEND);
+        }
+        return done;
+    }
+
+    /**
+     * Parses one line of a readings file; a line cut off by an interrupted run gives null.
+     *
+     * @param text the line
+     * @return the parsed line, null when blank or cut off
+     */
+    static JsonNode parsed(String text) {
+        if (text.isBlank()) {
+            return null;
+        }
+        try {
+            return JSON.readTree(text);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static List<Job> synthetic(int count) {
+        List<Job> jobs = new ArrayList<>();
+        DatasetCondition[] conditions = DatasetCondition.values();
+        for (int i = 0; i < count; i++) {
+            int template = i % SyntheticCertificateFixture.TEMPLATES;
+            int round = i / SyntheticCertificateFixture.TEMPLATES;
+            DatasetCondition condition = conditions[(i + round) % conditions.length];
+            jobs.add(new SyntheticJob(i, template, condition));
+        }
+        return jobs;
+    }
+
+    private static List<Job> personal(Path dir) throws IOException {
+        List<Job> jobs = new ArrayList<>();
+        try (Stream<Path> people = Files.list(dir)) {
+            for (Path person : people.filter(Files::isDirectory).sorted().toList()) {
+                if (!person.getFileName().toString().matches("P\\d+")) {
+                    continue;
+                }
+                try (Stream<Path> files = Files.walk(person)) {
+                    files.filter(Files::isRegularFile).sorted()
+                        .filter(path -> PrivateJob.typeOf(path) != null)
+                        .forEach(path -> jobs.add(new PrivateJob(dir.relativize(path).toString().replace('\\', '/'),
+                            path)));
+                }
+            }
+        }
+        return jobs;
+    }
+
+    /**
+     * One document to read.
+     */
+    private interface Job {
+
+        String document();
+
+        ObjectNode line();
+
+        DatasetCondition.Encoded encoded() throws IOException;
+    }
+
+    /**
+     * A synthetic certificate; the line carries its truth and its place in the set.
+     *
+     * @param index     the number of the document
+     * @param template  the template
+     * @param condition the capture condition
+     */
+    private record SyntheticJob(int index, int template, DatasetCondition condition) implements Job {
+
+        @Override
+        public String document() {
+            return String.valueOf(index);
+        }
+
+        @Override
+        public ObjectNode line() {
+            SyntheticCertificateFixture.Sample sample = SyntheticCertificateFixture.sample(template, index);
+            ObjectNode line = JSON.createObjectNode();
+            line.put("document", document());
+            line.put("template", template);
+            line.put("kind", sample.kind());
+            line.put("condition", condition.name());
+            line.put("issuerGroup", sample.issuer().group());
+            line.put("dateFormat", sample.dateFormat());
+            line.put("pages", sample.pages().size());
+            line.set("truth", JSON.valueToTree(sample.fields()));
+            return line;
+        }
+
+        @Override
+        public DatasetCondition.Encoded encoded() {
+            return condition.encode(SyntheticCertificateFixture.sample(template, index).pages(), index);
+        }
+    }
+
+    /**
+     * A private file; its line carries only its path relative to the private directory, which stays there.
+     *
+     * @param document the relative path
+     * @param path     the file
+     */
+    private record PrivateJob(String document, Path path) implements Job {
+
+        @Override
+        public ObjectNode line() {
+            return JSON.createObjectNode().put("document", document);
+        }
+
+        @Override
+        public DatasetCondition.Encoded encoded() throws IOException {
+            return new DatasetCondition.Encoded(typeOf(path), Files.readAllBytes(path));
+        }
+
+        static String typeOf(Path file) {
+            String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+            if (name.endsWith(".png")) {
+                return "image/png";
+            }
+            if (name.endsWith(".jpg") || name.endsWith(".jpeg")) {
+                return "image/jpeg";
+            }
+            if (name.endsWith(".webp")) {
+                return "image/webp";
+            }
+            return name.endsWith(".pdf") ? "application/pdf" : null;
+        }
+    }
+}

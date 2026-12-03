@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- tools/ml-dataset.ps1 builds the labelled set of the recognition models from 45 synthetic templates under seven conditions, and ml/label.py labels private certificates on 127.0.0.1 only; real data stays in its private directory
 - Stored readings keep numeric reading features per field (rule, line confidence, issuer similarity, page angle and gray range) for the recognition models; no answer returns them
 - Reviewers approve awards that match their documents in one batch with the documents marked verified; awards whose check changed meanwhile are named in the result
 - Review pane compares the award with its recognised document; reviewers mark misread fields; verified approval marks documents VERIFIED

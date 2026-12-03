@@ -93,7 +93,10 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   pages; varied layouts and fonts), issuers from a list of at least 60 organisations, random recipients and dates in
   four formats, under the bench conditions plus blur, JPEG quality and uneven light, reads them with the engine
   image, extracts the fields with the backend extractor and writes `build/ml/synthetic.csv`: one row per extracted
-  field with the features of AC-1.2, `template`, `condition`, `issuerGroup`, `field` and the label `wrong`.
+  field with the features of AC-1.2, `document` (a number that groups the fields of one certificate; `sameAs`
+  copies share it), `template`, `condition`, `issuerGroup` (the issuer's group in
+  `ocr/src/test/resources/dataset/issuers.txt`), `field` and the label `wrong`. In the real set `template` holds the
+  kind chosen while labelling and `condition` is `real`.
 - **AC-2.2** (Label) Given a read field and its truth, then `wrong` is 0 when the values are equal under the
   comparison of 3.3 AC-3.1 (NFC, case, spaces, quotes, a known issuer alias) and 1 otherwise; a field the extractor
   did not find gives no row and counts in a separate `notFound` share.
@@ -329,14 +332,17 @@ minute ahead and `app.duplicates.min-pairs` = 10.
 1. Upload `stamped-scan.jpg` and `skewed-10.jpg` as `lecturer.fmi`; psql `select parsed_metadata->'fields' from
    documents where …`. Expected: `features` per field with the AC-1.2 keys, `angle` near ±10 (sign of the skew) for the skewed one, the document numbers in every field, no
    text in `features`; `GET /documents/{id}/extraction` has no `features`. (AC-1.1-1.4)
-2. `.\tools\ml-dataset.ps1 -Synthetic -Count 200`. Expected: `build/ml/synthetic.csv` with the AC-2.1 columns, at
-   least 40 templates in `template`, a `wrong` share per condition in the console. (AC-2.1, AC-2.2)
-3. `python ml/label.py D:\Secrets\ocr-samples`; open the printed URL, label three documents, stop, start again.
-   Expected: prefilled fields, `truth.json` updated after each, resumes at the fourth; the URL without the token and
-   the port from another machine are refused. (AC-2.3)
-4. `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples`; `git status`; grep `build/ml` for a labelled title.
-   Expected: `real.csv` in the private directory, `build/ml/real-summary.md` with counts only, nothing new tracked,
-   no match. (AC-2.4)
+2. `.\tools\ml-dataset.ps1 -Synthetic -Count 200` (about 15 minutes with two workers). Expected:
+   `build/ml/synthetic.csv` with the AC-2.1 columns, at least 40 templates in `template`, all seven conditions, a
+   not-found and a `wrong` share per condition in the console; a second run reads nothing again. (AC-2.1, AC-2.2)
+3. With the files in `D:\Secrets\ocr-samples\P1` and `P2`: `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples`
+   (ends by asking for the labelling), then `python ml/label.py D:\Secrets\ocr-samples`; open the printed URL, accept
+   one document (Enter), correct one, mark one unreadable (Alt+U), stop with Ctrl+C, start again. Expected:
+   prefilled fields, `truth.json` updated after each, resumes at the fourth; the URL without the token answers 403;
+   `--host 0.0.0.0` is refused; `netstat -ano | findstr <port>` shows `127.0.0.1` only. (AC-2.3)
+4. `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples` again; `git status`; grep `build/ml` for a labelled
+   title. Expected: `real.csv` in `<dir>\ml`, `build/ml/real-summary.md` with counts only, nothing new tracked, no
+   match. (AC-2.4)
 5. `python ml/study.py --out build\ml\study`. Expected: the report with the six models, four schemes, metrics with
    intervals, reliability, ROC, PR and cost figures; `field-model.json` without ids or text; a second run gives the
    same numbers. (AC-3.1-3.7)
