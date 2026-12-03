@@ -3,6 +3,7 @@ package ua.edu.chnu.awards.support;
 import java.time.LocalDate;
 import java.util.Map;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,16 @@ public abstract class AbstractFunctionalTest extends AbstractIntegrationTest {
 
     @Autowired
     private OrganizationRepository organizations;
+
+    /**
+     * Sends REST-assured to the port of the booted server before the {@code @BeforeAll} methods of a subclass.
+     *
+     * @param serverPort the port of the booted server
+     */
+    @BeforeAll
+    static void pointAtTheServerFirst(@Value("${local.server.port}") int serverPort) {
+        RestAssured.port = serverPort;
+    }
 
     /**
      * Sends REST-assured to the port of the booted server and connects to Mailpit.

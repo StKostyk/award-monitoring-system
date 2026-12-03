@@ -47,6 +47,7 @@
     .\tools\gate.ps1
     .\tools\detach.ps1 gate tools\gate.ps1
 #>
+#Requires -Version 7
 [CmdletBinding()]
 param(
     [switch]$StaticOnly,
@@ -188,6 +189,18 @@ if ($FrontendOnly) {
     }
     Write-Host 'Fix the violations above, then run the gate again.'
     Exit-Gate 1
+}
+# Module boundaries break across stacked branches without a compile or static error (#608): -StaticOnly also runs
+# ModularityTest when backend/ changed since develop
+if ($StaticOnly -and -not $FrontendOnly -and (git -C $root diff --name-only develop -- backend/src/main)) {
+    $modularity = Invoke-Maven @('-o', '-q', 'surefire:test', '-Dtest=ModularityTest',
+        '-Dsurefire.failIfNoSpecifiedTests=false', '-Djacoco.skip=true') 'modularity'
+    if (-not $modularity) {
+        Select-String -Path $log -Pattern 'Violation|Module .* depends|FAIL' | Select-Object -First 15 |
+            ForEach-Object { $_.Line }
+        Write-Host 'ModularityTest failed: fix the module dependency above (build/gate.log), then run the gate again.'
+        Exit-Gate 1
+    }
 }
 # The OCR engine (ADR-025) is a separate Maven project: static checks with -StaticOnly, verify (unit, the IT
 # against the built image, coverage) in the full run; both only when ocr/ changed since develop or with -Full

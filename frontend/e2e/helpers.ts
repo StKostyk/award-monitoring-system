@@ -372,6 +372,30 @@ export function sql(statement: string): string {
   ).trim();
 }
 
+/**
+ * Runs one `insert`, `update` or `delete … returning …` statement like {@link sql} and answers the returned rows
+ * only, without the command tag (`INSERT 0 1`) that psql prints after them.
+ */
+export function sqlReturning(statement: string): string[] {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'award-postgres',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'award_monitoring',
+      '-qtAc',
+      statement,
+    ],
+    { encoding: 'utf-8' },
+  ).trim();
+  return output === '' ? [] : output.split('\n');
+}
+
 /** How many award form copies this browser keeps. */
 export function storedCopies(page: Page): Promise<number> {
   return page.evaluate(

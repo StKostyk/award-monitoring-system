@@ -205,7 +205,11 @@ function Write-E2eSummary([object[]]$first, [object[]]$failed, [object[]]$retrie
     $span = (Get-Date) - $since
     $passed = @($first | Where-Object Status -eq 'passed').Count
     $skipped = @($first | Where-Object Status -eq 'skipped').Count
-    $undeclared = @($first | Where-Object { $_.Status -eq 'skipped' -and -not $_.Declared }).Count
+    $failedFiles = @($failed | ForEach-Object { ($_.Name -split ':')[0] } | Sort-Object -Unique)
+    $serialSkips = @($first | Where-Object {
+        $_.Status -eq 'skipped' -and -not $_.Declared -and ($_.Name -split ':')[0] -in $failedFiles
+    })
+    $undeclared = @($first | Where-Object { $_.Status -eq 'skipped' -and -not $_.Declared }).Count - $serialSkips.Count
     $stillFailing = if ($retried) { @($retried | Where-Object { $_.Status -notin 'passed', 'skipped' }) } else { $failed }
     $result = if ($undeclared) { 'INVALID' } elseif ($first -and -not $stillFailing) { 'PASS' } else { 'FAIL' }
     $lines = @(
@@ -222,6 +226,13 @@ function Write-E2eSummary([object[]]$first, [object[]]$failed, [object[]]$retrie
     $lines += $failed | ForEach-Object {
         $again = $retried | Where-Object Name -eq $_.Name | Select-Object -First 1
         "  $($_.Status.PadRight(9)) $($_.Name)$(if ($again) { " -> retry $($again.Status)" })"
+    }
+    if ($serialSkips.Count) {
+        $lines += "$($serialSkips.Count) test(s) skipped after a failure in the same serial block:"
+        $lines += $serialSkips | ForEach-Object { "  skipped   $($_.Name)" }
+        $lines += $serialSkips | ForEach-Object { ($_.Name -split ':')[0] } | Sort-Object -Unique | ForEach-Object {
+            "  rerun:    .\tools\e2e.ps1 -Grep '$([IO.Path]::GetFileNameWithoutExtension($_) -replace '\.spec$', '')'"
+        }
     }
     Set-Content -Path (Join-Path $root 'build\e2e-summary.txt') -Value $lines -Encoding utf8
     $lines | ForEach-Object { Write-Host $_ }
