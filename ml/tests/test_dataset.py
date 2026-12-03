@@ -33,7 +33,7 @@ def test_ac25_synthetic_csv_has_exactly_the_column_set(tmp_path):
         header = next(csv.reader(file))
     assert header == ["document", "template", "condition", "issuerGroup", "field", "featuresVersion", "source",
                       "pages", "angle", "grayRange", "meanConfidence", "lineCount", "lineConfidence", "rule",
-                      "issuerSimilarity", "length", "letterShare", "dateComplete", "wrong"]
+                      "issuerSimilarity", "length", "letterShare", "dateComplete", "confidence", "wrong"]
     assert dataset.REAL_COLUMNS == ("document", "person", *dataset.COLUMNS[1:])
 
 

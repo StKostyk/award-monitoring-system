@@ -96,7 +96,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   image, extracts the fields with the backend extractor and writes `build/ml/synthetic.csv`: one row per extracted
   field with the features of AC-1.2, `document` (a number that groups the fields of one certificate; `sameAs`
   copies share it), `template`, `condition`, `issuerGroup` (the issuer's group in
-  `ocr/src/test/resources/dataset/issuers.txt`), `field` and the label `wrong`. In the real set `template` holds the
+  `ocr/src/test/resources/dataset/issuers.txt`), `field`, `confidence` (the stored field confidence, added in 3.4.3)
+  and the label `wrong`. In the real set `template` holds the
   kind chosen while labelling and `condition` is `real`.
 - **AC-2.2** (Label) Given a read field and its truth, then `wrong` is 0 when the values are equal under the
   comparison of 3.3 AC-3.1 (NFC, case, spaces, quotes, a known issuer alias) and 1 otherwise; a field the extractor
@@ -278,7 +279,7 @@ Proposed deviations:
   required (a date typo was invisible), the blocks stay as they are, and the problem shape gains one field.
 - **D7** The issuer random intercept and the neural network are compared in the study; the shipped model is chosen
   by the rule of AC-3.6, so an interpretable logistic regression wins ties.
-- **D8** Python tests join the gate only when `ml/` changed (about 5 s); the study and the dataset runs stay outside
+- **D8** Python tests join the gate only when `ml/` changed (under a minute); the study and the dataset runs stay outside
   it (minutes to hours, needs the engine and the private directory).
 
 ## 8. Contract
@@ -354,9 +355,10 @@ minute ahead and `app.duplicates.min-pairs` = 10.
 4. `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples` again; `git status`; grep `build/ml` for a labelled
    title. Expected: `real.csv` in `<dir>\ml`, `build/ml/real-summary.md` with counts only, nothing new tracked, no
    match. (AC-2.4)
-5. `python ml/study.py --out build\ml\study`. Expected: the report with the six models, four schemes, metrics with
-   intervals, reliability, ROC, PR and cost figures; `field-model.json` without ids or text; a second run gives the
-   same numbers. (AC-3.1-3.7)
+5. `python ml/study.py --private D:\Secrets\ocr-samples --trained-at 2026-12-10 --out build\ml\study` (about 20
+   minutes), then the same with `--out build\ml\study2`. Expected: `report.md` with the six models, four schemes, metrics with intervals,
+   reliability, ROC, PR, cost and learning-curve figures; `field-model.json` without ids or text; `results.json` and
+   `field-model.json` of both runs identical; the gate's `build/ml` check passes. (AC-3.1-3.7)
 6. Restart the backend; submit award A from `scan.png` as `lecturer.fmi`; as `secretary.fmi` open it in `/reviews`.
    Expected: «Імовірність правильного розпізнавання · NN %» per field, `probability` in `GET
    /awards/{A}/document-check`, the start log names the model version and the recomputed count. (AC-4.1-4.4)
