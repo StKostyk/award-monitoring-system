@@ -10,6 +10,8 @@
     db/migration/, @PreAuthorize, document upload and storage code, access rules such as *Rule.java, *Guard(s).java
     and the delegation, role-assignment, decision and correction rules, Public*Controller classes and route
     strings containing /public) or "code-review" otherwise.
+    Without -Base the base is the base of the branch's open pull request, else the most recent local feature branch
+    that HEAD contains and develop does not (a stacked story), else develop.
     The local base branch is first fast-forwarded to origin (when it is not checked out and has no local commits of
     its own), so merged stories do not reappear in the diff.
     Do not run it while gate.ps1 or e2e.ps1 is running: git leaves a stale index.lock.
@@ -24,13 +26,28 @@ param(
     [Parameter(Position = 0, Mandatory = $true)]
     [ValidatePattern('^[A-Z]+-\d+$')]
     [string]$Key,
-    [string]$Base = 'develop'
+    [string]$Base
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 . "$PSScriptRoot\story-common.ps1"
+
+if (-not $Base) {
+    $Base = gh pr view --json baseRefName --jq .baseRefName 2>$null
+    if ($LASTEXITCODE -or -not $Base) {
+        $current = git branch --show-current
+        git fetch --quiet origin develop 2>$null
+        $Base = git for-each-ref --sort=-committerdate --format='%(refname:short)' refs/heads/feature/ |
+            Where-Object { $_ -ne $current } |
+            Where-Object { git merge-base --is-ancestor $_ HEAD; -not $LASTEXITCODE } |
+            Where-Object { git merge-base --is-ancestor $_ origin/develop; [bool]$LASTEXITCODE } |
+            Select-Object -First 1
+        if (-not $Base) { $Base = 'develop' }
+    }
+    if ($Base -ne 'develop') { Write-Host "Base:    $Base (stacked; pass -Base to override)" }
+}
 
 $name = $Key.ToLowerInvariant()
 $null = New-Item -ItemType Directory -Force build
