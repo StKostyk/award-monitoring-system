@@ -133,6 +133,8 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body(FIELDS, contains("awardDate", "awardingOrganization"));
         flag(secretary, document, List.of("awardingOrganization")).then().statusCode(HttpStatus.OK.value())
             .body(FIELDS, contains("awardingOrganization"));
+        flag(secretary, document, List.of("awardingOrganization")).then().statusCode(HttpStatus.OK.value())
+            .body(FIELDS, contains("awardingOrganization"));
 
         assertThat(jdbc.queryForList("select field, confidence::text as confidence, flagged,"
             + " reviewer_id is not null as reviewer from ocr_field_reviews where document_id = ?", document))

@@ -99,6 +99,19 @@ class DocumentCheckTest {
     }
 
     @Test
+    void edge_an_award_without_a_ukrainian_title_differs_from_a_read_ukrainian_title() {
+        award.setTitleUk(null);
+        award.setTitle("Certificate of Honour of the Ministry of Education and Science of Ukraine");
+        attach(certificate(field(FieldExtractor.TITLE, TITLE, HIGH), field(FieldExtractor.ISSUER, ISSUER, HIGH),
+            field(FieldExtractor.DATE, DATE, HIGH)));
+
+        DocumentCheck.Result result = check.evaluate(award);
+
+        assertThat(result.fields().get(FieldExtractor.TITLE).result()).isEqualTo(FieldResult.DIFFERS);
+        assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
+    }
+
+    @Test
     void ac31_another_value_differs_and_a_field_no_document_read_is_not_found() {
         attach(certificate(field(FieldExtractor.TITLE, TITLE, HIGH), field(FieldExtractor.DATE, "2024-03-14", 0.88)));
 
