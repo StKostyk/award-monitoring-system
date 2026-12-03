@@ -1,7 +1,6 @@
 package ua.edu.chnu.awards.document.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -40,7 +39,6 @@ public class DocumentCheck {
         FieldExtractor.DATE);
 
     private static final Set<DocumentType> CERTIFICATES = EnumSet.of(DocumentType.CERTIFICATE, DocumentType.DIPLOMA);
-    private static final int CONFIDENCE_SCALE = 4;
     private static final String STORE = """
         update awards set document_check = :check, document_confidence = :confidence
          where award_id = :awardId
@@ -99,18 +97,19 @@ public class DocumentCheck {
 
     private FieldCheck field(String field, String submitted, List<Reading> readings, Award award) {
         if (readings.isEmpty()) {
-            return new FieldCheck(FieldResult.NOT_FOUND, null);
+            return new FieldCheck(FieldResult.NOT_FOUND, null, null, null);
         }
         Optional<Reading> equal = readings.stream()
             .filter(reading -> equal(field, reading, submitted, award))
             .max(Comparator.comparing(Reading::confidence));
         if (equal.isEmpty()) {
-            return new FieldCheck(FieldResult.DIFFERS,
-                readings.stream().map(Reading::confidence).max(Comparator.naturalOrder()).orElseThrow());
+            Reading best = readings.stream().max(Comparator.comparing(Reading::confidence)).orElseThrow();
+            return new FieldCheck(FieldResult.DIFFERS, best.confidence(), best.value(), best.documentId());
         }
-        BigDecimal confidence = equal.get().confidence();
+        Reading reading = equal.get();
+        BigDecimal confidence = reading.confidence();
         return new FieldCheck(confidence.compareTo(properties.threshold()) >= 0 ? FieldResult.MATCH
-            : FieldResult.LOW, confidence);
+            : FieldResult.LOW, confidence, reading.value(), reading.documentId());
     }
 
     private boolean equal(String field, Reading reading, String submitted, Award award) {
@@ -131,21 +130,21 @@ public class DocumentCheck {
     private static List<Reading> readings(List<Document> certificates, String field) {
         List<Reading> readings = new ArrayList<>();
         for (Document document : certificates) {
-            if (document.getParsedMetadata().get("fields") instanceof Map<?, ?> fields
-                && fields.get(field) instanceof Map<?, ?> read
-                && read.get("value") instanceof String value && !value.isBlank()) {
-                BigDecimal confidence = read.get("confidence") instanceof Number number
-                    ? BigDecimal.valueOf(number.doubleValue()).max(BigDecimal.ZERO).min(BigDecimal.ONE)
-                        .setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO.setScale(CONFIDENCE_SCALE);
-                String recognised = read.get(CorrectionRecorder.RECOGNISED) instanceof String text ? text : null;
-                readings.add(new Reading(value, confidence, recognised));
+            DocumentReadingUtils.ReadField read = DocumentReadingUtils.fields(document).get(field);
+            if (read != null) {
+                readings.add(new Reading(read.value(), read.confidence(), read.recognised(), document.getId()));
             }
         }
         return readings;
     }
 
-    private static Map<String, String> submitted(Award award) {
+    /**
+     * The values the owner submitted for the compared fields.
+     *
+     * @param award the award
+     * @return field key to the submitted value; a value may be null
+     */
+    public static Map<String, String> submitted(Award award) {
         Map<String, String> submitted = new HashMap<>();
         submitted.put(FieldExtractor.TITLE, award.getTitleUk());
         submitted.put(FieldExtractor.ISSUER, award.getAwardingOrganization());
@@ -172,8 +171,10 @@ public class DocumentCheck {
      *
      * @param result     the result
      * @param confidence the confidence of the reading it rests on; null when not found
+     * @param readValue  the value of that reading; null when not found
+     * @param documentId the document of that reading; null when not found
      */
-    public record FieldCheck(FieldResult result, BigDecimal confidence) {
+    public record FieldCheck(FieldResult result, BigDecimal confidence, String readValue, Long documentId) {
     }
 
     /**
@@ -193,6 +194,6 @@ public class DocumentCheck {
         }
     }
 
-    private record Reading(String value, BigDecimal confidence, String recognised) {
+    private record Reading(String value, BigDecimal confidence, String recognised, Long documentId) {
     }
 }

@@ -20,7 +20,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 |------------|--------------|-------------|
 | **User Domain** | `users`, `user_roles`, `role_delegations`, `organizations`, `dashboard_preferences` | Identity, access control, approval authority lent to a colleague, organizational structure, colour scheme, dashboard layouts and getting-started progress |
 | **Authentication Domain** | `one_time_tokens`, `user_devices`, `oauth2_*` | Email links, known browsers, authorization-server state |
-| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes` | Core business entities for award management, issuer names learned from corrections |
+| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes`, `ocr_field_reviews` | Core business entities for award management, issuer names learned from corrections, reviewer marks on read fields |
 | **Workflow Domain** | `award_requests`, `review_decisions`, `review_templates` | Multi-level approval workflow tracking |
 | **Compliance Domain** | `audit_logs`, `consent_records`, `legal_holds`, `erasure_requests`, `retention_runs` | GDPR compliance, audit trails, erasure and retention |
 | **Notification Domain** | `notifications`, `notification_preferences`, `event_publication` | Communication, user preferences, event publication registry |
@@ -530,7 +530,7 @@ The minimum approval level is the lowest role that may give the final approval; 
 | `MANUAL_REVIEW` | Read with a confidence below 0.7; the owner checks the suggestions | VERIFIED |
 | `FAILED` | Refused by the engine (413, 415, 422), content missing, or the engine unavailable for `app.ocr.max-attempts` (3) attempts | - |
 | `SKIPPED` | Not read: another document type, uploaded before Feature 3.2, or reading switched off (V056) | - |
-| `VERIFIED` | Confirmed by a reviewer (Feature 3.3) | - |
+| `VERIFIED` | A certificate or diploma of an award approved with `verified: true` (3.3.4) | - |
 
 **Parsed Metadata JSONB Structure**:
 ```json
@@ -640,6 +640,34 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 **Indexes**: `ocr_alias_votes_pkey`, `uk_ocr_alias_votes_field_recognised_user`, `idx_ocr_alias_votes_field_recognised` on `(field, recognised)`
 
 **Relationships**: BELONGS TO `users` (N:1) via `user_id`
+
+---
+
+### 2.6 Entity: `ocr_field_reviews`
+
+**Description**: Reviewer marks on the fields a certificate or diploma read (V060, 3.3.4). A reviewer who may decide the open request flags the fields read wrong in the review pane; an approval with `verified: true` adds an unflagged row for every other read field. The rows are the labels of the field model and the threshold guarantee of Feature 3.4.
+
+**Business Rules**:
+- One row per document and field (`uk_ocr_field_reviews_document_field`); `PUT /documents/{id}/field-flags` replaces the flagged rows of the document: named fields are flagged with the confidence of their reading (`insert ... on conflict do update`, the last reviewer and time kept), flagged rows of fields no longer named are deleted
+- A verified approval (single or batch) inserts unflagged rows for read fields without a row (`on conflict do nothing`), so a flag stays a flag; the document's `processing_status` becomes `VERIFIED` in the same transaction
+- `confidence` is the value the pane showed: the reading confidence until 3.4.4, the calibrated probability after it
+- No content: the field key, the confidence and the flag only; never the read or submitted value
+- Not audited (no trigger): the decision that verifies is audited
+- Personal data of the reviewer: part of the export (`ocr_field_reviews` since format 1.11, the reviewer's own marks without the document); on the erasure `reviewer_id` becomes null (`DocumentErasure`, count `fieldMarksReleased`) and the marks stay as labels; rows of the erased person's own documents go with the documents (cascade)
+
+| **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
+|------------|---------------|--------------|-------------|-----------------|-----------------|
+| `review_id` | `BIGSERIAL` | NO | auto | PK | Identifier |
+| `document_id` | `BIGINT` | NO | - | FK→documents (`ON DELETE CASCADE`) | The read document |
+| `field` | `VARCHAR(30)` | NO | - | CHECK `ck_ocr_field_reviews_field` (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate`) | The read field |
+| `confidence` | `NUMERIC(5,4)` | NO | - | CHECK `ck_ocr_field_reviews_confidence` (0 to 1) | The confidence the reviewer was shown |
+| `flagged` | `BOOLEAN` | NO | - | - | True when marked as read wrong |
+| `reviewer_id` | `BIGINT` | YES | - | FK→users (`ON DELETE SET NULL`) | Who marked or verified last; null after the erasure |
+| `reviewed_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the row was written or last replaced |
+
+**Indexes**: `ocr_field_reviews_pkey`, `uk_ocr_field_reviews_document_field`, `idx_ocr_field_reviews_field_reviewed` on `(field, reviewed_at)` (calibration window of 3.4.5), `idx_ocr_field_reviews_reviewer` on `(reviewer_id)` (export, erasure)
+
+**Relationships**: BELONGS TO `documents` (N:1) via `document_id`; → `users` (N:1, reviewer, optional)
 
 ---
 
@@ -1167,7 +1195,7 @@ Legal basis is that of the change that caused the mail.
 
 | **Entity** | **Relationships** |
 |------------|-------------------|
-| `users` | → organizations (N:1), ← user_roles (1:N), ← one_time_tokens (1:N), ← user_devices (1:N), ← awards (1:N), ← audit_logs (1:N), ← consent_records (1:N), ← legal_holds (1:N), ← erasure_requests (1:N), ← notifications (1:N), ← notification_preferences (1:N), ← ocr_alias_votes (1:N) |
+| `users` | → organizations (N:1), ← user_roles (1:N), ← one_time_tokens (1:N), ← user_devices (1:N), ← awards (1:N), ← audit_logs (1:N), ← consent_records (1:N), ← legal_holds (1:N), ← erasure_requests (1:N), ← notifications (1:N), ← notification_preferences (1:N), ← ocr_alias_votes (1:N), ← ocr_field_reviews (1:N, reviewer) |
 | `user_roles` | → users (N:1), → organizations (N:1) |
 | `organizations` | → organizations (N:1, self), ← organizations (1:N), ← users (1:N), ← user_roles (1:N), ← awards (1:N), ← awards (1:N, as recipient) |
 | `one_time_tokens` | → users (N:1) |
@@ -1175,12 +1203,13 @@ Legal basis is that of the change that caused the mail.
 | `awards` | → users (N:1), → award_categories (N:1), → organizations (N:1), → organizations (N:1, recipient unit, optional), ← documents (1:N), ← award_versions (1:N), ← award_requests (1:1) |
 | `award_versions` | → awards (N:1), → users (N:1, actor) |
 | `award_categories` | → award_categories (N:1, self), ← award_categories (1:N), ← awards (1:N) |
-| `documents` | → awards (N:1), → award_requests (N:1), → users (N:1) |
+| `documents` | → awards (N:1), → award_requests (N:1), → users (N:1), ← ocr_field_reviews (1:N) |
 | `award_requests` | → awards (1:1), → users (N:1, submitter), → users (N:1, reviewer), ← review_decisions (1:N), ← documents (1:N) |
 | `review_decisions` | → award_requests (N:1), → users (N:1), → users (N:1, delegator, optional) |
 | `role_delegations` | → users (N:1, delegator), → users (N:1, delegate), → organizations (N:1) |
 | `dashboard_preferences` | → users (1:1) |
 | `ocr_alias_votes` | → users (N:1) |
+| `ocr_field_reviews` | → documents (N:1), → users (N:1, reviewer, optional) |
 | `review_templates` | none (reference data) |
 | `audit_logs` | → users (N:1) |
 | `consent_records` | → users (N:1) |

@@ -77,9 +77,7 @@ public class ReviewDecisions {
         log.write(request, decidedAt, step.recorded(), caller, comment, delegatorId, now);
         move(request, step, caller, comment, now);
         award.setStatus(step.award());
-        if (body.isVerified() && body.decision() == Decision.APPROVE) {
-            award.setVerificationBadge(true);
-        }
+        rules.recordVerified(award, body, callerId);
         requests.saveAndFlush(request);
         history.decided(award);
         log.audit(request, body.decision(), decidedAt, callerId, delegatorId);

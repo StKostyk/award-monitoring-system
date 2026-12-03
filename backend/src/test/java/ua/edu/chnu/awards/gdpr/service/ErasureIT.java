@@ -116,6 +116,25 @@ class ErasureIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void ac4_6_theFieldMarksOfAnErasedReviewerStayWithoutTheReviewer() {
+        long decidedId = jdbc.queryForObject("select award_id from award_requests where request_id = ?", Long.class,
+            decidedRequestId);
+        long documentId = jdbc.queryForObject("insert into documents (award_id, file_name, file_type, file_size,"
+            + " storage_bucket, storage_key, uploaded_by, document_type) values (?, 'cert.pdf', 'PDF', 1024,"
+            + " 'awards', ?, ?, 'CERTIFICATE') returning document_id", Long.class, decidedId, "marks/" + decidedId,
+            ownerId);
+        jdbc.update("insert into ocr_field_reviews (document_id, field, confidence, flagged, reviewer_id)"
+            + " values (?, 'titleUk', 0.9100, true, ?)", documentId, personId);
+
+        assertThat(runner.runDue(Instant.now())).isOne();
+
+        assertThat(jdbc.queryForMap("select reviewer_id, flagged from ocr_field_reviews where document_id = ?",
+            documentId)).containsEntry("reviewer_id", null).containsEntry("flagged", true);
+        assertThat(jdbc.queryForObject("select new_values ->> 'fieldMarksReleased' from audit_logs"
+            + " where action_type = 'ERASURE_COMPLETED' and entity_id = ?", String.class, personId)).isEqualTo("1");
+    }
+
+    @Test
     void ac5_2_anActiveHoldPostponesTheErasureUntilItIsLifted() {
         final long holdId = jdbc.queryForObject("insert into legal_holds (user_id, reason, placed_by) values (?, "
             + "'Court case 12/2026', ?) returning hold_id", Long.class, personId, ownerId);

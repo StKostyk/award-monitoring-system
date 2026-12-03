@@ -88,7 +88,15 @@ describe('ReviewQueueComponent', () => {
   const awards = { get: vi.fn() };
   const documents = { list: vi.fn(() => of([])) };
   const dialog = { open: vi.fn() };
-  const reviews = { item: vi.fn(), claim: vi.fn(), handOver: vi.fn() };
+  const reviews = {
+    item: vi.fn(),
+    claim: vi.fn(),
+    handOver: vi.fn(),
+    documentCheck: vi.fn((awardId: number) =>
+      of({ awardId, check: null, confidence: null, recipientNamed: null, fields: [] }),
+    ),
+    flagFields: vi.fn(),
+  };
   const snackBar = { open: vi.fn() };
   const items = [
     reviewItem(),
@@ -99,6 +107,7 @@ describe('ReviewQueueComponent', () => {
       titleUk: 'Диплом',
       reviewer: { id: 30, name: 'Олена', email: 'olena@chnu.edu.ua' },
     }),
+    reviewItem({ awardId: 11, requestId: 12, titleUk: 'Подяка', documentCheck: 'MATCHES' }),
   ];
 
   beforeEach(async () => {
@@ -208,6 +217,19 @@ describe('ReviewQueueComponent', () => {
     expect(fixture.componentInstance.ticked().size).toBe(0);
     fixture.componentInstance.decide('APPROVE');
     expect(held.hold).toHaveBeenCalled();
+  });
+
+  it('ac4_3_a_matching_award_starts_with_title_and_date_ticked', () => {
+    expect(fixture.componentInstance.ticked().has('match')).toBe(false);
+    fixture.componentRef.setInput('selectedId', 11);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ticked().has('match')).toBe(true);
+    const match = element.querySelector(
+      '[data-testid="queue-check-match"] input',
+    ) as HTMLInputElement;
+    expect(match.checked).toBe(true);
+    expect(reviews.documentCheck).toHaveBeenCalledWith(11);
   });
 
   it('ac6_3_j_and_k_move_through_the_queue_a_and_r_open_the_dialogs', () => {

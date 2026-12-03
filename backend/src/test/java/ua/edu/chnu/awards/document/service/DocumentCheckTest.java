@@ -104,10 +104,12 @@ class DocumentCheckTest {
 
         DocumentCheck.Result result = check.evaluate(award);
 
-        assertThat(result.fields().get(FieldExtractor.DATE)).isEqualTo(
-            new DocumentCheck.FieldCheck(FieldResult.DIFFERS, new BigDecimal("0.8800")));
+        assertThat(result.fields().get(FieldExtractor.DATE))
+            .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::confidence,
+                DocumentCheck.FieldCheck::readValue)
+            .containsExactly(FieldResult.DIFFERS, new BigDecimal("0.8800"), "2024-03-14");
         assertThat(result.fields().get(FieldExtractor.ISSUER)).isEqualTo(
-            new DocumentCheck.FieldCheck(FieldResult.NOT_FOUND, null));
+            new DocumentCheck.FieldCheck(FieldResult.NOT_FOUND, null, null, null));
         assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
         assertThat(result.confidence()).isEqualByComparingTo("0.88");
     }

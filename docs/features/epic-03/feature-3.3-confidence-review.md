@@ -132,7 +132,8 @@ the readings are, so a no-go in 3.3.1 does not stop the feature.
   /documents/{id}/field-flags` with `{fields: [...]}` (fields that document read), then `ocr_field_reviews` holds
   one `flagged` row per named field (the reading's confidence, the caller, the time) and rows of fields no longer
   named are removed; 200 with the document's flags. 403 for a reader who may not decide, 404 for a non-reader, 409
-  `request-closed` when no request is open at the caller's level, 422 `validation-failed` for a field the document
+  `request-closed` when no request is open at the caller's level, 409 `request-claimed` when a colleague holds
+  the request, 422 `validation-failed` for a field the document
   did not read.
 - **AC-4.5** (Verified) Given an approval with `verified: true` (single or batch), then in the same transaction
   every `COMPLETED` or `MANUAL_REVIEW` certificate and diploma of the award becomes `VERIFIED` and every read field
@@ -184,12 +185,12 @@ field probability chosen by Learn-then-Test with a stated error guarantee, inste
 ## 6. Dependencies
 
 **Tables**: `documents` (V006, V056: `parsed_metadata`, `confidence_score`, `processing_status` incl.
-`VERIFIED`); `awards` (new `document_check`, `document_confidence`); new `ocr_field_reviews`,
-`ocr_field_thresholds`; `award_requests`, `review_decisions` (Epic 4).
+`VERIFIED`); `awards` (new `document_check`, `document_confidence`); new `ocr_field_reviews`
+(~~`ocr_field_thresholds`~~, moved to 3.4.5); `award_requests`, `review_decisions` (Epic 4).
 
 **Endpoints**: changed `GET /reviews` (3.3.3), `POST /awards/{id}/decisions` and `POST /reviews/decisions` (3.3.4
 side effects), `GET /users/me/export` (1.11); new `GET /awards/{id}/document-check`, `PUT
-/documents/{id}/field-flags` (3.3.4), `GET /ocr/thresholds` (3.3.6).
+/documents/{id}/field-flags` (3.3.4); ~~`GET /ocr/thresholds` (3.3.6)~~, moved to 3.4.5.
 
 **Services**: `ocr/` `CertificateReader` (preprocessing step), `FieldExtractor`, `CorrectionRecorder` (shared
 comparison), new `DocumentCheck` service (award package boundary: called from submission and the reading
@@ -244,8 +245,7 @@ Written in this PRD's PR, `x-status: planned`:
   `request-closed`; 422 `validation-failed` (`fields` `not-read`).
 - `POST /awards/{id}/decisions`, `POST /reviews/decisions` (3.3.4): description gains the `VERIFIED` and
   `ocr_field_reviews` side effect of `verified: true`.
-- `GET /ocr/thresholds` (3.3.6): 200 array `OcrFieldThreshold {field, threshold, reviews, flagged,
-  computedAt nullable}`; 401; 403.
+- ~~`GET /ocr/thresholds` (3.3.6)~~: moved to Feature 3.4 story 3.4.5, which defines its own contract.
 - `GET /users/me/export` (3.3.4): format 1.11, `ocr_field_reviews`.
 
 ### 8.2 Migrations
@@ -258,9 +258,7 @@ Written in this PRD's PR, `x-status: planned`:
   FK→documents ON DELETE CASCADE, field VARCHAR(30) NOT NULL CK the four fields, confidence NUMERIC(5,4) NOT NULL,
   flagged BOOLEAN NOT NULL, reviewer_id BIGINT NULL FK→users ON DELETE SET NULL, reviewed_at TIMESTAMPTZ NOT NULL
   DEFAULT now())`, `UNIQUE (document_id, field)`, index `(field, reviewed_at)`.
-- **V061__ocr_field_thresholds.sql** (3.3.6): `ocr_field_thresholds (field VARCHAR(30) PK CK the four fields,
-  threshold NUMERIC(3,2) NOT NULL CK 0.70-0.95, reviews INTEGER NOT NULL, flagged INTEGER NOT NULL, computed_at
-  TIMESTAMPTZ NOT NULL)`; no seed rows (absent = `app.ocr.threshold`).
+- ~~**V061__ocr_field_thresholds.sql** (3.3.6)~~: not created; the threshold storage is part of 3.4.5.
 
 ### 8.3 Configuration
 
@@ -328,9 +326,7 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
 7. Filter «Збігається з документом», «Вибрати всі на сторінці», «Затвердити (N)» with «Документи перевірено».
    Expected: all `DONE`; A's document `VERIFIED`, unflagged rows for its read fields. (AC-5.1, AC-5.3, AC-4.5)
 8. `GET /users/me/export` as `secretary.fmi`. Expected: format 1.11 with its `ocr_field_reviews`. (AC-4.6)
-9. Seed four flagged `titleUk` rows at confidence 0.9 (psql), wait for the job. Expected: `ocr_field_thresholds`
-   `titleUk` 0.95, audit row `OCR_THRESHOLDS_COMPUTED`, B rechecked; `GET /ocr/thresholds` as admin 200, as
-   `secretary.fmi` 403. (AC-6.1-6.4)
+9. ~~Per-field thresholds (3.3.6)~~: moved to the manual scenario of Feature 3.4 (story 3.4.5); skipped here.
 10. 500 open requests seeded with psql (`generate_series` copies of award A, as the IT does) and `order=check`:
     p95 of 20 calls of the first page under 2 s. (AC-3.6)
 

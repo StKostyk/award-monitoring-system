@@ -200,6 +200,7 @@ class ReviewDecisionsTest {
         service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true));
 
         assertThat(award.isVerificationBadge()).isTrue();
+        verify(documents).verify(AWARD, caller.getId());
     }
 
     @Test
@@ -207,6 +208,7 @@ class ReviewDecisionsTest {
         assertProblem(() -> service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true)),
             HttpStatus.UNPROCESSABLE_ENTITY, "validation-failed");
         assertThat(award.isVerificationBadge()).isFalse();
+        verify(documents, never()).verify(AWARD, caller.getId());
     }
 
     @Test

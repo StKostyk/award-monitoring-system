@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Review pane compares the award with its recognised document; reviewers mark misread fields; verified approval marks documents VERIFIED
 - Review queue shows whether each award matches its recognised document, filters by it and can list the awards to check first.
 - OCR engine straightens pages skewed up to 15° and stretches faded ones before reading (OCR_PREPROCESS, on by default); skewed scans drop from 29.4 % to 1.2 % median CER.
 - Submitting an award records what happened to each field suggested from its certificate, and a corrected awarding organisation is suggested for the owner's later certificates (3.2.5).

@@ -1325,7 +1325,43 @@
       "loadFailedHint": "Check the connection and choose the request again.",
       "oldestFirst": "oldest first",
       "checkFirst": "to check first",
-      "order": "Queue order"
+      "order": "Queue order",
+      "documentCheck": {
+        "title": "Document check",
+        "award": "In the award:",
+        "read": "In the document:",
+        "confidence": "Recognised · {{percent}} %",
+        "fields": {
+          "titleUk": "Title",
+          "awardingOrganization": "Awarded by",
+          "awardDate": "Award date"
+        },
+        "symbols": {
+          "MATCH": "✓",
+          "DIFFERS": "≠",
+          "LOW": "?",
+          "NOT_FOUND": "—"
+        },
+        "results": {
+          "MATCH": "matches",
+          "DIFFERS": "differs in the document",
+          "LOW": "low confidence",
+          "NOT_FOUND": "not found"
+        },
+        "recipient": {
+          "named": "The recipient's name is in the document",
+          "missing": "The recipient's name was not found in the document"
+        },
+        "mark": "Recognised wrongly",
+        "flagged": "Marked as recognised wrongly",
+        "problems": {
+          "request-closed": "The review of this award has already finished; the mark was not saved",
+          "validation-failed": "The document did not read this field",
+          "denied": "You may no longer mark this award",
+          "network": "The server is unreachable. Try again.",
+          "unknown": "The mark could not be saved. Try again."
+        }
+      }
     },
     "check": {
       "MATCHES": "Matches the document",
