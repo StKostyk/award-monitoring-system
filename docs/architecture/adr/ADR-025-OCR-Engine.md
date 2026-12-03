@@ -74,7 +74,8 @@ Errors are `{status, code, detail}`. A 200 answer:
   "millis": 6400,
   "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng",
              "languageData": "ukr 1:4.1.0-2, eng 1:4.1.0-2"},
-  "pages": [{"number": 1, "width": 3508, "height": 2480, "confidence": 0.8612, "text": "…",
+  "pages": [{"number": 1, "width": 3508, "height": 2480, "confidence": 0.8612, "angle": -2.14,
+             "grayRange": 0.6196, "text": "…",
              "words": [{"text": "ПОЧЕСНА", "confidence": 0.965,
                         "box": {"left": 812, "top": 402, "width": 690, "height": 120}}]}]
 }
@@ -84,6 +85,9 @@ Errors are `{status, code, detail}`. A 200 answer:
   then have confidence 1 and no words. Otherwise the first two pages are rendered at 300 DPI and read (`OCR`).
 - Word confidence is Tesseract's 0-100 scaled to 0-1; a page's confidence is the mean over its words weighted by
   their length; the document's is the mean over the pages. Pages are separated by a form feed in `text`.
+- A raster page that preprocessing decoded carries `angle` (the applied deskew in degrees, 0 when the page was not
+  rotated) and `grayRange` ((p99 − p1) / 255 before the contrast stretch); a text-layer page, or a page read as it
+  came (preprocessing off, format not decoded, deadline), carries neither (3.4.1). No image data is returned.
 
 `GET /health`: 200 `{status: "UP", engine, jobs}` once the start-up probe found Tesseract and the configured
 languages; without them the process exits and Compose restarts it.
@@ -149,6 +153,9 @@ languages; without them the process exits and Compose restarts it.
 - Benchmark: `.\tools\ocr-bench.ps1` (synthetic set of 96 certificates from 12 templates in four conditions, the
   fourth, scans skewed by 5, 10 or 15°, since 3.3.1; OFL fonts under `ocr/src/test/resources/fonts`), result in
   PRD 3.2 §10; `-Preprocess Compare` reads the set without and with `OCR_PREPROCESS`, result in PRD 3.3 §10.
+  The labelled set of the recognition models (PRD 3.4, story 3.4.2) is a separate, larger generator:
+  `.\tools\ml-dataset.ps1 -Synthetic` (45 templates, 69 issuers, seven conditions, several engines in parallel,
+  resumable) and `-Private` for real certificates, whose readings and rows stay in the private directory.
 - Page modes: Tesseract's automatic layout (psm 3) first. An image of unknown resolution on which it finds no text
   is read again as one block (psm 6), then as sparse text (psm 11), within the same job deadline; rendered PDF
   pages carry `--dpi 300` and are read once (PRD 3.2 D10, story 3.2.6).

@@ -94,6 +94,25 @@ public final class IssuerMatcher {
             .max(Comparator.comparingDouble(Match::similarity));
     }
 
+    /**
+     * The similarity of a line to the nearest known issuer, without a floor.
+     *
+     * @param line    the recognised line
+     * @param issuers the known issuers
+     * @return 0 to 1, 0 without issuers or for a blank line or one longer than a name can be
+     */
+    public static double nearest(String line, List<Issuer> issuers) {
+        if (line == null || line.isBlank() || line.length() > MAX_LINE) {
+            return 0;
+        }
+        return issuers.stream()
+            .mapToDouble(issuer -> issuer.genitive() == null ? SimilarityUtils.similarity(line, issuer.nominative())
+                : Math.max(SimilarityUtils.similarity(line, issuer.nominative()),
+                    SimilarityUtils.similarity(line, issuer.genitive())))
+            .max()
+            .orElse(0);
+    }
+
     private static List<Issuer> read() {
         List<Issuer> issuers = new ArrayList<>();
         ClassPathResource resource = new ClassPathResource(LIST);

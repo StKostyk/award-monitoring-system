@@ -62,13 +62,24 @@ public final class PdfFixture {
      * @return the PDF
      */
     public static byte[] scannedPdf(List<BufferedImage> pages) {
+        return scannedPdf(pages, 0.9f);
+    }
+
+    /**
+     * A scanned PDF with the page images stored at a given JPEG quality.
+     *
+     * @param pages   the page images
+     * @param quality the JPEG quality, 0 to 1
+     * @return the PDF
+     */
+    public static byte[] scannedPdf(List<BufferedImage> pages, float quality) {
         try (PDDocument document = new PDDocument()) {
             for (BufferedImage image : pages) {
                 PDRectangle size = new PDRectangle(image.getWidth() * POINTS_PER_PIXEL,
                         image.getHeight() * POINTS_PER_PIXEL);
                 PDPage page = new PDPage(size);
                 document.addPage(page);
-                PDImageXObject xobject = JPEGFactory.createFromImage(document, image, 0.9f);
+                PDImageXObject xobject = JPEGFactory.createFromImage(document, image, quality);
                 try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                     content.drawImage(xobject, 0, 0, size.getWidth(), size.getHeight());
                 }

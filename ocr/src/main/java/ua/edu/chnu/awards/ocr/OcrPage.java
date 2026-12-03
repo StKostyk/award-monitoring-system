@@ -11,14 +11,30 @@ import java.util.List;
  * @param text the text of the page
  * @param confidence the mean word confidence weighted by word length, 0 to 1
  * @param words the recognised words
+ * @param features what preprocessing measured, or null when the page was not preprocessed
  */
-public record OcrPage(int number, int width, int height, String text, double confidence, List<OcrWord> words) {
+public record OcrPage(int number, int width, int height, String text, double confidence, List<OcrWord> words,
+                      PageFeatures features) {
 
     /**
      * Copies the word list.
      */
     public OcrPage {
         words = List.copyOf(words);
+    }
+
+    /**
+     * Builds a page that was not preprocessed.
+     *
+     * @param number the page number from 1
+     * @param width the page width in pixels
+     * @param height the page height in pixels
+     * @param text the text of the page
+     * @param confidence the mean word confidence
+     * @param words the recognised words
+     */
+    public OcrPage(int number, int width, int height, String text, double confidence, List<OcrWord> words) {
+        this(number, width, height, text, confidence, words, null);
     }
 
     /**
@@ -35,5 +51,15 @@ public record OcrPage(int number, int width, int height, String text, double con
         double weighted = words.stream().mapToDouble(word -> word.confidence() * word.text().length()).sum();
         double confidence = characters == 0 ? 0 : weighted / characters;
         return new OcrPage(number, size.width(), size.height(), text, confidence, words);
+    }
+
+    /**
+     * Returns this page with what preprocessing measured.
+     *
+     * @param measured the features, or null when the page was not preprocessed
+     * @return the page
+     */
+    public OcrPage withFeatures(PageFeatures measured) {
+        return new OcrPage(number, width, height, text, confidence, words, measured);
     }
 }

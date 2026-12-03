@@ -1,6 +1,7 @@
 package ua.edu.chnu.awards.ocr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.net.http.HttpResponse;
 import java.util.List;
@@ -62,5 +63,21 @@ class PreprocessIT {
         assertThat(CerMetric.cer(page.truth(), read.path("text").asText())).isLessThan(0.1);
         assertThat(text.path("source").asText()).isEqualTo("TEXT_LAYER");
         assertThat(text.path("text").asText()).contains("ПОЧЕСНА ГРАМОТА");
+    }
+
+    @Test
+    void ac1_1_the_answer_names_the_applied_angle_and_gray_range_per_raster_page_only() throws Exception {
+        CertificateFixture.Rendered page = CertificateFixture.render(CertificateFixture.certificate(0, 1));
+        byte[] jpeg = ConditionFixture.jpeg(ConditionFixture.skewedScan(page.image(), 10, 3), 0.85f);
+        byte[] layer = PdfFixture.textPdf(List.of("ПОЧЕСНА ГРАМОТА", "Міністерство освіти і науки України"));
+
+        JsonNode scanned = JSON.readTree(OcrContainerFixture.read(engine, "image/jpeg", jpeg).body());
+        JsonNode text = JSON.readTree(OcrContainerFixture.read(engine, "application/pdf", layer).body());
+
+        JsonNode first = scanned.path("pages").get(0);
+        assertThat(Math.abs(first.path("angle").asDouble())).isCloseTo(10, within(1.0));
+        assertThat(first.path("grayRange").asDouble()).isBetween(0.0, 1.0);
+        assertThat(text.path("pages").get(0).has("angle")).isFalse();
+        assertThat(text.path("pages").get(0).has("grayRange")).isFalse();
     }
 }

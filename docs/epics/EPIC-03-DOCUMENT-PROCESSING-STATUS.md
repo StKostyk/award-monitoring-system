@@ -61,8 +61,8 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10r | 3.4.6 Probabilistic duplicate detection | 3.4 | 5 | SCRUM-222 | #605 | no | To do |
 | 10q | 3.4.4 Calibrated field probability in the document check | 3.4 | 5 | SCRUM-221 | #604 | no | To do |
 | 10p | 3.4.3 Model study: wrong-field prediction and calibration | 3.4 | 5 | SCRUM-220 | #603 | no | To do |
-| 10o | 3.4.2 Labelled set: synthetic generator at scale and the labelling tool | 3.4 | 5 | SCRUM-219 | #602 | no | To do |
-| 10n | 3.4.1 Reading features in the engine answer and the stored reading | 3.4 | 5 | SCRUM-218 | #601 | no | To do |
+| 10o | 3.4.2 Labelled set: synthetic generator at scale and the labelling tool | 3.4 | 5 | SCRUM-219 | #602 | no | In review |
+| 10n | 3.4.1 Reading features in the engine answer and the stored reading | 3.4 | 5 | SCRUM-218 | #601 | no | In review |
 
 Total: 34 points, sprints 3–4.
 

@@ -46,9 +46,11 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     private static final String PROBLEM = "urn:awards:problem:";
     private static final String FIELDS = "fields";
     private static final String FLAGS = "/field-flags";
+    private static final String FEATURES_VERSION = "featuresVersion";
     private static final String READING = """
         {"text": "Нагороджується Петренко Анастасію Іванівну", "fields": {
-          "titleUk": {"value": "%s", "confidence": 0.93},
+          "titleUk": {"value": "%s", "confidence": 0.93, "features": {"featuresVersion": 1,
+            "rule": "ANCHORED", "lineConfidence": 0.93, "length": 15, "letterShare": 0.9333}},
           "awardingOrganization": {"value": "Чернівецька міська рада", "confidence": 0.81},
           "awardDate": {"value": "%s", "confidence": 0.95}}}
         """;
@@ -254,6 +256,23 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body("ocr_field_reviews[0].reviewed_at", not(nullValue()));
         jdbc.update("delete from documents where document_id = ?", document);
         assertThat(rows(document)).isZero();
+    }
+
+    @Test
+    void ac1_4_neither_the_owner_nor_a_reviewer_gets_the_features_and_the_owner_export_keeps_them() {
+        long award = submitted();
+        long document = certificate(award);
+        jdbc.update("update documents set processed_at = now() where document_id = ?", document);
+
+        as(tokenOf(EMPLOYEE)).get("/api/v1/documents/" + document + "/extraction").then()
+            .statusCode(HttpStatus.OK.value())
+            .body("fields.titleUk.value", equalTo(TITLE))
+            .body(not(org.hamcrest.Matchers.containsString(FEATURES_VERSION)));
+        as(tokenOf(SECRETARY)).get(AwardApi.AWARDS + "/" + award + "/document-check").then()
+            .statusCode(HttpStatus.OK.value())
+            .body(not(org.hamcrest.Matchers.containsString(FEATURES_VERSION)));
+        as(tokenOf(EMPLOYEE)).get("/api/v1/users/me/export").then().statusCode(HttpStatus.OK.value())
+            .body(org.hamcrest.Matchers.containsString(FEATURES_VERSION));
     }
 
     private Response batchApprove(List<Map<String, Object>> items) {

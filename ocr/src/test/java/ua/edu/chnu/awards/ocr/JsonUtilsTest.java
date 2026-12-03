@@ -39,6 +39,22 @@ class JsonUtilsTest {
     }
 
     @Test
+    void ac1_1_a_preprocessed_page_carries_angle_and_gray_range_and_a_text_layer_page_neither() throws Exception {
+        OcrPage scanned = OcrPage.recognised(1, new PixelSize(10, 20), "один", List.of())
+                .withFeatures(new PageFeatures(-9.25, 0.3137));
+        OcrPage layer = new OcrPage(2, 0, 0, "два", 1, List.of());
+        ReadResult result = ReadResult.of(ReadResult.SOURCE_OCR, List.of(scanned, layer), 1,
+                new EngineInfo("tesseract", "5.3.4", "ukr+eng", "1:4.1.0-2"));
+
+        JsonNode pages = JSON.readTree(JsonUtils.result(result)).path("pages");
+
+        assertThat(pages.get(0).path("angle").asDouble()).isEqualTo(-9.25);
+        assertThat(pages.get(0).path("grayRange").asDouble()).isEqualTo(0.3137);
+        assertThat(pages.get(1).has("angle")).isFalse();
+        assertThat(pages.get(1).has("grayRange")).isFalse();
+    }
+
+    @Test
     void error_has_status_code_and_detail() throws Exception {
         JsonNode json = JSON.readTree(JsonUtils.error(ReadFailure.tooLarge(10)));
 

@@ -15,16 +15,34 @@ import java.util.Map;
  * @param engine     name, version and languages of the engine
  * @param lines      the non-blank lines of the text in reading order with the mean confidence of their words; used
  *                   for field extraction only, never stored
+ * @param pageFeatures what preprocessing measured on each preprocessed raster page; empty for a text layer
  */
 public record OcrReading(String source, String text, double confidence, int pages, long millis,
-                         Map<String, String> engine, List<Line> lines) {
+                         Map<String, String> engine, List<Line> lines, List<PageFeatures> pageFeatures) {
 
     /**
-     * Copies the engine description and the lines.
+     * Copies the engine description, the lines and the page features.
      */
     public OcrReading {
         engine = Map.copyOf(engine);
         lines = List.copyOf(lines);
+        pageFeatures = List.copyOf(pageFeatures);
+    }
+
+    /**
+     * A reading without page features.
+     *
+     * @param source     the source
+     * @param text       the text
+     * @param confidence the confidence
+     * @param pages      the pages
+     * @param millis     the time
+     * @param engine     the engine
+     * @param lines      the lines
+     */
+    public OcrReading(String source, String text, double confidence, int pages, long millis,
+                      Map<String, String> engine, List<Line> lines) {
+        this(source, text, confidence, pages, millis, engine, lines, List.of());
     }
 
     /**
@@ -68,5 +86,27 @@ public record OcrReading(String source, String text, double confidence, int page
         public Line(String text, double confidence) {
             this(text, confidence, 1);
         }
+
+        /**
+         * Joins consecutive lines into one of the first page.
+         *
+         * @param lines the lines
+         * @return their stripped texts joined by a space, with their mean confidence
+         */
+        public static Line joined(List<Line> lines) {
+            String text = String.join(" ", lines.stream().map(line -> line.text().strip()).toList());
+            double confidence = lines.stream().mapToDouble(Line::confidence).average().orElse(0);
+            return new Line(text, confidence);
+        }
+    }
+
+    /**
+     * What preprocessing measured on one raster page.
+     *
+     * @param page      the page, from 1
+     * @param angle     the applied deskew in degrees, 0 when the page was not rotated
+     * @param grayRange the gray range before the contrast stretch, 0 to 1
+     */
+    public record PageFeatures(int page, double angle, double grayRange) {
     }
 }

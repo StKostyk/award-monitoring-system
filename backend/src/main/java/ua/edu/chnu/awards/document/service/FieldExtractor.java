@@ -8,19 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
-
-import lombok.RequiredArgsConstructor;
 
 /**
  * Suggests the award fields from the recognised lines of a certificate (AC-3.1 to AC-3.4): each field carries the
  * confidence of its lines times the certainty of the rule that found it.
  */
 @Component
-@RequiredArgsConstructor
 public class FieldExtractor {
 
     /** Key of the title. */
@@ -38,11 +33,9 @@ public class FieldExtractor {
     /** Longest issuer suggested (the width of {@code awards.awarding_organization}). */
     public static final int MAX_ISSUER = 255;
 
-    private static final double ANCHORED = 1.0;
-    private static final double POSITIONAL = 0.8;
-    private static final double FALLBACK = 0.6;
+    private static final double ANCHORED = Rule.ANCHORED.certainty();
+    private static final double POSITIONAL = Rule.POSITIONAL.certainty();
     private static final int SIGNATURE_LINES = 3;
-    private static final int HEADER_LINES = 3;
     private static final double GUESSED_CAP = 0.75;
     private static final int TOP_PARTS = 3;
     private static final double ROUNDING = 10_000;
@@ -51,9 +44,20 @@ public class FieldExtractor {
     private static final Pattern DESCRIPTION_START = Pattern.compile("^(за|for)\\s.*");
     private static final Pattern ORDER = Pattern.compile(".*\\bнаказ.*", Pattern.UNICODE_CHARACTER_CLASS);
 
-    private final IssuerMatcher matcher;
-    private final IssuerAliases aliases;
+    private final IssuerFinder issuers;
     private final Clock clock;
+
+    /**
+     * Builds the extractor.
+     *
+     * @param matcher the known issuers
+     * @param aliases the issuer names learned from corrections
+     * @param clock   the clock that bounds the award date
+     */
+    public FieldExtractor(IssuerMatcher matcher, IssuerAliases aliases, Clock clock) {
+        this.issuers = new IssuerFinder(matcher, aliases);
+        this.clock = clock;
+    }
 
     /**
      * Extracts the fields from the lines of one document.
@@ -80,11 +84,10 @@ public class FieldExtractor {
     private Map<String, Field> extract(List<OcrReading.Line> lines, Optional<Long> owner) {
         Map<String, Field> fields = new LinkedHashMap<>();
         int kindLine = kindLine(lines);
-        Optional<Found> issuer = issuer(lines, kindLine)
-            .map(found -> owner.map(ownerId -> learned(found, ownerId)).orElse(found));
+        Optional<IssuerFinder.Found> issuer = issuers.find(lines, kindLine, owner);
         title(lines, kindLine, issuer).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
         description(lines).ifPresent(field -> fields.put(DESCRIPTION, field));
-        issuer.map(Found::field).ifPresent(field -> fields.put(ISSUER, field.cappedAt(MAX_ISSUER)));
+        issuer.map(IssuerFinder.Found::field).ifPresent(field -> fields.put(ISSUER, field.cappedAt(MAX_ISSUER)));
         date(lines).ifPresent(field -> fields.put(DATE, field));
         return fields;
     }
@@ -96,7 +99,7 @@ public class FieldExtractor {
      * @return 0 to 1
      */
     public static double score(Map<String, Field> fields) {
-        return Stream.of(TITLE, ISSUER, DATE)
+        return List.of(TITLE, ISSUER, DATE).stream()
             .mapToDouble(key -> fields.containsKey(key) ? fields.get(key).confidence() : 0)
             .min()
             .orElse(0);
@@ -118,92 +121,40 @@ public class FieldExtractor {
         return -1;
     }
 
-    private Optional<Found> issuer(List<OcrReading.Line> lines, int kindLine) {
-        if (kindLine == 0) {
-            return Optional.empty();
-        }
-        List<IssuerMatcher.Issuer> issuers = matcher.issuers();
-        if (kindLine < 0) {
-            return known(lines, 0, Math.min(HEADER_LINES, lines.size()), issuers, POSITIONAL);
-        }
-        int first = Math.max(0, kindLine - HEADER_LINES);
-        Optional<Found> known = known(lines, first, kindLine, issuers, ANCHORED);
-        if (known.isPresent()) {
-            return known;
-        }
-        OcrReading.Line header = joined(lines.subList(first, kindLine));
-        return Optional.of(new Found(field(header.text(), header.confidence() * FALLBACK), null, header.confidence()));
-    }
-
-    private Found learned(Found found, long ownerId) {
-        Optional<IssuerAliases.Alias> alias = aliases.lookup(ownerId, SimilarityUtils.normalise(found.field().value()));
-        if (alias.isEmpty()) {
-            return found;
-        }
-        IssuerMatcher.Issuer known = IssuerMatcher.match(alias.get().value(), matcher.issuers())
-            .map(IssuerMatcher.Match::issuer).orElse(null);
-        if (!alias.get().own() && known == null) {
-            return found;
-        }
-        String value = alias.get().own() ? alias.get().value() : known.nominative();
-        Field field = field(value, found.lineConfidence() * ANCHORED);
-        return new Found(new Field(field.value(), field.confidence(), found.field().value()), known,
-            found.lineConfidence());
-    }
-
-    private static Optional<Found> known(List<OcrReading.Line> lines, int first, int last,
-                                         List<IssuerMatcher.Issuer> issuers, double certainty) {
-        Found best = null;
-        double bestSimilarity = 0;
-        for (int start = first; start < last; start++) {
-            for (int end = start + 1; end <= last; end++) {
-                OcrReading.Line window = joined(lines.subList(start, end));
-                Optional<IssuerMatcher.Match> match = IssuerMatcher.match(window.text(), issuers);
-                if (match.isPresent() && match.get().similarity() > bestSimilarity) {
-                    IssuerMatcher.Issuer issuer = match.get().issuer();
-                    best = new Found(field(issuer.nominative(), window.confidence() * certainty), issuer,
-                        window.confidence());
-                    bestSimilarity = match.get().similarity();
-                }
-            }
-        }
-        return Optional.ofNullable(best);
-    }
-
-    private static OcrReading.Line joined(List<OcrReading.Line> lines) {
-        String text = lines.stream().map(line -> line.text().strip()).collect(Collectors.joining(" "));
-        double confidence = lines.stream().mapToDouble(OcrReading.Line::confidence).average().orElse(0);
-        return new OcrReading.Line(text, confidence);
-    }
-
-    private static Optional<Field> title(List<OcrReading.Line> lines, int kindLine, Optional<Found> issuer) {
+    private static Optional<Field> title(List<OcrReading.Line> lines, int kindLine,
+                                         Optional<IssuerFinder.Found> issuer) {
         if (kindLine < 0) {
             return lines.stream()
                 .filter(line -> isCapitalised(line.text()) && !CertificateKindUtils.isStamp(line.text()))
                 .findFirst()
-                .map(line -> field(CertificateKindUtils.sentenceCase(SimilarityUtils.normalise(line.text())),
-                    line.confidence() * POSITIONAL));
+                .map(line -> Field.of(CertificateKindUtils.sentenceCase(SimilarityUtils.normalise(line.text())),
+                    line.confidence() * POSITIONAL, new Evidence(Rule.POSITIONAL, line.confidence(), null)));
         }
         OcrReading.Line line = lines.get(kindLine);
         Optional<String> exact = CertificateKindUtils.kind(line.text());
         String kind;
         double confidence;
+        Rule rule;
         if (exact.isPresent()) {
             if (kindLine + 1 < lines.size() && SimilarityUtils.normalise(line.text()).endsWith(" of")) {
-                line = joined(lines.subList(kindLine, kindLine + 2));
+                line = OcrReading.Line.joined(lines.subList(kindLine, kindLine + 2));
             }
             kind = CertificateKindUtils.kind(line.text()).orElseThrow();
             confidence = line.confidence() * ANCHORED;
+            rule = Rule.ANCHORED;
         } else {
             kind = CertificateKindUtils.guessed(line.text()).orElseThrow();
             confidence = Math.min(line.confidence() * ANCHORED, GUESSED_CAP);
+            rule = Rule.GUESSED;
         }
-        Optional<Found> named = issuer.filter(found -> found.known() != null && found.known().genitive() != null);
+        Evidence evidence = new Evidence(rule, line.confidence(), null);
+        Optional<IssuerFinder.Found> named = issuer
+            .filter(found -> found.known() != null && found.known().genitive() != null);
         if (named.isEmpty()) {
-            return Optional.of(field(kind, confidence));
+            return Optional.of(Field.of(kind, confidence, evidence));
         }
-        return Optional.of(field(kind + " " + named.get().known().genitive(),
-            Math.min(confidence, named.get().field().confidence())));
+        return Optional.of(Field.of(kind + " " + named.get().known().genitive(),
+            Math.min(confidence, named.get().field().confidence()), evidence));
     }
 
     private static Optional<Field> description(List<OcrReading.Line> lines) {
@@ -218,7 +169,8 @@ public class FieldExtractor {
                     count++;
                 }
                 String value = text.length() > MAX_DESCRIPTION ? text.substring(0, MAX_DESCRIPTION) : text.toString();
-                return Optional.of(field(value, sum / count * ANCHORED));
+                return Optional.of(Field.of(value, sum / count * ANCHORED,
+                    new Evidence(Rule.ANCHORED, sum / count, null)));
             }
         }
         return Optional.empty();
@@ -231,20 +183,22 @@ public class FieldExtractor {
         for (int i = 0; i < lines.size(); i++) {
             OcrReading.Line line = lines.get(i);
             Optional<LocalDate> date = CertificateDateUtils.last(line.text(), EARLIEST, today);
-            double certainty = certainty(line.text(), i, lines.size());
+            Rule rule = dateRule(line.text(), i, lines.size());
+            double certainty = rule.certainty();
             if (date.isPresent() && certainty > bestCertainty) {
-                best = field(date.get().toString(), line.confidence() * certainty);
+                best = Field.of(date.get().toString(), line.confidence() * certainty,
+                    new Evidence(rule, line.confidence(), null));
                 bestCertainty = certainty;
             }
         }
         return Optional.ofNullable(best);
     }
 
-    private static double certainty(String line, int index, int size) {
+    private static Rule dateRule(String line, int index, int size) {
         if (ORDER.matcher(SimilarityUtils.normalise(line)).matches()) {
-            return ANCHORED;
+            return Rule.ANCHORED;
         }
-        return index >= size - SIGNATURE_LINES ? POSITIONAL : FALLBACK;
+        return index >= size - SIGNATURE_LINES ? Rule.POSITIONAL : Rule.FALLBACK;
     }
 
     private static boolean isContinuation(String line) {
@@ -259,27 +213,36 @@ public class FieldExtractor {
         return letters > 1 && line.codePoints().filter(Character::isLetter).allMatch(Character::isUpperCase);
     }
 
-    private static Field field(String value, double confidence) {
-        return new Field(value, Math.round(confidence * ROUNDING) / ROUNDING);
-    }
-
     /**
      * One suggested value.
      *
      * @param value      the value; a date as ISO {@code yyyy-MM-dd}
      * @param confidence 0 to 1
      * @param recognised the suggestion a learned alias replaced, the key of its votes; null without an alias
+     * @param evidence   how the value was found; null for a field not built by the extractor
      */
-    public record Field(String value, double confidence, String recognised) {
+    public record Field(String value, double confidence, String recognised, Evidence evidence) {
 
         /**
-         * A suggested value without a learned alias.
+         * A suggested value without a learned alias or evidence.
          *
          * @param value      the value
          * @param confidence 0 to 1
          */
         public Field(String value, double confidence) {
-            this(value, confidence, null);
+            this(value, confidence, null, null);
+        }
+
+        /**
+         * A suggested value with its confidence rounded to four places.
+         *
+         * @param value      the value
+         * @param confidence 0 to 1
+         * @param evidence   how the value was found
+         * @return the field
+         */
+        public static Field of(String value, double confidence, Evidence evidence) {
+            return new Field(value, Math.round(confidence * ROUNDING) / ROUNDING, null, evidence);
         }
 
         /**
@@ -289,10 +252,49 @@ public class FieldExtractor {
          * @return this field, or a copy with the value cut
          */
         public Field cappedAt(int length) {
-            return value.length() > length ? new Field(value.substring(0, length), confidence, recognised) : this;
+            return value.length() > length
+                ? new Field(value.substring(0, length), confidence, recognised, evidence) : this;
         }
     }
 
-    private record Found(Field field, IssuerMatcher.Issuer known, double lineConfidence) {
+    /**
+     * How a value was found; no text of the document.
+     *
+     * @param rule             the rule that placed the value
+     * @param lineConfidence   the mean confidence of the lines it was read from, 0 to 1
+     * @param issuerSimilarity for the issuer, the similarity to the nearest known issuer or learned alias, 0 to 1;
+     *                         null for the other fields
+     */
+    public record Evidence(Rule rule, double lineConfidence, Double issuerSimilarity) {
     }
+
+    /**
+     * The rule that placed a value.
+     */
+    public enum Rule {
+        /** Next to an anchor: the kind line, an order line or a description start. */
+        ANCHORED(1.0),
+        /** By its position on the page, without an anchor. */
+        POSITIONAL(0.8),
+        /** The header kept as read, or a date found anywhere else. */
+        FALLBACK(0.6),
+        /** A misread kind word taken with a capped confidence. */
+        GUESSED(1.0);
+
+        private final double certainty;
+
+        Rule(double certainty) {
+            this.certainty = certainty;
+        }
+
+        /**
+         * The factor the line confidence is multiplied by.
+         *
+         * @return 0 to 1
+         */
+        public double certainty() {
+            return certainty;
+        }
+    }
+
 }

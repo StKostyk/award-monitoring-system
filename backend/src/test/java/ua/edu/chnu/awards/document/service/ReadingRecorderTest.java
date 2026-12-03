@@ -10,6 +10,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -81,9 +83,8 @@ class ReadingRecorderTest {
             .containsEntry(ReadingRecorder.ATTEMPTS, 2).containsEntry("pages", 1).containsKey("engine");
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
-        assertThat(fields)
-            .containsEntry(FieldExtractor.DATE, Map.of("value", "2024-03-15", "confidence", 0.7))
-            .containsKeys(FieldExtractor.TITLE, FieldExtractor.DESCRIPTION, FieldExtractor.ISSUER);
+        assertThat(plain(fields.get(FieldExtractor.DATE))).isEqualTo(Map.of("value", "2024-03-15", "confidence", 0.7));
+        assertThat(fields).containsKeys(FieldExtractor.TITLE, FieldExtractor.DESCRIPTION, FieldExtractor.ISSUER);
 
         Document low = document(DocumentProcessingStatus.PROCESSING);
         assertThat(recorder.succeed(attempt(1), reading(0.6999, CERTIFICATE)))
@@ -104,9 +105,72 @@ class ReadingRecorderTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
-        assertThat(fields.get(FieldExtractor.ISSUER)).isEqualTo(Map.of("value", "Шаховий клуб", "confidence", 0.9,
-            CorrectionRecorder.RECOGNISED, "Міністерство освіти і науки України"));
-        assertThat(fields.get(FieldExtractor.DATE)).isEqualTo(Map.of("value", "2024-03-15", "confidence", 0.9));
+        assertThat(plain(fields.get(FieldExtractor.ISSUER))).isEqualTo(Map.of("value", "Шаховий клуб",
+            "confidence", 0.9, CorrectionRecorder.RECOGNISED, "Міністерство освіти і науки України"));
+        assertThat(plain(fields.get(FieldExtractor.DATE))).isEqualTo(Map.of("value", "2024-03-15", "confidence", 0.9));
+        assertThat(features(fields, FieldExtractor.ISSUER)).containsEntry("rule", "ANCHORED")
+            .containsEntry("issuerSimilarity", 1.0);
+    }
+
+    @Test
+    void ac1_2_eachStoredFieldKeepsItsFeaturesAndTheDocumentNumbersWithoutText() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+        OcrReading reading = new OcrReading("OCR", CERTIFICATE, 0.8, 2, 900, Map.of("name", "tesseract"),
+            List.of(new OcrReading.Line("Міністерство освіти і науки України", 0.9),
+                new OcrReading.Line("ПОЧЕСНА ГРАМОТА", 0.7),
+                new OcrReading.Line("за сумлінну працю", 0.8),
+                new OcrReading.Line("Наказ № 12 від 15.03.2024", 0.6, 2)),
+            List.of(new OcrReading.PageFeatures(1, 2.5, 0.6), new OcrReading.PageFeatures(2, -4.0, 0.4)));
+
+        recorder.succeed(attempt(1), reading);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
+        String title = (String) plain(fields.get(FieldExtractor.TITLE)).get("value");
+        long letters = title.codePoints().filter(Character::isLetter).count();
+        assertThat(features(fields, FieldExtractor.TITLE)).containsEntry("featuresVersion", 1)
+            .containsEntry("lineConfidence", 0.7).containsEntry("rule", "ANCHORED")
+            .containsEntry("length", title.length())
+            .containsEntry("letterShare", Math.round(letters * 10_000.0 / title.length()) / 10_000.0)
+            .containsEntry("source", "OCR").containsEntry("pages", 2)
+            .containsEntry("angle", -4.0).containsEntry("grayRange", 0.4).containsEntry("meanConfidence", 0.75)
+            .containsEntry("lineCount", 4).doesNotContainKeys("issuerSimilarity", "dateComplete");
+        assertThat(features(fields, FieldExtractor.ISSUER)).containsEntry("rule", "ANCHORED")
+            .containsEntry("issuerSimilarity", 1.0).containsEntry("lineConfidence", 0.9);
+        assertThat(features(fields, FieldExtractor.DATE)).containsEntry("rule", "ANCHORED")
+            .containsEntry("dateComplete", true).containsEntry("lineConfidence", 0.6);
+        assertThat(features(fields, FieldExtractor.DESCRIPTION)).containsEntry("rule", "ANCHORED");
+        fields.keySet().forEach(key -> assertThat(features(fields, key).values())
+            .allMatch(value -> value instanceof Number || value instanceof Boolean
+                || "OCR".equals(value) || "ANCHORED".equals(value)));
+    }
+
+    @Test
+    void ac1_2_aTextLayerReadingHasNoAngleOrGrayRange() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        recorder.succeed(attempt(1), OcrReading.of("TEXT_LAYER", CERTIFICATE, 1, 1, 900, Map.of()));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
+        assertThat(features(fields, FieldExtractor.DATE)).containsEntry("source", "TEXT_LAYER")
+            .doesNotContainKeys("angle", "grayRange");
+    }
+
+    @Test
+    void ac1_3_theFeaturesLeaveTheValuesConfidencesAndStatusAsBefore() {
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        assertThat(recorder.succeed(attempt(1), reading(0.7, CERTIFICATE)))
+            .contains(DocumentProcessingStatus.COMPLETED);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
+        assertThat(plain(fields.get(FieldExtractor.TITLE))).isEqualTo(Map.of("value",
+            "Почесна грамота Міністерства освіти і науки України", "confidence", 0.7));
+        assertThat(plain(fields.get(FieldExtractor.ISSUER))).isEqualTo(Map.of("value",
+            "Міністерство освіти і науки України", "confidence", 0.7));
+        assertThat(document.getConfidenceScore()).isEqualByComparingTo("0.7");
     }
 
     @Test
@@ -166,6 +230,18 @@ class ReadingRecorderTest {
 
     private static ReadingRecorder.Attempt attempt(int number) {
         return new ReadingRecorder.Attempt(DOCUMENT_ID, "awards/5/key", "application/pdf", number);
+    }
+
+    private static Map<String, Object> plain(Object field) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> stored = new HashMap<>((Map<String, Object>) field);
+        stored.remove("features");
+        return stored;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> features(Map<String, Object> fields, String key) {
+        return (Map<String, Object>) ((Map<String, Object>) fields.get(key)).get("features");
     }
 
     private static OcrReading reading(double confidence, String text) {

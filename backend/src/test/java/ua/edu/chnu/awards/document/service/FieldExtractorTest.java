@@ -322,6 +322,62 @@ class FieldExtractorTest {
         assertThat(extractor.extract(lines("ГРАМОТА", line))).doesNotContainKey(FieldExtractor.DATE);
     }
 
+    @Test
+    void ac1_2_names_the_rule_that_found_each_field_with_its_line_confidence() {
+        Map<String, FieldExtractor.Field> anchored = extractor.extract(lines(MINISTRY, "ПОЧЕСНА ГРАМОТА",
+            "за сумлінну працю", "Наказ № 5 від 03.01.2025"));
+        Map<String, FieldExtractor.Field> positional = extractor.extract(lines(MINISTRY, "ПЕРЕМОЖЕЦЬ ТУРНІРУ",
+            "x", "y", "z", "Ректор", "03.01.2025"));
+        Map<String, FieldExtractor.Field> fallback = extractor.extract(lines("Спілка любителів шахів", "ГРАМОТА",
+            "участь 03.01.2025", "x", "y", "z", "w"));
+        Map<String, FieldExtractor.Field> guessed = extractor.extract(lines(REGION, "ФИТЛОМ", "x", "y", "z", "w"));
+
+        assertThat(rule(anchored, FieldExtractor.TITLE)).isEqualTo(FieldExtractor.Rule.ANCHORED);
+        assertThat(rule(anchored, FieldExtractor.ISSUER)).isEqualTo(FieldExtractor.Rule.ANCHORED);
+        assertThat(rule(anchored, FieldExtractor.DESCRIPTION)).isEqualTo(FieldExtractor.Rule.ANCHORED);
+        assertThat(rule(anchored, FieldExtractor.DATE)).isEqualTo(FieldExtractor.Rule.ANCHORED);
+        assertThat(rule(positional, FieldExtractor.TITLE)).isEqualTo(FieldExtractor.Rule.POSITIONAL);
+        assertThat(rule(positional, FieldExtractor.ISSUER)).isEqualTo(FieldExtractor.Rule.POSITIONAL);
+        assertThat(rule(positional, FieldExtractor.DATE)).isEqualTo(FieldExtractor.Rule.POSITIONAL);
+        assertThat(rule(fallback, FieldExtractor.ISSUER)).isEqualTo(FieldExtractor.Rule.FALLBACK);
+        assertThat(rule(fallback, FieldExtractor.DATE)).isEqualTo(FieldExtractor.Rule.FALLBACK);
+        assertThat(rule(guessed, FieldExtractor.TITLE)).isEqualTo(FieldExtractor.Rule.GUESSED);
+        assertThat(anchored.get(FieldExtractor.TITLE).evidence().lineConfidence()).isEqualTo(0.9, within(1e-9));
+    }
+
+    @Test
+    void ac1_2_measures_the_issuer_against_the_nearest_known_issuer_and_only_the_issuer() {
+        Map<String, FieldExtractor.Field> misread = extractor.extract(lines("Міністерство освiти i науки Украiни",
+            "ПОДЯКА"));
+        Map<String, FieldExtractor.Field> unknown = extractor.extract(lines("Спілка любителів шахів", "ГРАМОТА"));
+
+        assertThat(misread.get(FieldExtractor.ISSUER).evidence().issuerSimilarity()).isBetween(0.85, 1.0);
+        assertThat(unknown.get(FieldExtractor.ISSUER).evidence().issuerSimilarity()).isBetween(0.0, 0.85);
+        assertThat(misread.get(FieldExtractor.TITLE).evidence().issuerSimilarity()).isNull();
+        String header = "Спілка любителів шахів ".repeat(20);
+        assertThat(extractor.extract(lines(header, "ГРАМОТА")).get(FieldExtractor.ISSUER).evidence()
+            .issuerSimilarity()).isZero();
+        when(aliases.lookup(OWNER, "спілка любителів шахів"))
+            .thenReturn(Optional.of(new IssuerAliases.Alias(REGION, true)));
+        FieldExtractor.Evidence learned = extractor.extract(lines("Спілка любителів шахів", "ГРАМОТА"), OWNER)
+            .get(FieldExtractor.ISSUER).evidence();
+        assertThat(learned.rule()).isEqualTo(FieldExtractor.Rule.FALLBACK);
+        assertThat(learned.issuerSimilarity()).isEqualTo(1.0);
+    }
+
+    @Test
+    void ac1_3_keeps_the_rule_evidence_when_a_value_is_capped() {
+        FieldExtractor.Evidence evidence = new FieldExtractor.Evidence(FieldExtractor.Rule.FALLBACK, 0.5, 0.4);
+
+        FieldExtractor.Field capped = new FieldExtractor.Field("abcdef", 0.3, "abc", evidence).cappedAt(2);
+
+        assertThat(capped).isEqualTo(new FieldExtractor.Field("ab", 0.3, "abc", evidence));
+    }
+
+    private static FieldExtractor.Rule rule(Map<String, FieldExtractor.Field> fields, String key) {
+        return fields.get(key).evidence().rule();
+    }
+
     private static List<OcrReading.Line> lines(String... texts) {
         return Arrays.stream(texts).map(text -> new OcrReading.Line(text, 0.9)).toList();
     }
