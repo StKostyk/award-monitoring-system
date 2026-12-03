@@ -386,6 +386,14 @@ docker compose stack from develop 81e0ed3 (app, ocr rebuilt), default settings (
 | D10 | PASS | award 3631 with titleUk and issuer pasted in NFD (title stored NFD, 52 chars, not NFC) against the scan.png reading: check MATCHES, titleUk MATCH, awardingOrganization MATCH |
 | D11 | SKIP | calibration job of 3.3.6 moved to the Feature 3.4 scenario with step 9 (not on develop) |
 
+### Run 2026-12-03
+
+Compose stack, frontend rebuilt from feature/SCRUM-224-stale-field-mark-shows (3b20f9e, PR #618); D5 only. Result: 1 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| D5 | PASS | re-run on PR #618 (3b20f9e, frontend rebuilt): award 3645 (fresh owner mr33.d5b, photo.jpg certificate doc 557) open in secretary2.fmi pane, secretary.fmi approved (API), secretary2 marks the title: 409 request-closed, pane reloads to /reviews; snackbar «Розгляд цієї нагороди вже завершено; позначку не збережено» at 0.3/1.5/3/4.5 s, no «Цього запиту більше немає в черзі.»; ocr_field_reviews for doc 557: 0 rows (no flag stored) |
+
 ## 11. Risks
 
 | Risk | Likelihood | Impact | Mitigation |
