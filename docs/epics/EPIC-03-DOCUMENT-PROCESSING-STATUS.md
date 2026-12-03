@@ -13,14 +13,14 @@
 | 3.0 Production configuration (deployment preparation) | Done (3.0.1–3.0.4) | 2026-10-02 | 2026-10-04 |
 | 3.1 Document Upload & Storage | Validated 2026-10-05, passed with notes; fixes merged in 3.1.5, manual run pending ([feature-3.1](../features/epic-03/feature-3.1-document-upload-storage.md) §12) | 2026-10-02 | 2026-10-05 |
 | 3.2 OCR & Intelligent Parsing | Done 2026-11-30, passed with notes: 7 stories (2 fixes from the validation), 27 points; AC-3.5 no-go (64 % against 70 %) carried into 3.3 ([feature-3.2](../features/epic-03/feature-3.2-ocr-parsing.md)) | 2026-11-30 | 2026-11-30 |
-| 3.3 Confidence Scoring & Manual Review | PRD approved 2026-11-30: 5 stories, 20 points (3.3.6 moved to 3.4.5 on 2026-12-02), sprints 12 and 13 ([feature-3.3](../features/epic-03/feature-3.3-confidence-review.md)) | 2026-11-30 | |
+| 3.3 Confidence Scoring & Manual Review | Done 2026-12-03, passed with notes: 5 stories and 1 fix (SCRUM-224), 21 points; bench go for deskew (AC-1.4) and the field share 76 % (3.2 AC-3.5); 3.3.6 moved to 3.4.5 ([feature-3.3](../features/epic-03/feature-3.3-confidence-review.md)) | 2026-11-30 | 2026-12-03 |
 | 3.4 Recognition Decision Models | PRD approved 2026-12-02: 6 stories, 30 points, sprints 12 and 13 ([feature-3.4](../features/epic-03/feature-3.4-recognition-decision-models.md)) | 2026-12-02 | |
 
 ## Current focus
 
 Epic kickoff 2026-10-02. Story 3.0.1 (production configuration, ADR-021) is done. Feature 3.1 (stories 3.1.1–3.1.5) is merged and validated; the documentation was synced with the code on 2026-10-05.
 
-OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Feature 3.3 (SCRUM-212 to SCRUM-217) starts with 3.3.1, deskew and contrast in the engine with a benchmark go/no-go, then the extraction rules, the document check in the review queue and pane, bulk approval of matching awards and per-field thresholds from reviewer marks. The epic closes after the manual run of PRD §9 on 2026-10-11.
+OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Feature 3.3 is done (2026-12-03): deskew and contrast in the engine, the extraction rules, the document check in the review queue and pane with reviewer marks, and bulk approval of matching awards. Feature 3.4 (SCRUM-217 to SCRUM-222) is next: 3.4.1 is done, 3.4.2 is in review. The epic closes after the manual run of PRD §9 on 2026-10-11.
 
 ## Scope
 
@@ -63,7 +63,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10p | 3.4.3 Model study: wrong-field prediction and calibration | 3.4 | 5 | SCRUM-220 | #603 | no | To do |
 | 10o | 3.4.2 Labelled set: synthetic generator at scale and the labelling tool | 3.4 | 5 | SCRUM-219 | #602 | no | In review |
 | 10n | 3.4.1 Reading features in the engine answer and the stored reading | 3.4 | 5 | SCRUM-218 | #601 | no | Done |
-| 10t | 3.3.6 Stale field mark shows why it was refused | 3.3 | 1 | SCRUM-224 | #615 | no | In review |
+| 10t | 3.3.6 Stale field mark shows why it was refused | 3.3 | 1 | SCRUM-224 | #615 | no | Done |
 
 Total: 34 points, sprints 3–4.
 
@@ -71,6 +71,7 @@ Total: 34 points, sprints 3–4.
 
 | Date | Decision | Rationale | Reference |
 |------|----------|-----------|-----------|
+| 2026-12-03 | Feature 3.3 closed with notes: concurrent marks keep the last set, the badge of an approval with a document still being read and marks surviving a new reading stay open findings | None of them changes a decision or the stored award values; they matter once the marks feed the 3.4 models | 3.3 PRD §Validation |
 | 2026-12-02 | Feature 3.4 PRD approved: models fitted in Python outside the application and evaluated in Java from a versioned JSON file; a private labelled set of real certificates of five consenting people outside the repository, aggregates only; the displayed confidence becomes a calibrated probability; 3.3.6 replaced by one threshold chosen by Learn-then-Test with a stated error guarantee (3.4.5, same SCRUM-217); duplicates by the Fellegi-Sunter model with EM | A confidence without a measured error rate cannot back bulk approval; the guarantee states how many matching awards can be wrong; a date typo no longer hides a duplicate | 3.4 PRD §7 D1-D8 |
 | 2026-11-30 | Feature 3.3 PRD approved: preprocessing in Java inside the engine behind a switch; a document check per submitted award stored on `awards` and shared with the 3.2 outcome comparison; queue order by deadline by default, `order=check` opt-in; reviewer marks per field in `ocr_field_reviews`; `VERIFIED` set by an approval with «Документи перевірено»; nightly per-field thresholds from reviewer marks, never below 0.7 | One comparison for chip and pane, an indexed queue under 2 s, deadlines keep driving escalation; feedback that can move thresholds both ways without training a model | 3.3 PRD §7 D1-D8 |
 | 2026-11-30 | Feature 3.2 closed with AC-3.5 as a recorded no-go (field share 64 % against 70 %; stamped scans 42 %) instead of holding the feature; D4 accepted on the E2E test | The pipeline, fallback to manual entry and learning work end to end; the accuracy gap is preprocessing, which is Feature 3.3's scope | 3.2 PRD §10, §Validation |
@@ -121,6 +122,16 @@ Each item is settled in the Feature 3.1 PRD (§7, deviations 1–8) and applied 
   into a helper; one status map instead of four status sets in `award-extraction.ts`; fake timers for the
   suggestion wait in `award-form.component.spec.ts`; shared fixtures for `FieldExtractor` and `AwardOwnership`; one
   NFC-and-spaces helper in `common` for `CorrectionRecorder`, `PersonRules` and `ImportDuplicates`.
+- Refactor sweep (Feature 3.3 validation), applied in `refactor(epic-03)`: `FieldFlagsRequest` copies its list,
+  one NFC-and-spaces normaliser for `CorrectionRecorder` and `SimilarityUtils`, title, recipient and unit helpers
+  shared by the review list and queue. Left: `FieldExtractor.title()` split (about 50 lines, `kind` looked up
+  twice); an `aliasStandsFor` helper in `DocumentCheck.equal()`; `DocumentCheck.Reading` folded into
+  `ReadField`; `ReviewListComponent.decided()` summary as a pure function; one decision-dialog opener for list and
+  queue; `review-list.component.ts` (519 lines) split into batch bar, summary and filters; shared award and document
+  fixtures across about 8 backend test classes.
+- Validation findings left open (Feature 3.3): see the PRD §Validation (concurrent marks, badge with a document
+  still being read or supporting documents only, marks across a new reading, live pane check against the stored
+  chip, hyphenated surnames).
 - Validation findings left open (Feature 3.2): the extraction read is not audited (downloads are); a document
   `PROCESSING` during each of three restarts uses all attempts and ends `FAILED`; a reading that ends after the
   submission gets no outcome and teaches nothing.

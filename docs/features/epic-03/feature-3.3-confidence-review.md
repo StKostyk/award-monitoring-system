@@ -2,7 +2,7 @@
 
 > **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
 > **Sprint**: 12 to 13 (2026-11-30 to 2026-12-13) · **Points**: 25
-> **Status**: Approved 2026-11-30
+> **Status**: Done 2026-12-03 (passed with notes; validation and the manual run of §10 recorded below)
 > **Author**: Stefan Kostyk
 > **Governing docs**: roadmap § Feature 3.3, US-007 (scores per field, low confidence first, fields to verify, bulk
 > approval, feedback, thresholds adjusted from flagged errors, queue < 2 s), Feature 3.2 PRD (§7 D4, D5, D9,
@@ -416,3 +416,68 @@ Compose stack, frontend rebuilt from feature/SCRUM-224-stale-field-mark-shows (3
   export format note, a reviewer section in `docs/user/USER_GUIDE.md` and an accuracy and thresholds section in
   `docs/user/ADMIN_GUIDE.md` (US-007 DoD),
   `CHANGELOG.md [Unreleased]`, the epic tracker and `BACKLOG.md`.
+
+## Validation
+
+2026-12-03 on `develop` 62377cd (3.3.1 to 3.3.5 and the fix 3.3.6 SCRUM-224 merged; story 3.3.6 of the plan moved
+to 3.4.5). Result: **PASSED WITH NOTES**. The manual run of §10 is complete: steps 1 to 8 and 10, D1 to D10 pass
+(D5 after SCRUM-224); step 9 and D11 belong to Feature 3.4.
+
+Suite: CI pipeline on 62377cd (run 47147296662), all jobs green: backend 1 634 unit and 687 IT/FT, JaCoCo checks met; `ocr` 97 unit and 10 IT; Checkstyle, PMD, SpotBugs and the security scan pass; frontend lint, 1 746 tests and the production build; Playwright 301 passed, 1 flaky (`keyboard.spec.ts` ac1_7, passed on retry, not in this feature). The stacked stories were gated together on
+the top branch before shipping; the validation adds two tests, run locally (`DocumentCheckTest` 16 of 16,
+`DocumentCheckReviewFT` 12 of 12) with the static checks 0. `/v3/api-docs` of the running stack lists `GET
+/awards/{id}/document-check`, `PUT /documents/{id}/field-flags` and the `check`/`order` parameters of `GET /reviews`
+as `openapi.yml` describes them.
+
+| AC | Evidence | Result |
+|----|----------|--------|
+| 1.1 | `DeskewTest` (6), `PreprocessorTest#ac11_*`, `PreprocessIT#ac11_a_certificate_skewed_by_10_degrees_is_straightened_before_reading`, `#ac11_a_skewed_scanned_pdf_page_is_straightened_and_a_text_layer_is_untouched` | pass |
+| 1.2 | `ContrastStretchTest` (3), `PreprocessorTest#ac12_a_faded_straight_page_is_stretched_without_rotation` | pass |
+| 1.3 | `PreprocessorTest#ac13_*` (hostile image, budget, deadline, per-page PDF fallback) | pass |
+| 1.4 | bench `ocr-bench.ps1` Compare: GO (#598; §10 step 1, skewed median CER 29.4 % → 1.2 %) | pass |
+| 2.1-2.3 | `FieldExtractorTest#ac21_*` (3), `#ac22_never_takes_a_stamp_line_for_the_title`, `#ac23_suggests_no_date_when_the_year_is_unreadable` | pass |
+| 2.4 | `FieldBench` via `ocr-bench.ps1 -Fields`: GO 76 % against 70 % (#599; 3.2 AC-3.5 updated) | pass |
+| 3.1 | `DocumentCheckTest#ac31_*` (9: NFC/case/quotes, threshold edge, several documents, issuer and own aliases) | pass |
+| 3.2 | `DocumentCheckTest#ac32_*` (3) | pass |
+| 3.3 | `DocumentCheckIT#ac33_*` (3, late reading moves PENDING to its result), `DocumentCheckTest#ac33_refresh_*` | pass |
+| 3.4 | `DocumentCheckQueueFT#ac34_*` (4: fields, filter incl. NONE, order, 400) | pass |
+| 3.5 | `review-list.component.spec#ac3_5_rows_show_the_document_check_chip`; E2E `review-queue` `ac3_5 the queue shows the document check, filters and orders by it and keeps both in the url` | pass |
+| 3.6 | `DocumentCheckQueueFT#ac36_the_first_page_ordered_by_the_check_over_500_open_requests_answers_within_two_seconds`; §10 step 10 p95 0.080 s | pass |
+| 4.1, 4.2 | `DocumentCheckReviewFT#ac41_*` (2), `RecipientNameUtilsTest#ac42_*` (4) | pass |
+| 4.3 | `document-check-panel.component.spec#ac4_3_*`; E2E `ac4_3 ac4_4 the pane compares the fields with the document and keeps the reviewer marks` | pass |
+| 4.4 | `DocumentCheckReviewFT#ac44_*` (3: replace and repeat, 403/404/409/422, claimed 409); panel spec `ac4_4_*`, `edge_*` | pass |
+| 4.5 | `DocumentCheckReviewFT#ac45_*` (3, single with and without `verified`, batch) | pass |
+| 4.6 | `DocumentCheckReviewFT#ac46_the_reviewer_finds_the_marks_in_the_export_and_they_go_with_the_document`, `ErasureIT#ac4_6_theFieldMarksOfAnErasedReviewerStayWithoutTheReviewer`, `DataExportFT` 1.11 | pass |
+| 5.1 | `decision-dialog.component.spec#ac5_1_*`; E2E `ac5_1 ac5_2 ac5_3 matching awards are approved together with their documents verified` | pass |
+| 5.2 | `DocumentCheckReviewFT#ac52_a_batch_decides_an_award_whose_check_changed_and_answers_the_check_it_found`; same E2E | pass |
+| 5.3 | `DocumentCheckReviewFT#ac53_a_verified_batch_leaves_the_documents_of_a_failed_item_as_read`, `#ac45_a_verified_batch_approval_verifies_every_item` | pass |
+
+Edge cases (§5): all covered by the tests above or §10, apart from two added by the validation:
+`DocumentCheckTest#edge_an_award_without_a_ukrainian_title_differs_from_a_read_ukrainian_title` and the repeated
+identical mark in `DocumentCheckReviewFT#ac44_a_reviewer_marks_fields_and_a_new_set_replaces_the_marks`. The rows
+of 6.x left with 3.3.6.
+
+Security: A01 `PUT /documents/{id}/field-flags` and `GET /awards/{id}/document-check` behind `CAN_READ_OWN`, then
+`AwardOwnership.isReadable` (404 for a non-reader), the review rule of the open request at the caller's level
+(403, 409 `request-closed`) and the claim guard (409 `request-claimed`) in `FieldFlagging.update`; A03 fields
+checked against the markable set and the document's own reading (422), SQL through bound parameters
+(`FieldReviewStore`); A02 and A07 unchanged (no new secrets or sign-in paths); privacy: no recognised text in the
+answer, marks hold no content, reviewer nulled on erasure.
+
+Findings left open (scenario review):
+- Two reviewers marking the same document from panes loaded before the other's mark: the set replaces the
+  document's marks, so the later one drops the earlier reviewer's mark (last writer wins).
+- An approval with **Documents checked** while a certificate is still being read sets the badge; that document ends
+  `COMPLETED`, never `VERIFIED`, and gets no unflagged rows. An award with supporting documents only also gets the
+  badge with nothing verified (4.1 rule, `DecisionRules.checkVerified` counts any document).
+- Marks survive a new reading of the same document; a retried reading shows the old mark on a value the reviewer
+  never saw.
+- The review pane computes the check live, the queue chip uses the stored column frozen at the decision; after an
+  alias vote they can disagree on a decided award.
+- No test for a 401 or 429 on a mark (the panel shows the generic message), for a role revoked between two marks
+  (D8 manual only) or for a request escalated past the caller's level (409 by `FieldFlagging.update`).
+- Recipient stem of a double surname with a hyphen cuts the last letters of the whole name, so a declined first
+  part is not found (shown only, never part of the check).
+
+DoD: screenshots and axe 0 in #600 and #608; reviewer section added to `docs/user/USER_GUIDE.md` by the validation;
+the accuracy and thresholds section of `ADMIN_GUIDE.md` moves with 3.4.5.

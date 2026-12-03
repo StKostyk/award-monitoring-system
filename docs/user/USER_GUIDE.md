@@ -245,6 +245,25 @@ The owner gets an e-mail about every decision. The status timeline names the rev
 The **Response template** list in the dialog fills the comment with a prepared text, which you can edit; picking
 another template after editing asks before replacing your text.
 
+### Document check
+
+When an award has a certificate or diploma that was read, the queue compares its title, awarding organisation and
+date with what the document says.
+
+- Each row shows **Matches the document** (all three fields equal and read with enough confidence), **Check the
+  fields** (a field differs, was read with low confidence or was not found) or **Reading the document** (the reading
+  has not finished yet). Awards with only supporting documents show nothing.
+- The **Document check** filter keeps one of these results; the **to check first** order puts the awards that need
+  a look first, the least certain at the top. Both stay in the address, so a reload or a shared link keeps them.
+- The review pane lists the three fields with the award value, the value in the document, the recognition
+  confidence and the result; values that differ are highlighted. It also says whether the recipient's name appears
+  in the document.
+- **Recognised wrongly** next to a field records that the document was read wrong there. The mark helps measure
+  the recognition; it does not change the award.
+- To approve several matching awards at once, filter by **Matches the document**, use **Select all on this page**
+  and **Approve (N)**. **Documents checked** is ticked by default; an award whose check changed after the page
+  loaded is still decided, and the result list notes it.
+
 ### Correcting an award
 
 A small mistake (a typo in the title, a wrong date or category) can be fixed without returning the award.
