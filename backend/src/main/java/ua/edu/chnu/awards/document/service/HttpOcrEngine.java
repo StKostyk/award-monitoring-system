@@ -99,7 +99,19 @@ public class HttpOcrEngine implements OcrEngine {
             json.path("millis").asLong(),
             Map.of("name", engine.path("name").asText(), "version", engine.path("version").asText(),
                 "languages", engine.path("languages").asText()),
-            lines(text, confidence, json.path("pages")));
+            lines(text, confidence, json.path("pages")), pageFeatures(json.path("pages")));
+    }
+
+    private static List<OcrReading.PageFeatures> pageFeatures(JsonNode pages) {
+        List<OcrReading.PageFeatures> features = new ArrayList<>();
+        for (int i = 0; i < pages.size(); i++) {
+            JsonNode page = pages.path(i);
+            if (page.path("angle").isNumber() && page.path("grayRange").isNumber()) {
+                features.add(new OcrReading.PageFeatures(page.path("number").asInt(i + 1),
+                    page.path("angle").asDouble(), page.path("grayRange").asDouble()));
+            }
+        }
+        return features;
     }
 
     private static List<OcrReading.Line> lines(String text, double confidence, JsonNode pages) {

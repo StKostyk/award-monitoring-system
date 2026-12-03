@@ -4685,8 +4685,9 @@ components:
             Metadata of the documents of those awards: `document_id`, `award_id`, `file_name`, `file_type`,
             `mime_type`, `file_size`, `uploaded_at`, `api_path`, `shown_to_colleagues`, and since 1.10
             `processing_status`, `processed_at` and `parsed_metadata` (engine, source, attempts, pages, time,
-            recognised text, extracted fields, and `outcome` once the award was submitted: `ACCEPTED`, `CORRECTED`
-            or `CLEARED` per suggested field; null for a document never read)
+            recognised text, extracted fields with their reading `features` since 3.4.1, and `outcome` once the
+            award was submitted: `ACCEPTED`, `CORRECTED` or `CLEARED` per suggested field; null for a document
+            never read)
           items:
             type: object
         review_decisions:

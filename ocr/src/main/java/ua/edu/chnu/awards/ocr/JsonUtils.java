@@ -93,8 +93,12 @@ public final class JsonUtils {
         json.append("{\"number\":").append(page.number())
                 .append(",\"width\":").append(page.width())
                 .append(",\"height\":").append(page.height())
-                .append(",\"confidence\":").append(number(page.confidence()))
-                .append(",\"text\":").append(quote(page.text()))
+                .append(",\"confidence\":").append(number(page.confidence()));
+        if (page.features() != null) {
+            json.append(",\"angle\":").append(number(page.features().angle()))
+                    .append(",\"grayRange\":").append(number(page.features().grayRange()));
+        }
+        json.append(",\"text\":").append(quote(page.text()))
                 .append(",\"words\":[");
         for (int i = 0; i < page.words().size(); i++) {
             OcrWord word = page.words().get(i);

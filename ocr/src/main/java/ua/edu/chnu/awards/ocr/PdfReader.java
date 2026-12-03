@@ -69,8 +69,9 @@ public final class PdfReader {
                 name, RENDER_PREFIX), workDir, deadline);
         List<OcrPage> pages = new ArrayList<>();
         for (String image : renderedPages(workDir)) {
-            String prepared = preprocessor.prepare(workDir, image, deadline);
-            pages.add(tesseract.read(workDir, prepared, pages.size() + 1, RENDER_DPI, deadline));
+            Preprocessor.Prepared prepared = preprocessor.prepare(workDir, image, deadline);
+            pages.add(tesseract.read(workDir, prepared.image(), pages.size() + 1, RENDER_DPI, deadline)
+                    .withFeatures(prepared.features()));
         }
         if (pages.isEmpty()) {
             throw ReadFailure.unreadable("The PDF rendered no page");

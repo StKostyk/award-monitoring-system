@@ -75,8 +75,9 @@ public class ReadingRecorder {
             metadata.put("text", truncate(reading.text()));
             Map<String, FieldExtractor.Field> fields = extractor.extract(reading.lines(),
                 document.getAward().getOwner().getId());
+            Map<String, Object> numbers = ReadingFeaturesUtils.document(reading);
             Map<String, Map<String, Object>> stored = new LinkedHashMap<>();
-            fields.forEach((key, field) -> stored.put(key, stored(field)));
+            fields.forEach((key, field) -> stored.put(key, stored(key, field, numbers)));
             metadata.put("fields", stored);
             BigDecimal confidence = BigDecimal.valueOf(FieldExtractor.score(fields)).max(BigDecimal.ZERO)
                 .min(BigDecimal.ONE).setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP);
@@ -105,12 +106,16 @@ public class ReadingRecorder {
         }).orElse(false);
     }
 
-    private static Map<String, Object> stored(FieldExtractor.Field field) {
+    private static Map<String, Object> stored(String key, FieldExtractor.Field field, Map<String, Object> numbers) {
         Map<String, Object> stored = new LinkedHashMap<>();
         stored.put("value", field.value());
         stored.put("confidence", field.confidence());
         if (field.recognised() != null) {
             stored.put(CorrectionRecorder.RECOGNISED, field.recognised());
+        }
+        Map<String, Object> features = ReadingFeaturesUtils.field(key, field, numbers);
+        if (!features.isEmpty()) {
+            stored.put(ReadingFeaturesUtils.FEATURES, features);
         }
         return stored;
     }

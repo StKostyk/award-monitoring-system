@@ -24,11 +24,8 @@ public final class ContrastStretch {
      *         as it is
      */
     public boolean apply(BufferedImage gray) {
-        byte[] pixels = ((DataBufferByte) gray.getRaster().getDataBuffer()).getData();
-        long[] histogram = new long[LEVELS];
-        for (byte pixel : pixels) {
-            histogram[pixel & MAX_LEVEL]++;
-        }
+        byte[] pixels = pixels(gray);
+        long[] histogram = histogram(pixels);
         int low = percentile(histogram, pixels.length, LOW_PERCENTILE);
         int high = percentile(histogram, pixels.length, HIGH_PERCENTILE);
         if (low <= FULL_RANGE_MARGIN && high >= MAX_LEVEL - FULL_RANGE_MARGIN || high - low < MIN_RANGE) {
@@ -43,6 +40,32 @@ public final class ContrastStretch {
             pixels[i] = map[pixels[i] & MAX_LEVEL];
         }
         return true;
+    }
+
+    /**
+     * Measures the gray range of a page between its 1st and 99th percentile.
+     *
+     * @param gray a {@code TYPE_BYTE_GRAY} page
+     * @return the range as a share of the full range, 0 to 1
+     */
+    public double grayRange(BufferedImage gray) {
+        byte[] pixels = pixels(gray);
+        long[] histogram = histogram(pixels);
+        int low = percentile(histogram, pixels.length, LOW_PERCENTILE);
+        int high = percentile(histogram, pixels.length, HIGH_PERCENTILE);
+        return Math.max(0, high - low) / (double) MAX_LEVEL;
+    }
+
+    private static byte[] pixels(BufferedImage gray) {
+        return ((DataBufferByte) gray.getRaster().getDataBuffer()).getData();
+    }
+
+    private static long[] histogram(byte[] pixels) {
+        long[] histogram = new long[LEVELS];
+        for (byte pixel : pixels) {
+            histogram[pixel & MAX_LEVEL]++;
+        }
+        return histogram;
     }
 
     private static int percentile(long[] histogram, long total, double share) {

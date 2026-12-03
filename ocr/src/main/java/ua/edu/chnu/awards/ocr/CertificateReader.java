@@ -123,7 +123,8 @@ public final class CertificateReader {
                 PdfReader.Pages pages = pdfReader.read(job, input, deadline);
                 return ReadResult.of(pages.source(), pages.pages(), elapsedMillis(started), engine);
             }
-            OcrPage page = tesseract.read(job, preprocessor.prepare(job, input, deadline), 1, 0, deadline);
+            Preprocessor.Prepared prepared = preprocessor.prepare(job, input, deadline);
+            OcrPage page = tesseract.read(job, prepared.image(), 1, 0, deadline).withFeatures(prepared.features());
             return ReadResult.of(ReadResult.SOURCE_OCR, List.of(page), elapsedMillis(started), engine);
         } catch (IOException e) {
             throw ReadFailure.unreadable("The input could not be stored for the job", e);
