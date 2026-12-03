@@ -1530,6 +1530,7 @@
     },
     "batch": {
       "selectAll": "Select all on this page",
+      "notes": { "checkChanged": "The document check changed meanwhile" },
       "selectRow": "Select “{{title}}”",
       "selected": "Selected: {{count}}",
       "approve": "Approve ({{count}})",

@@ -83,7 +83,7 @@ public class ReviewDecisions {
         log.audit(request, body.decision(), decidedAt, callerId, delegatorId);
         log.announce(request, caller, comment);
         return new DecisionOutcome(award.getId(), award.getStatus(), request.getStatus(), request.getCurrentLevel(),
-            request.getVersion());
+            request.getVersion(), award.getDocumentCheck());
     }
 
     private void move(AwardRequest request, Transitions.Step step, User caller, String comment, Instant now) {

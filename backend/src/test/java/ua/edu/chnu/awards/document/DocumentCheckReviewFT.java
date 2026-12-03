@@ -201,19 +201,43 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     void ac45_a_verified_batch_approval_verifies_every_item() {
         long first = submitted();
         long second = submitted();
-        Map<String, Object> body = new HashMap<>();
-        body.put("decision", "APPROVE");
-        body.put("verified", true);
         long firstDocument = certificate(first);
         long secondDocument = certificate(second);
-        body.put("items", List.of(item(first), item(second)));
 
-        as(tokenOf(SECRETARY)).contentType(ContentType.JSON).body(body).post("/api/v1/reviews/decisions").then()
-            .statusCode(HttpStatus.OK.value());
+        batchApprove(List.of(item(first), item(second))).then().statusCode(HttpStatus.OK.value());
 
         assertThat(List.of(status(firstDocument), status(secondDocument))).containsOnly("VERIFIED");
         assertThat(rows(firstDocument)).isEqualTo(3);
         assertThat(rows(secondDocument)).isEqualTo(3);
+    }
+
+    @Test
+    void ac52_a_batch_decides_an_award_whose_check_changed_and_answers_the_check_it_found() {
+        long award = submitted();
+        certificate(award);
+        jdbc.update("update awards set document_check = 'CHECK' where award_id = ?", award);
+
+        batchApprove(List.of(item(award))).then().statusCode(HttpStatus.OK.value())
+            .body("[0].outcome", equalTo("DONE"))
+            .body("[0].documentCheck", equalTo("CHECK"));
+    }
+
+    @Test
+    void ac53_a_verified_batch_leaves_the_documents_of_a_failed_item_as_read() {
+        long decided = submitted();
+        long open = submitted();
+        long decidedDocument = certificate(decided);
+        long openDocument = certificate(open);
+        List<Map<String, Object>> items = List.of(item(decided), item(open));
+        approve(tokenOf(SECRETARY), decided, false).then().statusCode(HttpStatus.OK.value());
+
+        batchApprove(items).then().statusCode(HttpStatus.OK.value())
+            .body("[0].outcome", equalTo("FAILED"))
+            .body("[1].outcome", equalTo("DONE"));
+
+        assertThat(status(decidedDocument)).isEqualTo("COMPLETED");
+        assertThat(rows(decidedDocument)).isZero();
+        assertThat(status(openDocument)).isEqualTo("VERIFIED");
     }
 
     @Test
@@ -230,6 +254,14 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body("ocr_field_reviews[0].reviewed_at", not(nullValue()));
         jdbc.update("delete from documents where document_id = ?", document);
         assertThat(rows(document)).isZero();
+    }
+
+    private Response batchApprove(List<Map<String, Object>> items) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("decision", "APPROVE");
+        body.put("verified", true);
+        body.put("items", items);
+        return as(tokenOf(SECRETARY)).contentType(ContentType.JSON).body(body).post("/api/v1/reviews/decisions");
     }
 
     private long submitted() {

@@ -116,6 +116,7 @@ export interface BatchItemResult {
   detail?: string;
   status?: AwardStatus;
   level?: ApprovalLevel;
+  documentCheck?: DocumentCheck;
 }
 
 /** A ready-made reviewer comment in the caller's language. */

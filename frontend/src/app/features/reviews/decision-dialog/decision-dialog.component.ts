@@ -45,7 +45,8 @@ export const COMMENT_MAX_LENGTH = 2000;
 
 /**
  * The decision to confirm, the level an escalation goes to (null: the next level of each award) and whether the
- * award has documents; `count` is the number of awards of a batch. `draft` names where the typed comment is kept
+ * award has documents (in a batch, how many of its awards have one); `count` is the number of awards of a batch,
+ * and `verifiedDefault` ticks «documents verified» from the start. `draft` names where the typed comment is kept
  * for the signed-in user (the award id, or the awards of a batch); `submit` sends the decision, and the dialog
  * closes with its answer or stays open on a failure.
  */
@@ -54,6 +55,7 @@ export interface DecisionDialogData<R = unknown> {
   target: ApprovalLevel | null;
   documents: number;
   count?: number;
+  verifiedDefault?: boolean;
   draft: string;
   submit: (input: DecisionInput) => Observable<R>;
 }
@@ -159,7 +161,7 @@ interface DecisionProblem {
           <mat-error>{{ 'reviews.decide.tooLong' | transloco }}</mat-error>
         }
       </mat-form-field>
-      @if (data.decision === 'APPROVE' && data.documents > 0 && !data.count) {
+      @if (offersVerified) {
         <mat-checkbox [formControl]="verified" data-testid="decision-verified">
           {{ 'reviews.decide.verified' | transloco }}
         </mat-checkbox>
@@ -254,7 +256,13 @@ export class DecisionDialogComponent {
       ? [Validators.required, notBlank, Validators.maxLength(COMMENT_MAX_LENGTH)]
       : [Validators.maxLength(COMMENT_MAX_LENGTH)],
   });
-  readonly verified = new FormControl(false, { nonNullable: true });
+  readonly offersVerified =
+    this.data.decision === 'APPROVE' &&
+    this.data.documents > 0 &&
+    (!this.data.count || this.data.documents === this.data.count);
+  readonly verified = new FormControl(this.offersVerified && !!this.data.verifiedDefault, {
+    nonNullable: true,
+  });
   readonly template = new FormControl<number | null>(null);
   readonly templates = toSignal(
     inject(ReviewsService)
