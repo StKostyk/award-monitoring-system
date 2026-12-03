@@ -122,13 +122,12 @@ Each item is settled in the Feature 3.1 PRD (§7, deviations 1–8) and applied 
   into a helper; one status map instead of four status sets in `award-extraction.ts`; fake timers for the
   suggestion wait in `award-form.component.spec.ts`; shared fixtures for `FieldExtractor` and `AwardOwnership`; one
   NFC-and-spaces helper in `common` for `CorrectionRecorder`, `PersonRules` and `ImportDuplicates`.
-- Refactor sweep (Feature 3.3 validation), applied in `refactor(epic-03)`: `FieldFlagsRequest` copies its list,
-  one NFC-and-spaces normaliser for `CorrectionRecorder` and `SimilarityUtils`, title, recipient and unit helpers
-  shared by the review list and queue. Left: `FieldExtractor.title()` split (about 50 lines, `kind` looked up
-  twice); an `aliasStandsFor` helper in `DocumentCheck.equal()`; `DocumentCheck.Reading` folded into
-  `ReadField`; `ReviewListComponent.decided()` summary as a pure function; one decision-dialog opener for list and
-  queue; `review-list.component.ts` (519 lines) split into batch bar, summary and filters; shared award and document
-  fixtures across about 8 backend test classes.
+- Refactor sweep (Feature 3.3 validation), applied in #621: `FieldFlagsRequest` copies its list, one
+  NFC-and-spaces collapse in `SimilarityUtils` for `CorrectionRecorder`. Left: `FieldExtractor.title()` split
+  (about 50 lines, `kind` looked up twice); an `aliasStandsFor` helper in `DocumentCheck.equal()`;
+  `DocumentCheck.Reading` folded into `ReadField`; `ReviewListComponent.decided()` summary as a pure function; one
+  decision-dialog opener for list and queue; `review-list.component.ts` (519 lines) split into batch bar, summary
+  and filters; shared award and document fixtures across about 8 backend test classes.
 - Validation findings left open (Feature 3.3): see the PRD §Validation (concurrent marks, badge with a document
   still being read or supporting documents only, marks across a new reading, live pane check against the stored
   chip, hyphenated surnames).
