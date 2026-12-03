@@ -1,11 +1,9 @@
 package ua.edu.chnu.awards.document.service;
 
-import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
@@ -28,8 +26,6 @@ public class CorrectionRecorder {
     public static final String OUTCOME = "outcome";
     /** Key of the suggestion a learned alias replaced, inside a stored field. */
     public static final String RECOGNISED = "recognised";
-
-    private static final Pattern SPACES = Pattern.compile("\\s+");
 
     private final DocumentRepository documents;
     private final IssuerAliases aliases;
@@ -65,7 +61,8 @@ public class CorrectionRecorder {
                 outcome.put(name, result.name());
                 if (result == FieldOutcome.CORRECTED && FieldExtractor.ISSUER.equals(name) && voterId != null) {
                     String recognised = suggestion.get(RECOGNISED) instanceof String text ? text : value;
-                    aliases.vote(voterId, SimilarityUtils.normalise(recognised), comparable(submitted.get(name)));
+                    aliases.vote(voterId, SimilarityUtils.normalise(recognised),
+                        SimilarityUtils.collapse(submitted.get(name)));
                 }
             }
         });
@@ -82,15 +79,10 @@ public class CorrectionRecorder {
     }
 
     private static FieldOutcome compare(String suggested, String submitted) {
-        if (comparable(submitted).isEmpty()) {
+        if (SimilarityUtils.collapse(submitted).isEmpty()) {
             return FieldOutcome.CLEARED;
         }
         return SimilarityUtils.same(suggested, submitted) ? FieldOutcome.ACCEPTED : FieldOutcome.CORRECTED;
-    }
-
-    private static String comparable(String text) {
-        return text == null ? ""
-            : SPACES.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).replaceAll(" ").strip();
     }
 
     /**

@@ -35,6 +35,18 @@ public final class SimilarityUtils {
     }
 
     /**
+     * The text in NFC with runs of white space collapsed to one space and the ends stripped; case, quotes and dashes
+     * stay as written.
+     *
+     * @param text the text, may be null
+     * @return the collapsed text, empty for null
+     */
+    public static String collapse(String text) {
+        return text == null ? ""
+            : SPACES.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).replaceAll(" ").strip();
+    }
+
+    /**
      * Whether a submitted value equals a read one after {@link #normalise(String)}: the comparison of the document
      * check (3.3) and of the recorded outcome (3.2).
      *
