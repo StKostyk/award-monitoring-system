@@ -99,7 +99,7 @@ if (-not $SkipGate) {
         git merge-base --is-ancestor HEAD $GateFrom
         if ($LASTEXITCODE) { throw "$GateFrom does not contain $branch; the gate run does not cover it." }
     }
-    if ($text -notmatch 'Backend:\s+(PASS|SKIPPED)' -or $text -match 'OCR:\s+FAIL' -or
+    if ($text -notmatch 'Backend:\s+(PASS|SKIPPED)' -or $text -match '(OCR|ML):\s+FAIL' -or
             $text -notmatch 'Frontend:.*lint PASS, tests PASS.*, prod build PASS') {
         throw "The last gate run did not pass:`n$text"
     }

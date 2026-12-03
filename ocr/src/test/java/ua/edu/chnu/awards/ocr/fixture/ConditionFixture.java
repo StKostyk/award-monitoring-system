@@ -14,6 +14,7 @@ import java.awt.image.Kernel;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Arrays;
 import java.util.Random;
 
 import javax.imageio.IIOImage;
@@ -121,6 +122,47 @@ public final class ConditionFixture {
                 .filter(photo, null);
         addNoise(blurred, random, 8);
         return blurred;
+    }
+
+    /**
+     * An out-of-focus scan (3.4.2): a box blur of 5 to 9 pixels at 300 DPI, applied twice, with scanner noise.
+     *
+     * @param page the page
+     * @param seed the seed of the blur radius and the noise
+     * @return the blurred scan
+     */
+    public static BufferedImage blurredScan(BufferedImage page, long seed) {
+        Random random = new Random(seed);
+        int size = 5 + 2 * random.nextInt(3);
+        float[] weights = new float[size * size];
+        Arrays.fill(weights, 1f / weights.length);
+        ConvolveOp blur = new ConvolveOp(new Kernel(size, size, weights), ConvolveOp.EDGE_NO_OP, null);
+        BufferedImage blurred = blur.filter(blur.filter(copy(page), null), null);
+        addNoise(blurred, random, 6);
+        return blurred;
+    }
+
+    /**
+     * A scan under uneven light (3.4.2): one side of the page darkened by up to two thirds towards a random corner.
+     *
+     * @param page the page
+     * @param seed the seed of the corner, the strength and the noise
+     * @return the unevenly lit scan
+     */
+    public static BufferedImage unevenLight(BufferedImage page, long seed) {
+        Random random = new Random(seed);
+        BufferedImage lit = copy(page);
+        int width = lit.getWidth();
+        int height = lit.getHeight();
+        Graphics2D g = lit.createGraphics();
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f + random.nextFloat() * 0.2f));
+        float x = random.nextBoolean() ? 0 : width;
+        float y = random.nextBoolean() ? 0 : height;
+        g.setPaint(new GradientPaint(x, y, new Color(30, 28, 25), width - x, height - y, new Color(255, 255, 255, 0)));
+        g.fillRect(0, 0, width, height);
+        g.dispose();
+        addNoise(lit, random, 8);
+        return lit;
     }
 
     /**

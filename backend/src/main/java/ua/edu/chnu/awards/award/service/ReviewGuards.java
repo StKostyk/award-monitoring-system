@@ -2,6 +2,7 @@ package ua.edu.chnu.awards.award.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,16 @@ public class ReviewGuards {
             .orElseThrow(() -> new AwardNotFoundException(awardId));
         requireOpen(request);
         return request;
+    }
+
+    /**
+     * Locks the request of an award for the rest of the transaction, open or decided.
+     *
+     * @param awardId the award
+     * @return the locked request, empty when the award has none
+     */
+    public Optional<AwardRequest> locked(long awardId) {
+        return requests.findByAwardIdForUpdate(awardId);
     }
 
     /**

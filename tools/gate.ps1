@@ -16,6 +16,8 @@
     coverage check follows; the summary names the class as flaky. The OCR engine project (ocr/, ADR-025) gets its
     static checks with -StaticOnly and its verify (unit tests, the IT against the built image, coverage) in the full
     run, both only when ocr/ changed since develop or with -Full; its result is the OCR line of the summary.
+    When ml/ changed since develop (or with -Full), its pytest suite runs in both modes (ML line, build/gate-ml.log);
+    any file in build/ml other than the synthetic set and real-summary.md fails the gate.
     When infra/backup/ or docker-compose.prod.yml changed since develop, infra/backup/test.sh runs last (it needs
     the development postgres and minio containers; output in build/gate-backup.log).
     With less than -MinFreeGb of free memory after the static checks the run switches to -Sequential by itself;
@@ -203,6 +205,40 @@ if ($StaticOnly -and $ocrChanged) {
         Exit-Gate 1
     }
     $log = $verifyLog
+}
+
+# The dataset tools of the recognition models (ml/, Feature 3.4): pytest when ml/ changed since develop or with
+# -Full; build/ml may hold only the synthetic set and the counts-only summary of the real set (3.4.2, AC-2.4)
+$ml = 'SKIPPED (no ml/ changes since develop; -Full runs it)'
+$mlOk = $true
+$mlChanged = $Full -or [bool](@(git -C $root diff --name-only develop -- ml) + @(git -C $root status --porcelain -- ml) |
+    Where-Object { $_ })
+$mlAllowed = '^(synthetic-(readings|rows)\.jsonl|synthetic\.csv|real-summary\.md|dataset-(ocr|rows)\.log)$'
+$mlStray = @(Get-ChildItem (Join-Path $root 'build\ml') -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notmatch $mlAllowed })
+if ($mlStray.Count -gt 0) {
+    $mlOk = $false
+    $ml = "FAIL ($($mlStray.Count) unexpected files in build/ml; real data stays in the private directory)"
+} elseif ($mlChanged) {
+    $mlStart = Get-Date
+    Write-Host "$(Get-Date -Format 'HH:mm:ss') ml pytest..." -NoNewline
+    $mlLog = Join-Path $logDir 'gate-ml.log'
+    if (Get-Command python -ErrorAction SilentlyContinue) {
+        & python -m pytest (Join-Path $root 'ml\tests') -q -p no:cacheprovider *> $mlLog
+        $mlOk = $LASTEXITCODE -eq 0
+    } else {
+        Set-Content -Path $mlLog -Value 'python is not on PATH; ml/ needs Python 3.12 or later with ml/requirements.txt'
+        $mlOk = $false
+    }
+    $mlPassed = Select-String -Path $mlLog -Pattern '(\d+) passed' | Select-Object -Last 1
+    $mlCount = if ($mlPassed) { $mlPassed.Matches[0].Groups[1].Value } else { '0' }
+    $ml = if ($mlOk) { "PASS ($mlCount tests)" } else { 'FAIL (build/gate-ml.log)' }
+    Write-Host " $(if ($mlOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $mlStart))"
+}
+if (-not $mlOk) {
+    Write-Host "ML: $ml"
+    if (Test-Path (Join-Path $logDir 'gate-ml.log')) { Get-Content (Join-Path $logDir 'gate-ml.log') -Tail 15 }
+    if ($StaticOnly) { Exit-Gate 1 }
 }
 
 $frontendChecks = {
@@ -463,7 +499,7 @@ if ($backupChanged | Where-Object { $_ }) {
     Write-Host " $(if ($backupOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $backupStart))"
 }
 
-$passed = $backendOk -and $ocrOk -and $frontendOk -and $backupOk
+$passed = $backendOk -and $ocrOk -and $mlOk -and $frontendOk -and $backupOk
 $interruption = if (-not $passed) { Get-InterruptionReason }
 if ($interruption) { $backendStatus = "INVALID ($interruption; run the gate again)" }
 
@@ -478,6 +514,7 @@ Coverage: $coverage
 Static:   checkstyle=0, pmd=0, spotbugs=0
 Backend:  $backendStatus
 OCR:      $ocr
+ML:       $ml
 Frontend: $frontend
 Backup:   $backup
 "@
