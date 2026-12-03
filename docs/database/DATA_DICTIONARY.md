@@ -632,7 +632,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 
 **Business Rules**:
 - One vote per owner and recognised text (`uk_ocr_alias_votes_field_recognised_user`); a newer correction replaces the value and `created_at` (`insert ... on conflict do update`), the latest wins
-- A later reading applies the owner's own vote at once; another owner's value applies once at least two owners voted for it (the value with most owners, then the newest) and only when it names a known issuer (`ocr/issuers.txt` or an active unit), suggested by the canonical name. The suggestion then has rule certainty 1.0
+- A later reading applies the owner's own vote once at least two owners voted for its value (3.4.7; until then the reading stays as read); another owner's value applies once at least two owners voted for it (the value with most owners, then the newest) and only when it names a known issuer (`ocr/issuers.txt` or an active unit), suggested by the canonical name. The suggestion then has rule certainty 1.0
 - `recognised` is the stored suggestion (the canonical name of a known issuer, the header line as read otherwise) after `SimilarityUtils.normalise` (NFC, lower case, one apostrophe, no quotes, single spaces); when a learned alias produced the suggestion, the suggestion it replaced (`recognised` in the stored field), so a correction of the alias replaces that vote (3.2.7)
 - `value` is the submitted awarding organisation in NFC with single spaces (V058 normalised the earlier rows); only the first uploaded certificate of an award with an issuer suggestion votes
 - Only the awarding organisation is voted on; titles, dates and names never are
@@ -656,11 +656,12 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 
 ### 2.6 Entity: `ocr_field_reviews`
 
-**Description**: Reviewer marks on the fields a certificate or diploma read (V060, 3.3.4). A reviewer who may decide the open request flags the fields read wrong in the review pane; an approval with `verified: true` adds an unflagged row for every other read field. The rows are the labels of the field model and the threshold guarantee of Feature 3.4.
+**Description**: Reviewer marks on the fields a certificate or diploma read (V060, 3.3.4). A reviewer who may decide the open request flags the fields read wrong in the review pane; an approval with `verified: true` that completes the award adds an unflagged row for every other field the pane showed. The rows are the labels of the field model and the threshold guarantee of Feature 3.4.
 
 **Business Rules**:
 - One row per document and field (`uk_ocr_field_reviews_document_field`); `PUT /documents/{id}/field-flags` replaces the flagged rows of the document: named fields are flagged with the confidence of their reading (`insert ... on conflict do update`, the last reviewer and time kept), flagged rows of fields no longer named are deleted
-- A verified approval (single or batch) inserts unflagged rows for read fields without a row (`on conflict do nothing`), so a flag stays a flag; the document's `processing_status` becomes `VERIFIED` in the same transaction
+- A verified approval (single or batch) that completes the award inserts unflagged rows for the fields the pane showed (title, issuer and date of the document the check names for each) without a row (`on conflict do nothing`), so a flag stays a flag; the document's `processing_status` becomes `VERIFIED` in the same transaction; an approval that passes the request on writes nothing (3.4.7)
+- A new reading attempt of a document deletes its rows, so marks never apply to a newer reading (3.4.7)
 - `confidence` is the value the pane showed: the reading confidence until 3.4.4, the calibrated probability after it
 - No content: the field key, the confidence and the flag only; never the read or submitted value
 - Not audited (no trigger): the decision that verifies is audited

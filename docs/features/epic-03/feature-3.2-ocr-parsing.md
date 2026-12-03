@@ -191,9 +191,10 @@ Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
 - **AC-5.2** (Votes) Given a `CORRECTED` awarding organisation, then a row in `ocr_alias_votes` links the
   normalised recognised text to the submitted value for that owner; one vote per owner and recognised text, the
   latest wins.
-- **AC-5.3** (Alias applied) Given votes, when a later certificate yields the same recognised text, then the owner's
-  own vote applies at once and another owner's value applies when at least two owners voted for it and it names a
-  known issuer (listed body or university unit, suggested by its canonical name); the suggestion then has rule
+- **AC-5.3** (Alias applied) Given votes, when a later certificate yields the same recognised text, then a value
+  applies only once at least two owners voted for it (3.4.7): the owner's own vote then applies as voted, and
+  another owner's value applies when it names a
+  known issuer; an owner whose own vote has no second owner keeps the reading as read (listed body or university unit, suggested by its canonical name); the suggestion then has rule
   certainty 1.0. Free text voted by others never reaches a third owner (security review of 3.2.5).
 - **AC-5.4** (Personal data) Given an owner with votes, then the export lists them and erasure of the account
   deletes them; titles, dates and names are never voted on.
@@ -243,7 +244,7 @@ is stored as typed.
 | Date in the future or a year like 2204 from OCR noise | not suggested | 3.2 |
 | Reader of the award but not the owner (reviewer) | sees status and fields, never the text | 2.7, 2.8 |
 | `app.ocr.enabled` false on a server without the container | every upload `SKIPPED`, form never polls | 2.3 |
-| One owner votes a wrong alias | applies to that owner only until a second owner agrees | 5.3 |
+| One owner votes a wrong alias | applies to no one until a second owner agrees (3.4.7) | 5.3 |
 
 ## 6. Dependencies
 
@@ -384,7 +385,8 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
    a new draft. Expected: at least one field «Перевірте» highlighted, the summary names it;
    status `MANUAL_REVIEW` when that field is below 0.7. (AC-4.2, AC-3.4)
 7. On the draft of step 4 change the issuer, save, submit. Expected: `outcome` with `CORRECTED` for the issuer;
-   one `ocr_alias_votes` row. A new draft with the same certificate suggests the corrected issuer. (AC-5.1-5.3)
+   one `ocr_alias_votes` row. A new draft with the same certificate still suggests the issuer as read; after a
+   second owner submits the same correction, a new draft suggests the corrected issuer (3.4.7). (AC-5.1-5.3)
 8. `docker stop award-ocr`, upload a certificate on a new draft. Expected: upload 201 at once, form says «Не
    вдалося розпізнати документ…» after 90 s; `/actuator/health` `ocr` DEGRADED, app UP; `docker start award-ocr`;
    after the retry the status is `COMPLETED`; reopening the form after a save fills nothing. (AC-2.4, AC-2.9,
@@ -422,8 +424,8 @@ text PDF, scanned PDF); Chrome at `http://localhost`. For step 8 the retry setti
   `select recognised, value from ocr_alias_votes order by created_at desc limit 2` shows no vote for the second
   certificate. (AC-7.2)
 - D10 (validation) Repeat step 7 on a third draft with the same scan and correct the suggested alias to another
-  issuer, as the same owner (a vote applies to its owner until two owners agree). Expected: a fourth draft suggests
-  the latest issuer. (AC-7.1)
+  issuer, as the same owner. Expected: a fourth draft suggests the issuer as read until a second owner votes the
+  latest issuer, then that one (3.4.7). (AC-7.1)
 - D11 (validation) Stop Redis (`docker stop award-redis`) while the form polls. Expected: within 90 s the
   form either fills (reading and polling do not use Redis) or ends with the failure notice, nothing hangs;
   `/actuator/health` `DOWN` while Redis is stopped; after `docker start award-redis` a reopened unsaved draft fills.

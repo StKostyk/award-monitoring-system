@@ -120,6 +120,15 @@ def test_ac24_real_csv_stays_in_the_private_dir_with_person_and_numbers(private_
     assert {r["issuerGroup"] for r in written} == {"ministry"}
 
 
+def test_ac24_entries_that_are_not_documents_are_ignored(private_dir, tmp_path):
+    truth = json.loads((private_dir / "truth.json").read_text(encoding="utf-8"))
+    truth["_note"] = "free text"
+    (private_dir / "truth.json").write_text(json.dumps(truth, ensure_ascii=False), encoding="utf-8")
+    summary = tmp_path / "build" / "real-summary.md"
+    dataset.private(private_dir, summary, FORMS)
+    assert "2 labelled, 1 unreadable" in summary.read_text(encoding="utf-8")
+
+
 def test_ac24_summary_holds_counts_only(private_dir, tmp_path):
     summary = tmp_path / "build" / "real-summary.md"
     dataset.private(private_dir, summary, FORMS)

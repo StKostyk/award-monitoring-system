@@ -91,9 +91,10 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.5 | Document check threshold with an error guarantee | 5 | 13 | SCRUM-217 | [#596](https://github.com/StKostyk/award-monitoring-system/issues/596) |
 | 3.4.1 | Reading features in the engine answer and the stored reading | 5 | ✅ Done | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
 | 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | 👀 In review (13) | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |
-| 3.4.3 | Model study: wrong-field prediction and calibration | 5 | 👀 In review (13) | SCRUM-220 | [#603](https://github.com/StKostyk/award-monitoring-system/issues/603) |
+| 3.4.3 | Model study: wrong-field prediction and calibration | 5 | ✅ Done | SCRUM-220 | [#603](https://github.com/StKostyk/award-monitoring-system/issues/603) |
 | 3.4.4 | Calibrated field probability in the document check | 5 | 13 | SCRUM-221 | [#604](https://github.com/StKostyk/award-monitoring-system/issues/604) |
 | 3.4.6 | Probabilistic duplicate detection | 5 | 13 | SCRUM-222 | [#605](https://github.com/StKostyk/award-monitoring-system/issues/605) |
+| 3.4.7 | Review labels: final approval, shown fields, marks reset, alias votes | 3 | 👀 In review (13) | SCRUM-225 | [#623](https://github.com/StKostyk/award-monitoring-system/issues/623) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).

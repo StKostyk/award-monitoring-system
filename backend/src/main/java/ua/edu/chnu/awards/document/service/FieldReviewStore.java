@@ -52,6 +52,8 @@ public class FieldReviewStore {
         on conflict (document_id, field) do nothing
         """;
 
+    private static final String CLEAR = "delete from ocr_field_reviews where document_id = :documentId";
+
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
 
@@ -93,10 +95,19 @@ public class FieldReviewStore {
     }
 
     /**
-     * Adds an unflagged row for every read field of a document that has no row yet.
+     * Removes every mark of a document, so marks never apply to a newer reading.
+     *
+     * @param documentId the document being read again
+     */
+    public void clear(long documentId) {
+        jdbc.update(CLEAR, Map.of(DOCUMENT_ID, documentId));
+    }
+
+    /**
+     * Adds an unflagged row for every named field of a document that has no row yet.
      *
      * @param documentId the document
-     * @param fields     field key to the confidence of its reading
+     * @param fields     field key to the confidence of its reading, as the review pane showed it
      * @param reviewerId the reviewer who approved
      */
     public void confirm(long documentId, Map<String, BigDecimal> fields, long reviewerId) {

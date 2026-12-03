@@ -135,9 +135,11 @@ the readings are, so a no-go in 3.3.1 does not stop the feature.
   `request-closed` when no request is open at the caller's level, 409 `request-claimed` when a colleague holds
   the request, 422 `validation-failed` for a field the document
   did not read.
-- **AC-4.5** (Verified) Given an approval with `verified: true` (single or batch), then in the same transaction
-  every `COMPLETED` or `MANUAL_REVIEW` certificate and diploma of the award becomes `VERIFIED` and every read field
-  without a row gets an unflagged `ocr_field_reviews` row; an approval without `verified` changes neither.
+- **AC-4.5** (Verified) Given an approval with `verified: true` (single or batch) that completes the award, then in
+  the same transaction every `COMPLETED` or `MANUAL_REVIEW` certificate and diploma of the award becomes `VERIFIED`
+  and every field the review pane shows (title, issuer, date of the document the check names) without a row gets an
+  unflagged `ocr_field_reviews` row; an approval without `verified`, or one that passes the request to a higher
+  level, changes neither (3.4.7).
 - **AC-4.6** (Privacy) `ocr_field_reviews` holds no content (field name, confidence, flag); rows go with the
   document (cascade), the reviewer becomes null when the account is erased; the caller's own marks are in `GET
   /users/me/export` (format 1.11, `ocr_field_reviews {field, flagged, reviewed_at}`).
@@ -327,7 +329,8 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
 6. On B mark the title «Розпізнано неправильно», then unmark, then mark again; psql `ocr_field_reviews` for B's
    document. Expected: one flagged row for `titleUk`. (AC-4.4)
 7. Filter «Збігається з документом», «Вибрати всі на сторінці», «Затвердити (N)» with «Документи перевірено».
-   Expected: all `DONE`; A's document `VERIFIED`, unflagged rows for its read fields. (AC-5.1, AC-5.3, AC-4.5)
+   Expected: all `DONE`; A's document `VERIFIED`, unflagged rows for the fields the pane showed (title, issuer,
+   date). (AC-5.1, AC-5.3, AC-4.5)
 8. `GET /users/me/export` as `secretary.fmi`. Expected: format 1.11 with its `ocr_field_reviews`. (AC-4.6)
 9. ~~Per-field thresholds (3.3.6)~~: moved to the manual scenario of Feature 3.4 (story 3.4.5); skipped here.
 10. 500 open requests seeded with psql (`generate_series` copies of award A, as the IT does) and `order=check`:

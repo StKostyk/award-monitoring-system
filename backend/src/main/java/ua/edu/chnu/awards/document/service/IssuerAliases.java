@@ -10,8 +10,9 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Issuer names learned from corrections (AC-5.2, AC-5.3): an owner's own vote applies at once, another owner's
- * value once at least two owners voted for it (the caller accepts that value only when it names a known issuer).
+ * Issuer names learned from corrections (AC-5.2, AC-5.3): a value applies once at least two owners voted for it;
+ * an owner's own vote wins over another value and, until a second owner backs it, keeps the reading as read
+ * (the caller accepts another owner's value only when it names a known issuer).
  */
 @Component
 @RequiredArgsConstructor
@@ -23,8 +24,12 @@ public class IssuerAliases {
     public static final int SHARED_VOTES = 2;
 
     private static final String OWN = """
-        select value from ocr_alias_votes
-         where field = :field and recognised = :recognised and user_id = :userId
+        select own.value,
+               (select count(distinct votes.user_id) from ocr_alias_votes votes
+                 where votes.field = own.field and votes.recognised = own.recognised
+                   and votes.value = own.value) >= :votes as backed
+          from ocr_alias_votes own
+         where own.field = :field and own.recognised = :recognised and own.user_id = :userId
         """;
     private static final String SHARED = """
         select value from ocr_alias_votes
@@ -48,14 +53,16 @@ public class IssuerAliases {
      *
      * @param ownerId    the owner of the award being read
      * @param recognised the suggestion as read, normalised with {@link SimilarityUtils#normalise(String)}
-     * @return the owner's own vote, else the value most owners voted for when at least two did
+     * @return the owner's own vote when at least two owners cast it, nothing when the owner voted for a value
+     *         fewer owners back, else the value most owners voted for when at least two did
      */
     public Optional<Alias> lookup(long ownerId, String recognised) {
         Map<String, Object> params = Map.of("field", FIELD, "recognised", recognised, "userId", ownerId,
             "votes", SHARED_VOTES);
-        List<String> own = jdbc.queryForList(OWN, params, String.class);
+        List<Alias> own = jdbc.query(OWN, params, (row, number) ->
+            row.getBoolean("backed") ? new Alias(row.getString("value"), true) : null);
         if (!own.isEmpty()) {
-            return Optional.of(new Alias(own.getFirst(), true));
+            return Optional.ofNullable(own.getFirst());
         }
         return jdbc.queryForList(SHARED, params, String.class).stream().findFirst()
             .map(value -> new Alias(value, false));

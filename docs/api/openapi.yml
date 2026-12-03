@@ -1448,9 +1448,10 @@ paths:
         way (comment optional; 409 `no-higher-level` at the rector, 409 `escalation-not-upward` when the caller
         already reviews at the next level, e.g. a dean on a secretary-level request). `RETURN` gives the award back as a draft
         (request `RETURNED`, no reviewer, no deadline); `REJECT` ends it (`rejectionReason`); both need a comment.
-        `verified: true` on an approval sets the award's verification badge and needs at least one document; the
-        award's read certificates and diplomas (`COMPLETED`, `MANUAL_REVIEW`) become `VERIFIED` and every read field
-        without a reviewer mark gets an unflagged `ocr_field_reviews` row (3.3.4). A
+        `verified: true` needs at least one document; on an approval that completes the award it sets the award's
+        verification badge, the award's read certificates and diplomas (`COMPLETED`, `MANUAL_REVIEW`) become
+        `VERIFIED` and every field the document check shows without a reviewer mark gets an unflagged
+        `ocr_field_reviews` row (3.3.4, 3.4.7); an approval that passes the request on ignores it. A
         decision on an unclaimed request claims it in the same transaction. Every decision writes a
         `review_decisions` row at the deciding level (with `delegator_id` under a delegated role), an award version
         `DECIDED` when the award's status changes, an audit row `REVIEW_DECISION`, and after the commit one e-mail
@@ -1858,7 +1859,7 @@ paths:
         A reviewer who may decide the award's open request at its level names the fields of this document that
         were read wrong; the set replaces the flagged marks on the document (one row per document and field, the
         last reviewer kept; unflagged rows of a verified approval stay unless named). An empty list removes every
-        flag. The marks are the labels of the field model and the threshold guarantee (Feature 3.4). Answers 403
+        flag. A new reading of the document removes all its marks. The marks are the labels of the field model and the threshold guarantee (Feature 3.4). Answers 403
         to a reader who may not review the award (`award:read:own`, story 3.3.4).
       security:
         - bearerAuth: []
