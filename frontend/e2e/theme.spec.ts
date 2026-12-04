@@ -14,6 +14,7 @@ import {
   signedInAs,
   signIn,
   signInAsSeed,
+  sql,
   toggleLanguage,
 } from './helpers';
 import { GDPR_ROUTES, RECTOR_ROUTES, RoleRoutes, deanRoutes, openRoute } from './routes';
@@ -21,6 +22,8 @@ import { GDPR_ROUTES, RECTOR_ROUTES, RoleRoutes, deanRoutes, openRoute } from '.
 const { employee } = SEED;
 const phoneWidth = 400;
 const phoneHeight = 800;
+/** Drafts that make the award list of the seed employee longer than three phone screens, whatever ran before. */
+const SCROLL_AWARDS = 20;
 const neutralBrand = {
   id: 'neutral',
   name: { uk: 'Облік нагород', en: 'Award Registry' },
@@ -280,6 +283,15 @@ test.describe('brand theme', () => {
   });
 
   test('ac5 opens the menu as a drawer on a phone', async ({ page }) => {
+    sql(
+      `insert into awards (user_id, organization_id, title, title_uk, status, category_id, awarding_organization,
+                           award_date, visibility)
+       select u.user_id, u.organization_id, 'Scroll certificate ' || n, 'Грамота для прокрутки ' || n, 'DRAFT',
+              13, 'ЧНУ', date '2020-01-01' + n, 'PRIVATE'
+       from users u cross join generate_series(1, ${SCROLL_AWARDS}) n
+       where u.email_address = '${employee}' and not exists (
+         select 1 from awards a where a.user_id = u.user_id and a.title_uk = 'Грамота для прокрутки ' || n)`,
+    );
     await page.setViewportSize({ width: phoneWidth, height: phoneHeight });
     await signIn(page, employee, DEMO_PASSWORD);
     await expect(page.getByTestId('nav-toggle')).toBeVisible();

@@ -122,6 +122,7 @@ test.describe('approval delegation', () => {
     await expect(page.getByTestId('revoke-delegation-text')).toContainText('Декан');
     await page.getByTestId('revoke-delegation-cancel').click();
 
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row).toBeVisible();
 
     await row.getByTestId('revoke-delegation').click();

@@ -31,6 +31,7 @@
     <failsafe.excludes>**/OcrBenchIT.java</failsafe.excludes>
     <ocr.bench.preprocess>off</ocr.bench.preprocess>
     <ocr.image>award-ocr:test</ocr.image>
+    <ocr.prebuilt>false</ocr.prebuilt>
     <surefireArgLine/>
     <failsafeArgLine/>
   </properties>
@@ -133,6 +134,7 @@
           </excludes>
           <systemPropertyVariables>
             <ocr.image>${ocr.image}</ocr.image>
+            <ocr.prebuilt>${ocr.prebuilt}</ocr.prebuilt>
             <api.version>1.44</api.version>
             <ocr.context>${project.basedir}</ocr.context>
             <ocr.bench.out>${project.basedir}/../build</ocr.bench.out>

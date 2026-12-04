@@ -9,7 +9,7 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, 'feature/**', 'chore/**' ]
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
@@ -20,17 +20,27 @@ on:
         default: ''
         type: string
 
+# A newer push to a working branch cancels its older run; every run of main and develop completes
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') && github.run_id || 'latest' }}
+  cancel-in-progress: true
+
 env:
   JAVA_VERSION: '21'
   NODE_VERSION: '20'
   REGISTRY: ghcr.io
+  # Maven Central answers bursts of parallel jobs with 429: retry with a pause, quiet transfer logs
+  MAVEN_ARGS: >-
+    -B -ntp
+    -Daether.transport.http.retryHandler.count=6
+    -Daether.transport.http.retryHandler.interval=10000
 
 jobs:
   # ===========================================================================
-  # Backend Build & Test
+  # Backend unit tests and static checks (Checkstyle, PMD, SpotBugs); the coverage gate runs in backend-coverage
   # ===========================================================================
-  backend-build:
-    name: Backend Build & Test
+  backend-unit:
+    name: Backend Unit Tests & Static Checks
     runs-on: ubuntu-latest
     # A dispatch with image_tag only deploys
     if: inputs.image_tag == ''
@@ -42,31 +52,151 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # Full history for SonarQube blame information
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
-          cache: 'maven'
 
-      - name: Build, test and check quality gates
-        run: mvn clean verify -B
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-backend-unit-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-backend-unit-
+
+      - name: Unit tests and static checks
+        run: mvn clean verify -DskipITs -Djacoco.haltOnFailure=false
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: backend-test-results
-          path: |
-            backend/target/surefire-reports/
-            backend/target/failsafe-reports/
+          name: backend-unit-results
+          path: backend/target/surefire-reports/
           retention-days: 7
+
+      - name: Upload coverage data and classes
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-exec-unit
+          path: |
+            backend/target/jacoco-ut.exec
+            backend/target/classes/
+          retention-days: 1
+
+  # ===========================================================================
+  # Backend integration and functional tests (Testcontainers), split by class over parallel shards
+  # ===========================================================================
+  backend-it:
+    name: Backend Integration Tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    if: inputs.image_tag == ''
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-backend-it-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-backend-it-
+
+      - name: Integration tests of shard ${{ matrix.shard }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 3
+        run: |
+          mapfile -t classes < <(find src/test/java \( -name '*IT.java' -o -name '*FT.java' \) \
+            -exec basename {} .java \; | sort)
+          selected=()
+          for i in "${!classes[@]}"; do
+            if (( i % SHARDS == SHARD - 1 )); then
+              selected+=("${classes[$i]}")
+            fi
+          done
+          echo "Shard ${SHARD}/${SHARDS}: ${#selected[@]} of ${#classes[@]} classes"
+          mvn clean verify -Dtest=NoUnit -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dit.test="$(IFS=,; echo "${selected[*]}")" \
+            -Dcheckstyle.skip -Dpmd.skip -Dspotbugs.skip -Djacoco.haltOnFailure=false
+          mv target/jacoco-it.exec "target/jacoco-it-${SHARD}.exec"
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-it-results-${{ matrix.shard }}
+          path: backend/target/failsafe-reports/
+          retention-days: 7
+
+      - name: Upload coverage data
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-exec-it-${{ matrix.shard }}
+          path: backend/target/jacoco-it-${{ matrix.shard }}.exec
+          retention-days: 1
+
+  # ===========================================================================
+  # Backend coverage gate: JaCoCo merge of the unit and all integration shards, report and the 85 % check
+  # ===========================================================================
+  backend-coverage:
+    name: Backend Coverage Gate
+    runs-on: ubuntu-latest
+    needs: [backend-unit, backend-it]
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-backend-coverage-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-backend-coverage-
+
+      - name: Download coverage data and classes
+        uses: actions/download-artifact@v4
+        with:
+          pattern: backend-exec-*
+          path: backend/target/
+          merge-multiple: true
+
+      - name: Merge, report and check coverage
+        run: |
+          ls target/*.exec
+          mvn jacoco:merge@merge jacoco:report@report jacoco:check@check
 
       - name: Upload coverage reports
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: backend-coverage-report
           path: backend/target/site/jacoco/
@@ -93,10 +223,48 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
-          cache: 'maven'
+
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-ocr-${{ hashFiles('ocr/pom.xml') }}
+          restore-keys: maven-ocr-
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # The ITs start this image (-Docr.prebuilt); the layer cache keeps Maven Central out of most builds and a
+      # failed build (Central answering 429) is tried once more
+      - name: Build the engine image for the integration tests
+        id: image
+        continue-on-error: true
+        uses: docker/build-push-action@v5
+        with:
+          context: ./ocr
+          file: ./ocr/Dockerfile
+          load: true
+          tags: award-ocr:test
+          cache-from: |
+            type=gha,scope=ocr
+            type=gha,scope=ocr-ci
+          cache-to: type=gha,mode=max,scope=ocr-ci
+
+      - name: Build the engine image again after a failed attempt
+        if: steps.image.outcome == 'failure'
+        uses: docker/build-push-action@v5
+        with:
+          context: ./ocr
+          file: ./ocr/Dockerfile
+          load: true
+          tags: award-ocr:test
+          cache-from: |
+            type=gha,scope=ocr
+            type=gha,scope=ocr-ci
+          cache-to: type=gha,mode=max,scope=ocr-ci
 
       - name: Build, test and check quality gates
-        run: mvn clean verify -B
+        run: mvn clean verify -Docr.prebuilt=true
 
       - name: Upload test results
         uses: actions/upload-artifact@v4
@@ -168,14 +336,20 @@ jobs:
           retention-days: 7
 
   # ===========================================================================
-  # End-to-End Tests (Playwright against the backend on the local profile)
+  # End-to-End Tests (Playwright against the backend on the local profile): four Chromium shards and one job for
+  # the accessibility sweep (@a11y, a fifth of the test time) and the phone profiles (@phone, the only WebKit
+  # user), each with a stack of its own
   # ===========================================================================
   e2e:
-    name: Playwright E2E
+    name: Playwright E2E (${{ matrix.shard }})
     runs-on: ubuntu-latest
     # A dispatch with image_tag only deploys
     if: inputs.image_tag == ''
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4', 'a11y-phone']
     env:
       CI: true
       AUTH_RATE_LIMIT_PER_MINUTE: '1000'
@@ -191,7 +365,13 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
-          cache: 'maven'
+
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-e2e-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-e2e-
 
       - name: Set up Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
@@ -199,6 +379,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
+
+      - name: Cache the Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Start PostgreSQL, Redis, Mailpit, MinIO and ClamAV
         run: docker compose up -d --wait postgres redis mailpit minio clamav
@@ -215,7 +401,7 @@ jobs:
         working-directory: backend
         run: |
           mkdir -p ../build
-          nohup mvn -B spring-boot:run -Dspring-boot.run.profiles=local > ../build/e2e-backend.log 2>&1 &
+          nohup mvn spring-boot:run -Dspring-boot.run.profiles=local > ../build/e2e-backend.log 2>&1 &
           for _ in $(seq 1 60); do
             if curl -fs http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
               exit 0
@@ -225,25 +411,90 @@ jobs:
           tail -n 100 ../build/e2e-backend.log
           exit 1
 
+      # A slow apt mirror once held this step for over 20 minutes: each attempt is capped and tried again
       - name: Install dependencies and the Playwright browsers
         working-directory: frontend
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           npm ci
-          npx playwright install --with-deps chromium webkit
+          browsers=chromium
+          if [ "$SHARD" = a11y-phone ]; then browsers='chromium webkit'; fi
+          for attempt in 1 2 3; do
+            timeout 420 npx playwright install --with-deps $browsers && exit 0
+            echo "Browser install attempt $attempt failed"
+          done
+          exit 1
 
-      - name: Run Playwright
+      - name: Run Playwright ${{ matrix.shard }}
         working-directory: frontend
-        run: npx playwright test
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = a11y-phone ]; then
+            npx playwright test --grep '@a11y|@phone'
+          else
+            npx playwright test --grep-invert '@a11y|@phone' --shard="$SHARD"
+          fi
 
-      - name: Upload Playwright report and traces
+      - name: Upload the blob report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ strategy.job-index }}
+          path: frontend/blob-report/
+          retention-days: 1
+
+      - name: Upload the backend log
         uses: actions/upload-artifact@v4
         if: failure()
         with:
+          name: e2e-backend-log-${{ strategy.job-index }}
+          path: build/e2e-backend.log
+          retention-days: 7
+
+  # ===========================================================================
+  # One HTML report (with traces) from the blob reports of all e2e shards, kept when a shard failed
+  # ===========================================================================
+  e2e-report:
+    name: Playwright Report
+    runs-on: ubuntu-latest
+    needs: [e2e]
+    if: ${{ !cancelled() && inputs.image_tag == '' }}
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the blob reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: blob-report-*
+          path: frontend/all-blob-reports
+          merge-multiple: true
+
+      - name: Merge into one HTML report
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+
+      - name: Upload Playwright report and traces
+        uses: actions/upload-artifact@v4
+        if: needs.e2e.result == 'failure'
+        with:
           name: playwright-report
-          path: |
-            frontend/playwright-report/
-            frontend/test-results/
-            build/e2e-backend.log
+          path: frontend/playwright-report/
           retention-days: 7
 
   # ===========================================================================
@@ -252,7 +503,7 @@ jobs:
   code-quality:
     name: Code Quality Analysis
     runs-on: ubuntu-latest
-    needs: [backend-build]
+    needs: [backend-coverage]
     defaults:
       run:
         working-directory: backend
@@ -268,7 +519,13 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
-          cache: 'maven'
+
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-quality-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-quality-
 
       - name: Download coverage reports
         uses: actions/download-artifact@v4
@@ -327,7 +584,7 @@ jobs:
   security-scan:
     name: Security Scanning
     runs-on: ubuntu-latest
-    needs: [backend-build]
+    needs: [backend-unit]
     permissions:
       contents: read
       security-events: write
@@ -345,7 +602,13 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
-          cache: 'maven'
+
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-security-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: maven-security-
 
       - name: OWASP Dependency Check
         run: mvn dependency-check:check -B
@@ -385,7 +648,7 @@ jobs:
   docker-build:
     name: Docker Build and Push
     runs-on: ubuntu-latest
-    needs: [backend-build, ocr-build, frontend-build, e2e, code-quality]
+    needs: [backend-unit, backend-it, backend-coverage, ocr-build, frontend-build, e2e, code-quality]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     permissions:
       contents: read

@@ -12,10 +12,12 @@ import java.util.Map;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.ImageFromDockerfile;
+import org.testcontainers.utility.DockerImageName;
 
 /**
  * Starts the engine image built from {@code ocr/Dockerfile} with the limits of the Compose service: non-root,
- * read-only root filesystem, {@code /tmp} as tmpfs, 1 CPU and 768 MB.
+ * read-only root filesystem, {@code /tmp} as tmpfs, 1 CPU and 768 MB. With {@code -Docr.prebuilt=true} the image
+ * named by {@code ocr.image} is taken as built beforehand, e.g. by an earlier CI step.
  */
 public final class OcrContainerFixture {
 
@@ -45,12 +47,18 @@ public final class OcrContainerFixture {
      */
     @SuppressWarnings("resource")
     public static GenericContainer<?> engine(Map<String, String> env) {
-        Path context = Path.of(System.getProperty("ocr.context", "."));
-        ImageFromDockerfile image = new ImageFromDockerfile(System.getProperty("ocr.image", "award-ocr:test"), false)
-                .withFileFromPath("Dockerfile", context.resolve("Dockerfile"))
-                .withFileFromPath("pom.xml", context.resolve("pom.xml"))
-                .withFileFromPath("src/main", context.resolve("src/main"));
-        return new GenericContainer<>(image)
+        String name = System.getProperty("ocr.image", "award-ocr:test");
+        GenericContainer<?> container;
+        if (Boolean.getBoolean("ocr.prebuilt")) {
+            container = new GenericContainer<>(DockerImageName.parse(name));
+        } else {
+            Path context = Path.of(System.getProperty("ocr.context", "."));
+            container = new GenericContainer<>(new ImageFromDockerfile(name, false)
+                    .withFileFromPath("Dockerfile", context.resolve("Dockerfile"))
+                    .withFileFromPath("pom.xml", context.resolve("pom.xml"))
+                    .withFileFromPath("src/main", context.resolve("src/main")));
+        }
+        return container
                 .withExposedPorts(PORT)
                 .withEnv(env)
                 .withTmpFs(Map.of("/tmp", "rw,size=256m"))
