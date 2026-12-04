@@ -134,7 +134,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   ratios c_miss / c_review of 5, 10 and 20, the Bayes threshold τ* = c_review / (c_review + c_miss) on the calibrated
   probability of a wrong field, and its observed cost against the 0.7 rule.
 - **AC-3.6** (Choice and export) Then the model with the lowest grouped Brier score is chosen, the simpler one when
-  the bootstrap intervals overlap, refit on all data and written to `backend/src/main/resources/ocr/field-model.json`
+  the bootstrap intervals overlap, refit on all rows of the main scheme (the real set when there is one, since the
+  synthetic rows lower the real-set score; 3.4.8) and written to `backend/src/main/resources/ocr/field-model.json`
   (`version`, `trainedAt`, `family`, feature list, coefficients or trees, calibration map, a fallback calibration
   of the raw confidence for readings without features, the aggregate counts of 3.4.5 and the metrics summary); no
   row, id or text of the real set is in it, and tree leaves hold at least 20 rows.
@@ -261,6 +262,11 @@ Proposed deviations:
   directory outside the repository with one subdirectory per person; only aggregates reach the repository. The
   shipped model holds coefficients or trees with at least 20 rows per leaf, which carry no single document.
   This is not university data, so the research authorisation of the open item does not apply to it.
+  As built (3.4.8, 2026-12-04): nine persons instead of five; 220 files answered (215 labelled, 5 unreadable)
+  against the target of 300 to 400; 186 documents of eight persons give 303 field rows (the ninth person's files
+  are HEIC or scanned PDFs the engine refuses); the two largest persons hold 81 % of the rows, above the 40 %
+  bound, so the leave-one-person-out intervals are wide; 19 of the 215 labelled documents (9 %) are in another
+  language, below the 10 % at which they would form their own group. Results in `docs/ml/MODEL_REPORT.md`.
 - **D3** The displayed «NN %» becomes the calibrated probability that the field is right; the raw confidence stays
   stored as a feature and for the fallback.
 - **D4** 3.3.6 (SCRUM-217) is replaced by 3.4.5: one threshold on the lowest field probability chosen by
@@ -351,12 +357,15 @@ minute ahead and `app.duplicates.min-pairs` = 10.
    (ends by asking for the labelling), then `python ml/label.py D:\Secrets\ocr-samples`; open the printed URL, accept
    one document (Enter), correct one, mark one unreadable (Alt+U), stop with Ctrl+C, start again. Expected:
    prefilled fields, `truth.json` updated after each, resumes at the fourth; the URL without the token answers 403;
-   `--host 0.0.0.0` is refused; `netstat -ano | findstr <port>` shows `127.0.0.1` only. (AC-2.3)
+   `--host 0.0.0.0` is refused; `netstat -ano | findstr <port>` shows `127.0.0.1` only; a scanned PDF shows each
+   page as an image, never a black frame. (AC-2.3, 3.4.8)
 4. `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples` again; `git status`; grep `build/ml` for a labelled
-   title. Expected: `real.csv` in `<dir>\ml`, `build/ml/real-summary.md` with counts only, nothing new tracked, no
-   match. (AC-2.4)
+   title. Expected: the run prints the files skipped for their format (HEIC) and does not read again a file the
+   engine refused for good (415 or 422), so it passes with those present; `real.csv` in `<dir>\ml`,
+   `build/ml/real-summary.md` with counts only, nothing new tracked, no match. (AC-2.4, 3.4.8)
 5. `python ml/study.py --private D:\Secrets\ocr-samples --trained-at 2026-12-10 --out build\ml\study` (about 20
-   minutes), then the same with `--out build\ml\study2`. Expected: `report.md` with the six models, four schemes, metrics with intervals,
+   minutes), then the same with `--out build\ml\study2`. Expected: `report.md` with the six models and the two
+   lookup baselines (field; field and rule), the real-set and labels sections, four schemes, metrics with intervals,
    reliability, ROC, PR, cost and learning-curve figures; `field-model.json` without ids or text; `results.json` and
    `field-model.json` of both runs identical; the gate's `build/ml` check passes. (AC-3.1-3.7)
 6. Restart the backend; submit award A from `scan.png` as `lecturer.fmi`; as `secretary.fmi` open it in `/reviews`.

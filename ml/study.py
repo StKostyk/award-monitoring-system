@@ -31,7 +31,7 @@ import study_export  # noqa: E402
 import study_metrics  # noqa: E402
 import study_report  # noqa: E402
 from study_data import Dataset, build, concat, read_csv, subset  # noqa: E402
-from study_models import MODELS, fit_tuned  # noqa: E402
+from study_models import BASELINES, MODELS, Lookup, fit_tuned  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = ROOT / "backend" / "src" / "main" / "resources" / "ocr" / "field-model.json"
@@ -91,6 +91,12 @@ def evaluate(scheme: Scheme, seed: int, fast: bool) -> tuple[Dataset, dict]:
                 parts[method].append(fitted.predict(test, method))
         out[name] = {method: np.concatenate(values) for method, values in parts.items() if values}
     return pooled, out
+
+
+def baselines(scheme: Scheme) -> dict:
+    """Pooled held-out predictions of the lookup baselines (wrong share per field, per field and rule)."""
+    return {name: np.concatenate([Lookup(columns).fit(train).predict(test) for train, test, _ in scheme.folds])
+            for name, columns in BASELINES.items()}
 
 
 def pick_calibration(predictions: dict, y: np.ndarray) -> str:
@@ -165,9 +171,11 @@ def learning_curve(scheme: Scheme, name: str, method: str, seed: int, fast: bool
 def run(args: argparse.Namespace) -> dict:
     """The whole study; returns the results and writes every output."""
     synthetic = build(read_csv(Path(args.synthetic)), "synthetic")
-    real = None
+    real, real_set = None, None
     if args.private:
-        real = build(read_csv(Path(args.private) / "ml" / "real.csv"), "real")
+        real_rows = read_csv(Path(args.private) / "ml" / "real.csv")
+        real = build(real_rows, "real")
+        real_set = study_report.real_set(real_rows)
     plans = schemes(synthetic, real)
     main_scheme = plans[0]
     evaluated = {scheme.name: evaluate(scheme, args.seed, args.fast) for scheme in plans}
@@ -181,18 +189,24 @@ def run(args: argparse.Namespace) -> dict:
         results["schemes"][scheme.name] = {
             "clusters": scheme.clusters, "folds": len(scheme.folds),
             "models": {name: study_metrics.summary(p, data.y, data.groups(scheme.clusters), args.rounds, args.seed)
-                       for name, p in final.items()}}
+                       for name, p in final.items()},
+            "baselines": {name: study_metrics.summary(p, data.y, data.groups(scheme.clusters), args.rounds,
+                                                      args.seed)
+                          for name, p in baselines(scheme).items()}}
     main_models = results["schemes"][main_scheme.name]["models"]
     chosen = choose({name: (main_models[name]["brier"]["value"], main_models[name]["brier"]["low"],
                             main_models[name]["brier"]["high"]) for name in SIMPLICITY})
     results["chosen"] = chosen
+    if real_set is not None:
+        results["realSet"] = real_set
     documents = per_document(pooled, chosen_predictions[main_scheme.name][1][chosen])
     results["cost"] = cost(documents)
     results["learningCurve"] = learning_curve(main_scheme, chosen, calibration[chosen], args.seed, args.fast)
     results["calibrationUnitsSource"] = "synthetic" if real is None else "real"
-    everything = synthetic if real is None else concat(synthetic, real)
-    final = fit_tuned(MODELS[chosen], everything, "issuer", args.seed, args.fast)
-    extras = {"fallback": study_export.fallback(everything.confidence, everything.y),
+    results["trainingSet"] = results["calibrationUnitsSource"]
+    shipped = synthetic if real is None else real
+    final = fit_tuned(MODELS[chosen], shipped, main_scheme.folds[0][2], args.seed, args.fast)
+    extras = {"fallback": study_export.fallback(shipped.confidence, shipped.y),
               "calibrationUnits": study_export.units(1 - documents["worst"], documents["wrong"],
                                                      results["calibrationUnitsSource"]),
               "metrics": study_report.metrics_summary(results)}
