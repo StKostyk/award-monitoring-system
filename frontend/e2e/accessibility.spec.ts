@@ -180,7 +180,7 @@ async function signedInSweep(page: Page, role: RoleRoutes): Promise<string[]> {
 }
 
 test.describe('accessibility of every route', () => {
-  test.describe.configure({ timeout: 900_000 });
+  test.describe.configure({ mode: 'parallel', timeout: 900_000 });
 
   test.afterAll(() => {
     const previous = existsSync(REPORT) ? JSON.parse(readFileSync(REPORT, 'utf-8')) : {};
