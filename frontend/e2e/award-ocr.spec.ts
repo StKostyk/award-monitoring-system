@@ -1,4 +1,4 @@
-import { Browser, Page, expect, test } from './fixtures';
+import { APIResponse, Browser, Page, expect, test } from './fixtures';
 
 import {
   FRESH_PASSWORD,
@@ -63,8 +63,14 @@ async function stubReading(page: Page, reading: Reading): Promise<void> {
       await route.continue();
       return;
     }
-    const response = await route.fetch();
-    const documents = (await response.json()) as { processing?: unknown }[];
+    let response: APIResponse;
+    let documents: { processing?: unknown }[];
+    try {
+      response = await route.fetch();
+      documents = (await response.json()) as { processing?: unknown }[];
+    } catch {
+      return;
+    }
     const processing = processedAt
       ? { status: reading.status, processedAt }
       : { status: 'PENDING', processedAt: null };
