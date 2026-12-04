@@ -68,15 +68,27 @@ async function selectInQueue(page: Page, title: string, department = DEPARTMENT)
   await filtered;
   await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
   const open = page.getByTestId('queue-open');
+  const shown = async () => (await open.textContent())?.trim() ?? '';
   const next = page.locator('.mat-mdc-paginator-navigation-next');
   for (;;) {
     await expect(open).toBeVisible();
     const count = await page.getByTestId('review-item').count();
-    for (let step = 0; step < count && (await open.textContent())?.trim() !== title; step++) {
+    for (let step = 0; step < count && (await shown()) !== title; step++) {
+      const before = await shown();
       await page.locator('main h1').click();
       await page.keyboard.press('j');
+      const moved = await expect
+        .poll(shown, { timeout: 2000 })
+        .not.toBe(before)
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!moved) {
+        break;
+      }
     }
-    if ((await open.textContent())?.trim() === title || !(await next.isEnabled())) {
+    if ((await shown()) === title || !(await next.isEnabled())) {
       break;
     }
     await next.click();

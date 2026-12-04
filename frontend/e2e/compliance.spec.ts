@@ -89,8 +89,10 @@ test.describe('Compliance page', () => {
         .click();
 
       const rows = page.getByTestId('run-duration-row');
-      await expect(rows.filter({ hasText: '75' })).toHaveAttribute('data-failed', 'true');
-      await expect(rows.filter({ hasText: '42' })).toHaveAttribute('data-failed', 'false');
+      const lasting = (seconds: string) =>
+        rows.filter({ has: page.getByRole('cell', { name: seconds, exact: true }) });
+      await expect(lasting('75')).toHaveAttribute('data-failed', 'true');
+      await expect(lasting('42')).toHaveAttribute('data-failed', 'false');
       expect(await seriousViolations(page)).toEqual([]);
     } finally {
       sql(`delete from retention_runs where run_id in (${ids.join(', ')})`);
