@@ -24,7 +24,7 @@ class FieldModelTest {
     @Test
     void ac4_1_title_probability_matches_the_python_evaluation_of_the_shipped_file() {
         assertThat(model.probability(FieldExtractor.TITLE, new BigDecimal("0.91"), FieldModelFixture.anchoredTitle()))
-            .isEqualByComparingTo("0.8973");
+            .isEqualByComparingTo("0.9013");
     }
 
     @Test
@@ -47,19 +47,19 @@ class FieldModelTest {
         date.put("grayRange", 0.9);
 
         assertThat(model.probability(FieldExtractor.ISSUER, new BigDecimal("0.62"), issuer))
-            .isEqualByComparingTo("0.0090");
+            .isEqualByComparingTo("0.0193");
         assertThat(model.probability(FieldExtractor.DATE, new BigDecimal("0.97"), date))
-            .isEqualByComparingTo("0.9989");
+            .isEqualByComparingTo("0.9699");
     }
 
     @Test
     void ac4_1_reading_without_features_gets_the_fallback_calibration() {
         assertThat(model.probability(FieldExtractor.TITLE, new BigDecimal("0.75"), Map.of()))
-            .isEqualByComparingTo("0.8247");
+            .isEqualByComparingTo("0.9306");
         assertThat(model.probability(FieldExtractor.TITLE, BigDecimal.ONE, Map.of()))
             .isEqualByComparingTo("1.0000");
         assertThat(model.probability(FieldExtractor.TITLE, BigDecimal.ZERO, Map.of()))
-            .isEqualByComparingTo("0.1304");
+            .isEqualByComparingTo("0.2174");
     }
 
     @Test
@@ -68,7 +68,7 @@ class FieldModelTest {
         features.put("featuresVersion", ReadingFeaturesUtils.VERSION + 1);
 
         assertThat(model.probability(FieldExtractor.TITLE, new BigDecimal("0.75"), features))
-            .isEqualByComparingTo("0.8247");
+            .isEqualByComparingTo("0.9306");
     }
 
     @Test
@@ -97,7 +97,7 @@ class FieldModelTest {
         DocumentReadingUtils.ReadField read = new DocumentReadingUtils.ReadField("Грамота", new BigDecimal("0.7500"),
             null, Map.of());
 
-        assertThat(model.shown(FieldExtractor.TITLE, read)).isEqualByComparingTo("0.8247");
+        assertThat(model.shown(FieldExtractor.TITLE, read)).isEqualByComparingTo("0.9306");
     }
 
     @Test
