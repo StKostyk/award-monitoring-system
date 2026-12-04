@@ -14,7 +14,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { DuplicateMatch, awardTitle } from '../awards.service';
 
-/** The own awards a submission looks like. */
+/** The awards a submission may duplicate. */
 export interface DuplicateDialogData {
   matches: DuplicateMatch[];
 }
@@ -45,7 +45,10 @@ export interface DuplicateDialogData {
               >{{ title(match) }}</a
             >
             · {{ match.awardDate | date: 'dd.MM.yyyy' }} ·
-            {{ 'awards.status.' + match.status | transloco }}
+            {{ 'awards.status.' + match.status | transloco }} ·
+            <span [attr.data-testid]="'duplicate-probability-' + match.id">{{
+              'awards.duplicate.probability' | transloco: { percent: percent(match) }
+            }}</span>
           </li>
         }
       </ul>
@@ -75,6 +78,10 @@ export interface DuplicateDialogData {
 export class DuplicateDialogComponent {
   protected readonly data = inject<DuplicateDialogData>(MAT_DIALOG_DATA);
   private readonly language = inject(LanguageService);
+
+  protected percent(match: DuplicateMatch): number {
+    return Math.round(match.matchProbability * 100);
+  }
 
   protected title(match: DuplicateMatch): string {
     return awardTitle(match, this.language.current());

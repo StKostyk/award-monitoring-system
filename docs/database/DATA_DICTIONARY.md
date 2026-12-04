@@ -20,7 +20,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 |------------|--------------|-------------|
 | **User Domain** | `users`, `user_roles`, `role_delegations`, `organizations`, `dashboard_preferences` | Identity, access control, approval authority lent to a colleague, organizational structure, colour scheme, dashboard layouts and getting-started progress |
 | **Authentication Domain** | `one_time_tokens`, `user_devices`, `oauth2_*` | Email links, known browsers, authorization-server state |
-| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes`, `ocr_field_reviews`, `ocr_risk_thresholds` | Core business entities for award management, issuer names learned from corrections, reviewer marks on read fields, the document check threshold |
+| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes`, `ocr_field_reviews`, `ocr_risk_thresholds`, `duplicate_model_fits` | Core business entities for award management, issuer names learned from corrections, reviewer marks on read fields, the document check threshold, the duplicate model |
 | **Workflow Domain** | `award_requests`, `review_decisions`, `review_templates` | Multi-level approval workflow tracking |
 | **Compliance Domain** | `audit_logs`, `consent_records`, `legal_holds`, `erasure_requests`, `retention_runs` | GDPR compliance, audit trails, erasure and retention |
 | **Notification Domain** | `notifications`, `notification_preferences`, `event_publication` | Communication, user preferences, event publication registry |
@@ -388,7 +388,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 - `ck_awards_date` - recreated as `award_date <= (now() AT TIME ZONE 'Europe/Kyiv')::date`; the V005 version compared with the session date (UTC) and refused awards dated today between 00:00 and 03:00 Kyiv time
 - `fk_awards_organizations` - `organization_id` → `organizations(org_id)`
 
-**Submission** (`POST /awards/{id}/submit`): under a row lock on the draft, `status` becomes `PENDING`, `impact_score` the level base score, `organization_id` the owner's current department, one `award_requests` row is created (`SUBMITTED`, `FACULTY_SECRETARY`) and an `AWARD_SUBMITTED` row is written to `audit_logs` (`entity_type = 'awards'`, `entity_id` = the award). A draft with another award of the same owner on the same `award_date` and a `pg_trgm` similarity of at least 0.6 on the lower-cased `title` or `title_uk` is submitted only when the owner confirms it; the audit row then carries `duplicateAcknowledged: true`. A returned or withdrawn draft keeps its `award_requests` row: the submission locks it before the draft and reuses it (`SUBMITTED` at the returning level after a return, at the start level after a withdrawal; reviewer cleared, new `submitted_at` and `deadline`), so its `review_decisions` stay on the timeline; the audit row carries `resubmittedFrom`. Such a draft cannot be deleted (409 `award-has-request`).
+**Submission** (`POST /awards/{id}/submit`): under a row lock on the draft, `status` becomes `PENDING`, `impact_score` the level base score, `organization_id` the owner's current department, one `award_requests` row is created (`SUBMITTED`, `FACULTY_SECRETARY`) and an `AWARD_SUBMITTED` row is written to `audit_logs` (`entity_type = 'awards'`, `entity_id` = the award). A draft with a possible duplicate (another award of the same block, owner or recipient unit, with a `pg_trgm` similarity of at least 0.3 on the lower-cased `title` or `title_uk` a title similarity of at least 0.5 and a duplicate probability of at least `app.duplicates.probability`, 0.5, by the model of `duplicate_model_fits`, §2.8) is submitted only when the owner confirms it; the audit row then carries `duplicateAcknowledged: true`. A returned or withdrawn draft keeps its `award_requests` row: the submission locks it before the draft and reuses it (`SUBMITTED` at the returning level after a return, at the start level after a withdrawal; reviewer cleared, new `submitted_at` and `deadline`), so its `review_decisions` stay on the timeline; the audit row carries `resubmittedFrom`. Such a draft cannot be deleted (409 `award-has-request`).
 
 **Document check** (V059, 3.3.3): computed in the application, never while the award is a draft: at submission and resubmission, after a reviewer correction, when a reading of one of its documents finishes while the award is `PENDING`, and once at start for pending awards with a certificate or diploma and no check. Per field (`title_uk`, `awarding_organization`, `award_date`) the best reading of the certificates and diplomas is `MATCH` when equal after NFC, case, quotes, apostrophes, dashes and spaces (an issuer alias counts as equal) and read at or above `app.ocr.threshold`, `LOW` when equal below it, `DIFFERS` or `NOT_FOUND`. The award is `MATCHES` when all three match, `PENDING` while a certificate or diploma is `PENDING` or `PROCESSING`, `CHECK` otherwise (also when every one `FAILED`). Written with a plain `UPDATE` that leaves `version` unchanged and only when the value changes; the `awards` audit trigger records it.
 
@@ -707,6 +707,31 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 | `computed_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the job ran |
 
 **Indexes**: `ocr_risk_thresholds_pkey`, `idx_ocr_risk_thresholds_computed` on `(computed_at DESC)`
+
+**Relationships**: none
+
+### 2.8 Entity: `duplicate_model_fits`
+
+**Description**: Fits of the duplicate model (V063, 3.4.6). Two awards of one block (personal awards of the same owner, unit awards of the same recipient unit) with a title similarity of at least 0.3 form a candidate pair with a comparison vector: title (highest `pg_trgm` similarity of `title` and `title_uk`: ≥ 0.9, ≥ 0.7, ≥ 0.5, below), date (same, ≤ 7 days, ≤ 366 days, more), issuer (equal text after trimming and lower-casing, similarity ≥ 0.8, different, blank), category (same, different) and a shared document file (a document of each with the same `checksum_sha256`). The Fellegi-Sunter model with three latent classes, duplicate D, series S (the same event of another year) and unrelated U, gives P(D | γ) = π_D ∏ θ_Dj(γ_j) / Σ_c π_c ∏ θ_cj(γ_j); a pair is a possible duplicate from `app.duplicates.probability` (0.5) with a title similarity of at least 0.5 (two different awards of one day with the same issuer and a weakly similar title would otherwise be reported).
+
+**Business Rules**:
+- The weekly job (`APP_DUPLICATE_FIT_CRON`, default Monday 05:30 Kyiv) fits π and θ by EM (add-one smoothing, stops on a log-likelihood gain under 1e-6 or after 300 iterations; D is the class with the most pairs at the top title level and a date within 7 days; a fit whose D class is not closer in title and date than the others or weighs more than one half is refused and the shipped parameters are stored instead; each block contributes at most 200 pairs) when the database has at least `app.duplicates.min-pairs` (2000) candidate pairs → source `EM`; otherwise it stores the parameters shipped in `duplicates/duplicate-model.json` → `SHIPPED`
+- The latest row is in force from the start of the application and after each run; without a row the shipped parameters apply
+- Every run stores a row under a transaction-scoped advisory lock; no audit row (the table is the record of the fits)
+- Aggregates only: no award, person or text; not audited by trigger
+
+| **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
+|------------|---------------|--------------|-------------|-----------------|-----------------|
+| `fit_id` | `BIGSERIAL` | NO | auto | PK | Identifier |
+| `source` | `VARCHAR(10)` | NO | - | CHECK `ck_duplicate_model_fits_source` (`EM`, `SHIPPED`) | Fitted on the database or shipped |
+| `pairs` | `INTEGER` | NO | - | CHECK `ck_duplicate_model_fits_counts` (pairs and iterations ≥ 0) | Candidate pairs the parameters were fitted on |
+| `match_share` | `NUMERIC(6,5)` | NO | - | CHECK `ck_duplicate_model_fits_share` (0 to 1) | Weight of the duplicate class π_D |
+| `parameters` | `JSONB` | NO | - | - | `classes` (`D`, `S`, `U`), `weights`, `theta` per field (`title`, `date`, `issuer`, `category`, `file`): one row of level probabilities per class |
+| `iterations` | `INTEGER` | NO | - | - | EM iterations; 0 for shipped parameters |
+| `log_likelihood` | `DOUBLE PRECISION` | YES | - | - | Final log-likelihood; null for shipped parameters |
+| `fitted_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the job ran |
+
+**Indexes**: `duplicate_model_fits_pkey`, `idx_duplicate_model_fits_fitted` on `(fitted_at DESC)`
 
 **Relationships**: none
 

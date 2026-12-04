@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Possible duplicates by a three-class Fellegi-Sunter model with a weekly EM refit; a date typo no longer hides a duplicate, a yearly event is not reported, and the dialog shows the duplicate probability (3.4.6)
 - Document check threshold chosen nightly by Learn-then-Test, so at most 2 % of checked MATCHES awards hold a wrong field with probability 90 %; the batch dialog states the bound (3.4.5)
 - Model study of recognised fields (ml/study.py): six models compared with grouped validation and calibration; field-model.json and docs/ml/MODEL_REPORT.md
 - tools/ml-dataset.ps1 builds the labelled set of the recognition models from 45 synthetic templates under seven conditions, and ml/label.py labels private certificates on 127.0.0.1 only; real data stays in its private directory

@@ -194,9 +194,11 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
 - **AC-6.2** (Model) Then a pair belongs to one of three latent classes, duplicate D, series S (the same event of
   another year) and unrelated U, with the comparison levels conditionally independent within a class; the match
   probability is P(D | γ) = π_D ∏ θ_Dj(γ_j) / Σ_c π_c ∏ θ_cj(γ_j), with π and θ estimated by EM (add-one smoothing,
-  stop when the log-likelihood gains less than 1e-6 or after 300 iterations; D is the class with the highest
-  probability of the top title level and the same date); a pair is a possible duplicate when the probability is at
-  least 0.5. The two-class model is kept in the study as the baseline.
+  stop when the log-likelihood gains less than 1e-6 or after 300 iterations; D is the class with the most pairs at
+  the top title level and a date within 7 days); a pair is a possible duplicate when the probability is at least 0.5
+  and the title similarity at least 0.5 (two different awards of one day would otherwise outweigh a weak title). A
+  fit whose D class is not closer in title and date than the others, or weighs more than one half, is refused. The
+  two-class model is kept in the study as the baseline.
 - **AC-6.3** (Parameters) Given at least 2000 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
   MON`), then EM refits on them and a row goes to `duplicate_model_fits` (parameters, pairs, iterations,
   log-likelihood, source); with fewer pairs the parameters shipped in `duplicate-model.json` (fit on the synthetic
@@ -396,8 +398,9 @@ minute ahead and `app.duplicates.min-pairs` = 10.
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
     Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
     later: no dialog. After the weekly job: a `duplicate_model_fits` row with source `EM`. (AC-6.1-6.4)
-12. `python ml/duplicates.py --out build\ml\dup`. Expected: precision, recall, F1 of the three methods with
-    intervals. (AC-6.5)
+12. `python ml/duplicates.py --out build\ml\dup` (with `--private <dir>` also on the real labelled awards).
+    Expected: `duplicates.md` with precision, recall and F1 of the rule, EM with three and with two classes and the
+    supervised parameters, each with a bootstrap interval over persons; only aggregates in `build\ml\dup`. (AC-6.5)
 
 ### Detours
 

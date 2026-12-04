@@ -556,7 +556,8 @@
     },
     "duplicate": {
       "title": "This award may already be entered",
-      "text": "You already have an award with the same date and a similar title:",
+      "text": "You may already have this award:",
+      "probability": "Duplicate probability {{percent}} %",
       "confirm": "It is a different award — submit",
       "cancel": "Cancel"
     },
