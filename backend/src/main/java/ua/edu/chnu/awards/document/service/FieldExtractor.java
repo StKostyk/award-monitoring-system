@@ -44,6 +44,7 @@ public class FieldExtractor {
     private static final Pattern DESCRIPTION_START = Pattern.compile("^(за|for)\\s.*");
     private static final Pattern ORDER = Pattern.compile(".*\\bнаказ.*", Pattern.UNICODE_CHARACTER_CLASS);
 
+    private final IssuerMatcher matcher;
     private final IssuerFinder issuers;
     private final Clock clock;
 
@@ -55,6 +56,7 @@ public class FieldExtractor {
      * @param clock   the clock that bounds the award date
      */
     public FieldExtractor(IssuerMatcher matcher, IssuerAliases aliases, Clock clock) {
+        this.matcher = matcher;
         this.issuers = new IssuerFinder(matcher, aliases);
         this.clock = clock;
     }
@@ -85,7 +87,7 @@ public class FieldExtractor {
         Map<String, Field> fields = new LinkedHashMap<>();
         int kindLine = kindLine(lines);
         Optional<IssuerFinder.Found> issuer = issuers.find(lines, kindLine, owner);
-        title(lines, kindLine, issuer).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
+        title(lines, kindLine).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
         description(lines).ifPresent(field -> fields.put(DESCRIPTION, field));
         issuer.map(IssuerFinder.Found::field).ifPresent(field -> fields.put(ISSUER, field.cappedAt(MAX_ISSUER)));
         date(lines).ifPresent(field -> fields.put(DATE, field));
@@ -108,7 +110,7 @@ public class FieldExtractor {
     private static int kindLine(List<OcrReading.Line> lines) {
         for (int i = 0; i < lines.size(); i++) {
             if (CertificateKindUtils.kind(lines.get(i).text()).isPresent()) {
-                return i;
+                return i > 0 && CertificateKindUtils.isModifier(lines.get(i - 1).text()) ? i - 1 : i;
             }
         }
         long firstPage = lines.stream().filter(line -> line.page() == 1).count();
@@ -121,16 +123,11 @@ public class FieldExtractor {
         return -1;
     }
 
-    private static Optional<Field> title(List<OcrReading.Line> lines, int kindLine,
-                                         Optional<IssuerFinder.Found> issuer) {
+    private Optional<Field> title(List<OcrReading.Line> lines, int kindLine) {
         if (kindLine < 0) {
-            return lines.stream()
-                .filter(line -> isCapitalised(line.text()) && !CertificateKindUtils.isStamp(line.text()))
-                .findFirst()
-                .map(line -> Field.of(CertificateKindUtils.sentenceCase(SimilarityUtils.normalise(line.text())),
-                    line.confidence() * POSITIONAL, new Evidence(Rule.POSITIONAL, line.confidence(), null)));
+            return positionalTitle(lines);
         }
-        OcrReading.Line line = lines.get(kindLine);
+        OcrReading.Line line = kindPhrase(lines, kindLine);
         Optional<String> exact = CertificateKindUtils.kind(line.text());
         String kind;
         double confidence;
@@ -147,14 +144,27 @@ public class FieldExtractor {
             confidence = Math.min(line.confidence() * ANCHORED, GUESSED_CAP);
             rule = Rule.GUESSED;
         }
-        Evidence evidence = new Evidence(rule, line.confidence(), null);
-        Optional<IssuerFinder.Found> named = issuer
-            .filter(found -> found.known() != null && found.known().genitive() != null);
-        if (named.isEmpty()) {
-            return Optional.of(Field.of(kind, confidence, evidence));
+        return Optional.of(Field.of(kind, confidence, new Evidence(rule, line.confidence(), null)));
+    }
+
+    private Optional<Field> positionalTitle(List<OcrReading.Line> lines) {
+        List<IssuerMatcher.Issuer> known = matcher.issuers();
+        return lines.stream()
+            .filter(line -> isCapitalised(line.text()) && !CertificateKindUtils.isStamp(line.text())
+                && CertificateKindUtils.mayBeTitle(line.text())
+                && IssuerMatcher.match(line.text(), known).isEmpty())
+            .findFirst()
+            .map(line -> Field.of(CertificateKindUtils.sentenceCase(SimilarityUtils.normalise(line.text())),
+                line.confidence() * POSITIONAL, new Evidence(Rule.POSITIONAL, line.confidence(), null)));
+    }
+
+    private static OcrReading.Line kindPhrase(List<OcrReading.Line> lines, int kindLine) {
+        OcrReading.Line line = lines.get(kindLine);
+        if (!CertificateKindUtils.isModifier(line.text()) || kindLine + 1 >= lines.size()) {
+            return line;
         }
-        return Optional.of(Field.of(kind + " " + named.get().known().genitive(),
-            Math.min(confidence, named.get().field().confidence()), evidence));
+        OcrReading.Line joined = OcrReading.Line.joined(lines.subList(kindLine, kindLine + 2));
+        return CertificateKindUtils.kind(joined.text()).isPresent() ? joined : lines.get(kindLine + 1);
     }
 
     private static Optional<Field> description(List<OcrReading.Line> lines) {

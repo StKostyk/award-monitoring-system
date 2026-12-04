@@ -42,7 +42,7 @@ class DocumentCheckIT extends AbstractIntegrationTest {
 
     private static final String OWNER = "it.check.owner@chnu.edu.ua";
     private static final FakeOcrEngineFixture ENGINE = new FakeOcrEngineFixture();
-    private static final String TITLE = "Почесна грамота Міністерства освіти і науки України";
+    private static final String TITLE = "Почесна грамота";
     private static final String ISSUER = "Міністерство освіти і науки України";
     private static final LocalDate DATE = LocalDate.of(2024, 3, 15);
     private static final long MINISTRY_CATEGORY = 13L;
@@ -99,6 +99,8 @@ class DocumentCheckIT extends AbstractIntegrationTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+        Eventually.equalTo(() -> jdbc.queryForObject("select count(*) from event_publication"
+            + " where completion_date is null and event_type like '%DocumentQueued'", Long.class), 0L);
         jdbc.update("delete from event_publication where event_type like '%DocumentQueued'");
         jdbc.update("delete from awards where user_id = ?", owner.getId());
         userRepository.findByEmailAddressIgnoreCase(OWNER).ifPresent(userRepository::delete);

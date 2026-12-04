@@ -17,7 +17,7 @@ import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 
 class RiskThresholdsTest {
 
-    private static final int SHIPPED_UNITS = 186;
+    private static final int SHIPPED_UNITS = 158;
 
     private final RiskThresholdStore store = mock(RiskThresholdStore.class);
     private final FieldModel shipped = FieldModelFixture.shipped();
@@ -39,11 +39,11 @@ class RiskThresholdsTest {
         OcrRiskThreshold current = thresholds.current();
 
         assertThat(current.source()).isEqualTo(OcrRiskThreshold.SHIPPED);
-        assertThat(current.threshold()).isEqualByComparingTo("0.99");
+        assertThat(current.threshold()).isEqualByComparingTo("0.96");
         assertThat(current.units()).isEqualTo(SHIPPED_UNITS);
         assertThat(current.computedAt()).isNull();
         assertThat(current.curve()).isNotEmpty();
-        assertThat(thresholds.inForce()).isEqualByComparingTo("0.99");
+        assertThat(thresholds.inForce()).isEqualByComparingTo("0.96");
         assertThat(thresholds.bound()).isEqualTo(new OcrRiskBound(true, new BigDecimal("0.02"),
             new BigDecimal("0.10")));
     }

@@ -243,19 +243,19 @@ class DocumentCheckTest {
     void ac4_2_the_check_compares_the_calibrated_probability_with_the_threshold() {
         Map<String, Object> title = Map.of(FieldExtractor.TITLE, Map.of("value", TITLE, "confidence", 0.91,
             ReadingFeaturesUtils.FEATURES, FieldModelFixture.anchoredTitle()));
-        attach(certificate(title, field(FieldExtractor.ISSUER, ISSUER, 0.75), field(FieldExtractor.DATE, DATE, HIGH)));
+        attach(certificate(title, field(FieldExtractor.ISSUER, ISSUER, 0.5), field(FieldExtractor.DATE, DATE, HIGH)));
 
         DocumentCheck.Result result = modelled.evaluate(award);
 
         assertThat(result.fields().get(FieldExtractor.TITLE))
             .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::shown)
-            .containsExactly(FieldResult.MATCH, new BigDecimal("0.7011"));
+            .containsExactly(FieldResult.MATCH, new BigDecimal("0.8973"));
         assertThat(result.fields().get(FieldExtractor.ISSUER))
             .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::confidence,
                 DocumentCheck.FieldCheck::probability)
-            .containsExactly(FieldResult.LOW, new BigDecimal("0.7500"), new BigDecimal("0.5122"));
+            .containsExactly(FieldResult.LOW, new BigDecimal("0.5000"), new BigDecimal("0.4348"));
         assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
-        assertThat(result.confidence()).isEqualByComparingTo("0.5122");
+        assertThat(result.confidence()).isEqualByComparingTo("0.4348");
     }
 
     @Test
@@ -279,10 +279,10 @@ class DocumentCheckTest {
         DocumentCheck.Result result = modelled.evaluate(award);
 
         assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::probability)
-            .containsExactlyInAnyOrder(new BigDecimal("0.6667"), new BigDecimal("0.6667"), new BigDecimal("0.4091"));
+            .containsExactlyInAnyOrder(new BigDecimal("1.0000"), new BigDecimal("1.0000"), new BigDecimal("0.4348"));
         assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::result)
-            .containsOnly(FieldResult.LOW);
-        assertThat(result.confidence()).isEqualByComparingTo("0.4091");
+            .containsExactlyInAnyOrder(FieldResult.MATCH, FieldResult.MATCH, FieldResult.LOW);
+        assertThat(result.confidence()).isEqualByComparingTo("0.4348");
     }
 
     @Test

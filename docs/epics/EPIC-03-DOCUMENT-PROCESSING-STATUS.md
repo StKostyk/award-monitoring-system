@@ -66,6 +66,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10t | 3.3.6 Stale field mark shows why it was refused | 3.3 | 1 | SCRUM-224 | #615 | no | Done |
 | 10u | 3.4.7 Review labels: final approval, shown fields, marks reset, alias votes | 3.4 | 3 | SCRUM-225 | #623 | no | Done |
 | 10v | 3.4.8 Real-set field model and report | 3.4 | 3 | SCRUM-226 | #625 | no | Done |
+| 10w | 3.4.9 Extractor fixes and field model retrain | 3.4 | 5 | SCRUM-228 | #631 | no | In review |
 
 Total: 34 points, sprints 3–4.
 

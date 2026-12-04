@@ -124,7 +124,7 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
         long version = Objects.requireNonNull(jdbc.queryForObject("select version from awards where award_id = ?",
             Long.class, awardId));
         var draft = awardService.update(awardId, new AwardForm(null,
-            "Почесна грамота Міністерства освіти і науки України", null, null, MINISTRY_CATEGORY,
+            "Почесна грамота", null, null, MINISTRY_CATEGORY,
             " " + CORRECTED, LocalDate.of(2024, 3, 15), null, null, null, version));
 
         submission.submit(awardId, new SubmitRequest(draft.version(), true));
@@ -168,7 +168,7 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
         assertThat(Eventually.equalTo(this::incomplete, 0L)).isZero();
         assertThat(documentService.extraction(stored.id()).source()).isEqualTo("OCR");
         var fields = documentService.extraction(stored.id()).fields();
-        assertThat(fields.titleUk().value()).isEqualTo("Почесна грамота Міністерства освіти і науки України");
+        assertThat(fields.titleUk().value()).isEqualTo("Почесна грамота");
         assertThat(fields.awardingOrganization().value()).isEqualTo("Міністерство освіти і науки України");
         assertThat(fields.awardDate().value()).isEqualTo("2024-03-15");
         assertThat(fields.descriptionUk().value()).isEqualTo("за сумлінну працю");

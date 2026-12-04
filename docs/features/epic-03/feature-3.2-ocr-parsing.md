@@ -113,7 +113,7 @@ preprocessing or the second engine is planned before 3.2.2.
 ### 3.2.3 Field extraction with confidence (SCRUM-207)
 
 - **AC-3.1** (Fields) Given the recognised text, when extraction runs, then `parsed_metadata.fields` holds
-  `titleUk` (the document kind and the issuing body, e.g. «Почесна грамота Міністерства освіти і науки України»),
+  `titleUk` (the document kind as printed, e.g. «Почесна грамота»; without the issuing body since 3.4.9),
   `descriptionUk` (the "за …" clause, ≤ 4000 characters), `awardingOrganization` and `awardDate`, each
   `{value, confidence}` or absent when not found.
 - **AC-3.2** (Dates) Given dates as `15.03.2024`, `15 березня 2024 р.` or `«15» березня 2024 року`, when extracted,
@@ -156,8 +156,13 @@ Rules settled in 3.2.3 (truth of the real samples, 2026-11-30):
 
 - The issuer list is the classpath resource `backend/src/main/resources/ocr/issuers.txt`, one body per line as
   `nominative | genitive`; the university's units come from the organisation tree (nominative only).
-- `titleUk` is the document kind in sentence case, followed by the issuer in the genitive when the issuer is known
-  with a genitive form; its confidence is the lower of the two lines.
+- `titleUk` is the document kind in sentence case with the words printed around it («Почесна грамота»,
+  «Сертифікат учасника», «Diploma of participation»), without the issuer (changed in 3.4.9: the labelled real set
+  names the award by its kind; the issuer has its own field). With no kind line, an upper-case line stands for the
+  title only when it is not an award verb, the country, a known issuer, a line starting with a preposition or mostly
+  misread marks; otherwise no title is suggested.
+- An issuing unit above its parent body in the genitive («Управління … / Чернівецької міської ради») is the issuer,
+  with the parent's genitive as listed; a header of mostly misread marks gives no issuer (3.4.9).
 - An English certificate keeps the keys `titleUk` and `descriptionUk` with English values (no translation).
 - A date range gives its last day; a year alone gives no date. The signature block is the last three lines.
 - Handwritten parts are not read by Tesseract: descriptions written by hand come out partial and such documents
@@ -334,7 +339,7 @@ Written in this PRD's PR, `x-status: planned`:
   "millis": 6400,
   "text": "ПОЧЕСНА ГРАМОТА …",
   "fields": {
-    "titleUk": {"value": "Почесна грамота Міністерства освіти і науки України", "confidence": 0.86},
+    "titleUk": {"value": "Почесна грамота", "confidence": 0.86},
     "awardingOrganization": {"value": "Міністерство освіти і науки України", "confidence": 0.91,
                              "recognised": "Міносвіти"},
     "awardDate": {"value": "2024-03-15", "confidence": 0.78}

@@ -269,6 +269,14 @@ Proposed deviations:
   are HEIC or scanned PDFs the engine refuses); the two largest persons hold 81 % of the rows, above the 40 %
   bound, so the leave-one-person-out intervals are wide; 19 of the 215 labelled documents (9 %) are in another
   language, below the 10 % at which they would form their own group. Results in `docs/ml/MODEL_REPORT.md`.
+  After the extractor fixes (3.4.9, 2026-12-04; same readings, same labels): wrong share of the read titles 66 % →
+  30 % (right titles 62 → 96 of 204), of the read issuers 94 % → 53 % (right 4 → 31 of 138); field rows 303 → 257
+  because a misread line no longer becomes a title or an issuer. The kind rules (anchored, guessed) give no wrong
+  title; the positional title stays wrong in 42 of 45 rows and the model gives it a low probability. The model
+  was refitted (M1 again, Platt calibration, ECE 0.005 → 0.001); the shipped threshold moves from λ̂ = 0.99 (1 of 186
+  calibration documents above it) to 0.96 (16 of 158, none with a wrong field). The synthetic bench field share is 75 % against
+  76 %: one photo no longer gets a misread line as its title; scored against the same kind-only truth, the old
+  extractor is wrong on 48 more bench titles.
 - **D3** The displayed «NN %» becomes the calibrated probability that the field is right; the raw confidence stays
   stored as a feature and for the fallback.
 - **D4** 3.3.6 (SCRUM-217) is replaced by 3.4.5: one threshold on the lowest field probability chosen by

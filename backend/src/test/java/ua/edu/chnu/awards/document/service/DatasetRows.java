@@ -116,19 +116,8 @@ class DatasetRows {
     }
 
     private Map<String, String> expected(JsonNode truth) {
-        String issuer = truth.path("issuer").asText();
-        return Map.of(FieldExtractor.TITLE, title(truth.path("kind").asText(), issuer), FieldExtractor.ISSUER, issuer,
-            FieldExtractor.DATE, truth.path("date").asText());
-    }
-
-    private String title(String kind, String issuer) {
-        String lower = kind.toLowerCase(Locale.ROOT);
-        String sentence = lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
-        return matcher.issuers().stream()
-            .filter(known -> known.nominative().equals(issuer) && known.genitive() != null)
-            .findFirst()
-            .map(known -> sentence + " " + known.genitive())
-            .orElse(sentence);
+        return Map.of(FieldExtractor.TITLE, CertificateKindUtils.sentenceCase(truth.path("kind").asText()),
+            FieldExtractor.ISSUER, truth.path("issuer").asText(), FieldExtractor.DATE, truth.path("date").asText());
     }
 
     /**

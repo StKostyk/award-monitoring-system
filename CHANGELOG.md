@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- OCR suggestions name the award by its kind as printed («Почесна грамота», «Сертифікат учасника») without the issuer, take the issuing unit above its parent body, and no longer turn award verbs or misread lines into titles; the field model is refitted on these readings and the shipped threshold is 0.96 (3.4.9)
 - Analytics highlights carry their test: growth and decline by an exact binomial test with Benjamini-Hochberg, lagging units by an empirical-Bayes posterior, above average by a funnel limit; the comparison ranks by the estimate and the projection shows a 90 % interval with the chosen model (5.3.4)
 - Document check and review pane use the calibrated probability that a read field is right (field model, APP_OCR_MODEL_ENABLED) (3.4.4)
 - Wrong-field model trained on the private set of real certificates (leave-one-person-out AUC 0.946, Brier 0.057), with lookup baselines in the model report; the labelling tool renders PDF pages itself.

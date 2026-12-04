@@ -5,11 +5,15 @@ import java.util.Optional;
 
 /**
  * Finds the awarding organisation above the kind line of a certificate (AC-3.3): a known issuer read with errors,
- * the header kept as read when none matches, and the name an owner's corrections taught (AC-5.3).
+ * the issuing unit above a known parent read in the genitive, the header kept as read when none matches and it is
+ * mostly letters, and the name an owner's corrections taught (AC-5.3).
  */
 final class IssuerFinder {
 
     private static final int HEADER_LINES = 3;
+    private static final List<String> UNIT_WORDS = List.of("управління", "комітет", "департамент", "відділ",
+        "служба", "факультет", "кафедра", "центр");
+    private static final double UNIT_SIMILARITY = 0.8;
 
     private final IssuerMatcher matcher;
     private final IssuerAliases aliases;
@@ -51,6 +55,9 @@ final class IssuerFinder {
             return known;
         }
         OcrReading.Line header = OcrReading.Line.joined(lines.subList(first, kindLine));
+        if (!CertificateKindUtils.isMostlyLetters(header.text())) {
+            return Optional.empty();
+        }
         FieldExtractor.Evidence evidence = new FieldExtractor.Evidence(FieldExtractor.Rule.FALLBACK,
             header.confidence(), IssuerMatcher.nearest(header.text(), issuers));
         return Optional.of(new Found(FieldExtractor.Field.of(header.text(),
@@ -79,6 +86,8 @@ final class IssuerFinder {
                                          List<IssuerMatcher.Issuer> issuers, FieldExtractor.Rule rule) {
         Found best = null;
         double bestSimilarity = 0;
+        int bestStart = first;
+        String bestText = "";
         for (int start = first; start < last; start++) {
             for (int end = start + 1; end <= last; end++) {
                 OcrReading.Line window = OcrReading.Line.joined(lines.subList(start, end));
@@ -90,10 +99,40 @@ final class IssuerFinder {
                     best = new Found(FieldExtractor.Field.of(issuer.nominative(),
                         window.confidence() * rule.certainty(), evidence), issuer, window.confidence());
                     bestSimilarity = match.get().similarity();
+                    bestStart = start;
+                    bestText = window.text();
                 }
             }
         }
-        return Optional.ofNullable(best);
+        if (best == null) {
+            return Optional.empty();
+        }
+        return Optional.of(withUnit(best, bestText, lines.subList(first, bestStart), rule));
+    }
+
+    private static Found withUnit(Found parent, String read, List<OcrReading.Line> above, FieldExtractor.Rule rule) {
+        IssuerMatcher.Issuer issuer = parent.known();
+        int unit = above.size() - 1;
+        while (unit >= 0 && !isUnit(above.get(unit).text())) {
+            unit--;
+        }
+        if (unit < 0 || issuer.genitive() == null || SimilarityUtils.similarity(read, issuer.genitive())
+            <= SimilarityUtils.similarity(read, issuer.nominative())) {
+            return parent;
+        }
+        OcrReading.Line name = OcrReading.Line.joined(above.subList(unit, above.size()));
+        String text = name.text().codePoints().filter(Character::isLetter).allMatch(Character::isUpperCase)
+            ? CertificateKindUtils.sentenceCase(name.text()) : name.text();
+        double confidence = Math.min(name.confidence(), parent.lineConfidence());
+        FieldExtractor.Evidence evidence = new FieldExtractor.Evidence(rule, confidence,
+            parent.field().evidence().issuerSimilarity());
+        return new Found(FieldExtractor.Field.of(text + " " + issuer.genitive(), confidence * rule.certainty(),
+            evidence), null, confidence);
+    }
+
+    private static boolean isUnit(String line) {
+        String[] words = SimilarityUtils.normalise(line).split(" ", 2);
+        return UNIT_WORDS.stream().anyMatch(word -> SimilarityUtils.similarity(words[0], word) >= UNIT_SIMILARITY);
     }
 
     /**
