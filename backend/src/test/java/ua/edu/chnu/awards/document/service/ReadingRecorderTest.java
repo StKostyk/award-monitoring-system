@@ -43,17 +43,19 @@ class ReadingRecorderTest {
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final DocumentCheck check = mock(DocumentCheck.class);
+    private final FieldReviewStore reviews = mock(FieldReviewStore.class);
     private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
         new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
-        check, clock);
+        check, reviews, clock);
 
     @Test
-    void ac2_2_anAttemptMovesTheDocumentToProcessingAndCountsTheAttempts() {
+    void ac2_2_ac3_anAttemptMovesTheDocumentToProcessingCountsTheAttemptsAndClearsTheMarks() {
         Document document = document(DocumentProcessingStatus.PENDING);
 
         ReadingRecorder.Attempt first = recorder.begin(DOCUMENT_ID).orElseThrow();
         ReadingRecorder.Attempt second = recorder.begin(DOCUMENT_ID).orElseThrow();
 
+        verify(reviews, times(2)).clear(DOCUMENT_ID);
         assertThat(first.number()).isEqualTo(1);
         assertThat(second.number()).isEqualTo(2);
         assertThat(second.storageKey()).isEqualTo("awards/5/key");
@@ -98,7 +100,8 @@ class ReadingRecorderTest {
         when(aliases.lookup(ArgumentMatchers.eq(OWNER_ID), ArgumentMatchers.anyString()))
             .thenReturn(Optional.of(new IssuerAliases.Alias("Шаховий клуб", true)));
         ReadingRecorder learning = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
-            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), check, clock);
+            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), check, reviews,
+            clock);
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
         learning.succeed(attempt(1), reading(0.9, CERTIFICATE));

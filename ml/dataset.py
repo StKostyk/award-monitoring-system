@@ -122,7 +122,9 @@ def documents(truth: dict) -> dict[str, int]:
 
 def private(directory: Path, summary: Path, forms: dict[str, int]) -> dict:
     """Labels the real rows, writes ``<dir>/ml/real.csv`` and a summary of counts only; returns the counts."""
-    truth = json.loads((directory / "truth.json").read_text(encoding="utf-8"))
+    truth = {name: entry
+             for name, entry in json.loads((directory / "truth.json").read_text(encoding="utf-8")).items()
+             if isinstance(entry, dict)}
     numbers = documents(truth)
     groups = issuer_groups()
     written = []

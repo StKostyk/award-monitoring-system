@@ -46,6 +46,7 @@ import ua.edu.chnu.awards.user.repository.UserRepository;
 class DocumentProcessingIT extends AbstractIntegrationTest {
 
     private static final String OWNER = "it.ocr.owner@chnu.edu.ua";
+    private static final String COLLEAGUE = "it.ocr.colleague@chnu.edu.ua";
     private static final FakeOcrEngineFixture ENGINE = new FakeOcrEngineFixture();
     private static final String STATUS = "select processing_status from documents where document_id = ?";
     private static final String RECOGNISED = "міністерство освіти і науки україни";
@@ -112,6 +113,7 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
         SecurityContextHolder.clearContext();
         jdbc.update("delete from event_publication where event_type like '%DocumentQueued'");
         jdbc.update("delete from awards where user_id = ?", owner.getId());
+        userRepository.findByEmailAddressIgnoreCase(COLLEAGUE).ifPresent(userRepository::delete);
         userRepository.findByEmailAddressIgnoreCase(OWNER).ifPresent(userRepository::delete);
     }
 
@@ -132,6 +134,10 @@ class DocumentProcessingIT extends AbstractIntegrationTest {
             + "\"descriptionUk\": \"CLEARED\", \"awardingOrganization\": \"CORRECTED\"}");
         assertThat(jdbc.queryForList("select value from ocr_alias_votes where user_id = ? and recognised = ?",
             String.class, owner.getId(), RECOGNISED)).containsExactly(CORRECTED);
+        User colleague = userRepository.save(TestUsers.user(COLLEAGUE,
+            organizationRepository.findById(TestUsers.DAI_DEPARTMENT_ID).orElseThrow()));
+        jdbc.update("insert into ocr_alias_votes (field, recognised, value, user_id)"
+            + " values ('AWARDING_ORGANIZATION', ?, ?, ?)", RECOGNISED, CORRECTED, colleague.getId());
 
         long next = awardService.create(new AwardForm("Друга грамота", null, null, null, null, null, null, null,
             null, null, null)).id();

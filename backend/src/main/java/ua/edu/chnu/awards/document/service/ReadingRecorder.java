@@ -35,10 +35,12 @@ public class ReadingRecorder {
     private final OcrProperties properties;
     private final FieldExtractor extractor;
     private final DocumentCheck check;
+    private final FieldReviewStore reviews;
     private final Clock clock;
 
     /**
-     * Starts an attempt when the document still exists and its reading is due.
+     * Starts an attempt when the document still exists and its reading is due; the reviewer marks of the previous
+     * reading are removed.
      *
      * @param documentId the document
      * @return the attempt, empty when there is nothing to read
@@ -50,6 +52,7 @@ public class ReadingRecorder {
             .map(document -> {
                 int attempt = attempts(document) + 1;
                 document.startReading(Map.of(ATTEMPTS, attempt));
+                reviews.clear(documentId);
                 return new Attempt(documentId, document.getStorageKey(), document.getMimeType(), attempt);
             });
     }

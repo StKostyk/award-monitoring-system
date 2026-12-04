@@ -40,6 +40,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     private static final List<String> ACCOUNTS = List.of(SECRETARY, EMPLOYEE, OUTSIDER);
     private static final long FACULTY_ID = 10L;
     private static final long OTHER_FACULTY_ID = 9L;
+    private static final long FINAL_AT_SECRETARY_CATEGORY = 21L;
     private static final String TITLE = "Грамота за сумлінну працю";
     private static final String ISSUER = "Чернівецька обласна державна адміністрація";
     private static final String TYPE = "type";
@@ -191,6 +192,37 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     @Test
+    void ac2_a_verified_approval_confirms_only_the_fields_and_documents_the_pane_showed() {
+        long award = submitted();
+        long shown = certificate(award);
+        long hidden = certificate(award, READING.formatted(TITLE, date).replace("\"text\"",
+            "\"descriptionUk\": {\"value\": \"Опис\", \"confidence\": 0.99}, \"text\""));
+
+        approve(tokenOf(SECRETARY), award, true).then().statusCode(HttpStatus.OK.value());
+
+        assertThat(List.of(status(shown), status(hidden))).containsOnly("VERIFIED");
+        assertThat(jdbc.queryForList("select field from ocr_field_reviews where document_id = ? order by field",
+            String.class, shown)).containsExactly("awardDate", "awardingOrganization", "titleUk");
+        assertThat(rows(hidden)).isZero();
+    }
+
+    @Test
+    void ac1_a_verified_approval_that_passes_the_request_on_verifies_nothing() {
+        Map<String, Object> fields = new HashMap<>(fields());
+        fields.put("categoryId", AwardApi.MINISTRY_CATEGORY);
+        long award = AwardApi.submitted(tokenOf(EMPLOYEE), fields);
+        long document = certificate(award);
+
+        approve(tokenOf(SECRETARY), award, true).then().statusCode(HttpStatus.OK.value())
+            .body("status", equalTo("PENDING"));
+
+        assertThat(status(document)).isEqualTo("COMPLETED");
+        assertThat(rows(document)).isZero();
+        assertThat(jdbc.queryForObject("select verification_badge from awards where award_id = ?", Boolean.class,
+            award)).isFalse();
+    }
+
+    @Test
     void ac45_an_approval_without_verified_leaves_the_certificate_as_read() {
         long award = submitted();
         long document = certificate(award);
@@ -290,16 +322,21 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     private Map<String, Object> fields() {
-        return Map.of("titleUk", TITLE, "awardingOrganization", ISSUER, "awardDate", date.toString());
+        return Map.of("titleUk", TITLE, "awardingOrganization", ISSUER, "awardDate", date.toString(),
+            "categoryId", FINAL_AT_SECRETARY_CATEGORY);
     }
 
     private long certificate(long awardId) {
+        return certificate(awardId, READING.formatted(TITLE, date));
+    }
+
+    private long certificate(long awardId, String reading) {
         Long ownerId = jdbc.queryForObject("select user_id from awards where award_id = ?", Long.class, awardId);
         return jdbc.queryForObject("insert into documents (award_id, file_name, file_type, file_size,"
             + " storage_bucket, storage_key, uploaded_by, document_type, processing_status, confidence_score,"
             + " parsed_metadata) values (?, 'cert.pdf', 'PDF', 1024, 'awards', ?, ?, 'CERTIFICATE', 'COMPLETED',"
             + " 0.81, cast(? as jsonb)) returning document_id", Long.class, awardId, "mark/" + awardId, ownerId,
-            READING.formatted(TITLE, date));
+            reading);
     }
 
     private Response flag(String token, long documentId, List<String> fields) {

@@ -47,7 +47,7 @@ class IssuerAliasesIT extends AbstractIntegrationTest {
         User first = user(1);
         aliases.vote(first.getId(), RECOGNISED, "Хибна назва");
         aliases.vote(first.getId(), RECOGNISED, CORRECTED);
-        assertThat(aliases.lookup(first.getId(), RECOGNISED)).map(IssuerAliases.Alias::value).contains(CORRECTED);
+        assertThat(aliases.lookup(first.getId(), RECOGNISED)).isEmpty();
 
         final User owner = user(3);
         assertThat(aliases.lookup(owner.getId(), RECOGNISED)).isEmpty();
@@ -58,9 +58,24 @@ class IssuerAliasesIT extends AbstractIntegrationTest {
         aliases.vote(second.getId(), RECOGNISED, CORRECTED);
         assertThat(aliases.lookup(owner.getId(), RECOGNISED)).contains(new IssuerAliases.Alias(CORRECTED, false));
 
-        aliases.vote(owner.getId(), RECOGNISED, OTHER);
-        assertThat(aliases.lookup(owner.getId(), RECOGNISED)).contains(new IssuerAliases.Alias(OTHER, true));
         assertThat(aliases.lookup(owner.getId(), "інший текст")).isEmpty();
+    }
+
+    @Test
+    void ac4_anOwnersOwnVoteRewritesOnlyOnceTwoOwnersVotedForItsValue() {
+        User owner = user(4);
+        aliases.vote(owner.getId(), RECOGNISED, OTHER);
+        assertThat(aliases.lookup(owner.getId(), RECOGNISED)).isEmpty();
+
+        User first = user(5);
+        User second = user(6);
+        aliases.vote(first.getId(), RECOGNISED, CORRECTED);
+        aliases.vote(second.getId(), RECOGNISED, CORRECTED);
+        assertThat(aliases.lookup(owner.getId(), RECOGNISED)).isEmpty();
+        assertThat(aliases.lookup(first.getId(), RECOGNISED)).contains(new IssuerAliases.Alias(CORRECTED, true));
+
+        aliases.vote(first.getId(), RECOGNISED, OTHER);
+        assertThat(aliases.lookup(owner.getId(), RECOGNISED)).contains(new IssuerAliases.Alias(OTHER, true));
     }
 
     private User user(int number) {
