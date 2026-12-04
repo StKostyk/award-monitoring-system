@@ -47,13 +47,19 @@ export interface AnalyticsTrends {
   sources: { rising: SourceTrend[]; falling: SourceTrend[] };
 }
 
-/** The least-squares estimate of the year after the last complete one, when there are enough complete years. */
+/** The forecast model chosen by rolling-origin error. */
+export type ProjectionModel = 'MEAN' | 'DRIFT' | 'LINEAR';
+
+/** The forecast of the year after the last complete one with its 90 % interval, when there are enough complete years. */
 export interface TrendProjection {
   status: ProjectionStatus;
   basis: { from: number; to: number } | null;
   slope: number | null;
   year: number | null;
   estimate: number | null;
+  model: ProjectionModel | null;
+  lower: number | null;
+  upper: number | null;
 }
 
 export interface UniversityAnalytics {

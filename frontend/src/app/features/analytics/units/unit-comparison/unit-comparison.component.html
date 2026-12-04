@@ -90,6 +90,17 @@
             <td>
               @if (entry.row.perHundredMembers !== null) {
                 {{ entry.row.perHundredMembers | number: '1.0-1' }}
+                @if (entry.row.estimatedPerHundred !== null) {
+                  <span
+                    class="comparison__estimate"
+                    [attr.title]="'unitAnalytics.comparison.estimatedHint' | transloco"
+                    data-testid="comparison-estimate"
+                    >{{
+                      'unitAnalytics.comparison.estimated'
+                        | transloco: { value: (entry.row.estimatedPerHundred | number: '1.1-1') }
+                    }}</span
+                  >
+                }
               } @else {
                 —
               }
@@ -167,6 +178,17 @@
                 <span class="comparison__value">{{
                   entry.row.perHundredMembers | number: '1.0-1'
                 }}</span>
+                @if (entry.row.estimatedPerHundred !== null) {
+                  <span
+                    class="comparison__estimate"
+                    [attr.title]="'unitAnalytics.comparison.estimatedHint' | transloco"
+                    data-testid="comparison-estimate"
+                    >{{
+                      'unitAnalytics.comparison.estimated'
+                        | transloco: { value: (entry.row.estimatedPerHundred | number: '1.1-1') }
+                    }}</span
+                  >
+                }
                 @if (!entry.row.facultyLevel) {
                   <span class="comparison__track" aria-hidden="true">
                     <i [style.width.%]="entry.perHundredWidth"></i>

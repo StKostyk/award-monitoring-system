@@ -1,6 +1,7 @@
 package ua.edu.chnu.awards.analytics.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.EnumSet;
 import java.util.List;
@@ -62,13 +63,14 @@ public class UniversityAnalyticsService {
         UnitTotals totals = UnitFiguresHelper.totals(figures, period, previous);
         List<UnitComparisonRow> rows = comparison.rows(university.getId(), COMPARED, figures, period, previous);
         List<UnitYearCount> byYear = UnitFiguresHelper.byYear(figures, period);
+        double share = PeriodHelper.currentShare(period, LocalDate.now(clock));
         return new UniversityAnalytics(new OrganizationRef(university.getId(), university.getName(),
             university.getNameUk(), university.getCode(), university.getOrgType()), period, previous,
             period.to() == currentYear, figures.generatedAt(), totals, byYear,
             MonthCountsHelper.byMonth(figures, period.to(), now), rows,
             UnitFiguresHelper.byCategory(figures, period, previous), UnitFiguresHelper.byLevel(figures, period,
-                previous), UnitFiguresHelper.bySource(figures), trends.of(figures, period, previous),
-            ProjectionHelper.of(byYear, currentYear), highlights.ofUniversity(rows, totals));
+                previous), UnitFiguresHelper.bySource(figures), trends.of(figures, period, previous, share),
+            ProjectionHelper.of(byYear, currentYear), highlights.of(rows, totals, share));
     }
 
     private Organization university() {

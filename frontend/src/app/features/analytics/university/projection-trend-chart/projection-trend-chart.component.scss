@@ -24,6 +24,7 @@
 }
 
 .years__stack {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -68,6 +69,22 @@
   }
 }
 
+.years__interval {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  width: 14px;
+  min-height: 2px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 1px var(--app-pane)) drop-shadow(0 0 1px var(--app-pane));
+  border: 2px solid var(--mat-sys-on-surface);
+  border-right: 0;
+  border-left: 0;
+  background: linear-gradient(var(--mat-sys-on-surface), var(--mat-sys-on-surface)) center / 2px
+    100% no-repeat;
+}
+
 .years__running {
   padding: 2px 6px;
   border-radius: 999px;
@@ -103,6 +120,17 @@
   height: 12px;
   border-radius: 3px;
   background: var(--app-bar);
+
+  &--interval {
+    width: 10px;
+    margin-left: 10px;
+    border-radius: 0;
+    border: 2px solid var(--mat-sys-on-surface);
+    border-right: 0;
+    border-left: 0;
+    background: linear-gradient(var(--mat-sys-on-surface), var(--mat-sys-on-surface)) center / 2px
+      100% no-repeat;
+  }
 
   &--rest {
     margin-left: 10px;

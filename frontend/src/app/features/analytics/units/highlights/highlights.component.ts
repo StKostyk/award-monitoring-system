@@ -7,6 +7,8 @@ import { organizationName } from '../../../../shared/organization-name';
 import { HighlightType, UnitHighlight } from '../unit-analytics.service';
 
 const STRENGTHS: readonly HighlightType[] = ['GROWTH', 'ABOVE_AVERAGE'];
+const SMALLEST_P = 0.001;
+const LARGEST_POSTERIOR = 0.995;
 
 /**
  * W2 A: units that stand out as a big count, the previous count beside it and one line; strengths and gaps apart,
@@ -43,6 +45,7 @@ export class HighlightsComponent {
         current: highlight.current,
         previous: highlight.previous,
       }),
+      stat: this.stat(highlight, language),
     }));
   });
   protected readonly capped = computed(() => {
@@ -61,6 +64,42 @@ export class HighlightsComponent {
   protected toggle(): void {
     this.expanded.update((expanded) => !expanded);
   }
+
+  private stat(highlight: UnitHighlight, language: string): { text: string; hint: string } | null {
+    const keys = 'unitAnalytics.highlights.stat';
+    if (highlight.pValue !== null) {
+      return {
+        text:
+          highlight.pValue < SMALLEST_P
+            ? this.transloco.translate(`${keys}.pBelow`)
+            : this.transloco.translate(`${keys}.p`, {
+                value: decimal(highlight.pValue, 3, language),
+              }),
+        hint: this.transloco.translate(
+          `${keys}.${highlight.type === 'ABOVE_AVERAGE' ? 'funnelHint' : 'pHint'}`,
+        ),
+      };
+    }
+    if (highlight.posterior !== null) {
+      return {
+        text:
+          highlight.posterior >= LARGEST_POSTERIOR
+            ? this.transloco.translate(`${keys}.posteriorAbove`)
+            : this.transloco.translate(`${keys}.posterior`, {
+                value: decimal(highlight.posterior, 2, language),
+              }),
+        hint: this.transloco.translate(`${keys}.posteriorHint`),
+      };
+    }
+    return null;
+  }
+}
+
+function decimal(value: number, digits: number, language: string): string {
+  return new Intl.NumberFormat(language === 'en' ? 'en-GB' : 'uk-UA', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 function sentenceKey(highlight: UnitHighlight): string {

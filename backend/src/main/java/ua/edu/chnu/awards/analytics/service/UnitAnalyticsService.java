@@ -2,6 +2,7 @@ package ua.edu.chnu.awards.analytics.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +108,7 @@ public class UnitAnalyticsService {
             UnitFiguresHelper.byYear(figures, period), MonthCountsHelper.byMonth(figures, period.to(), now), rows,
             UnitFiguresHelper.byCategory(figures, period, previous),
             UnitFiguresHelper.byLevel(figures, period, previous), UnitFiguresHelper.bySource(figures),
-            ranking.of(figures, totals.members()), faculty ? highlights.of(rows, totals) : List.of());
+            ranking.of(figures, totals.members()), faculty
+                ? highlights.of(rows, totals, PeriodHelper.currentShare(period, LocalDate.now(clock))) : List.of());
     }
 }

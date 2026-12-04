@@ -21,6 +21,7 @@ function row(
     approved: figure(current, 0),
     awardedPeople: 1,
     perHundredMembers: null,
+    estimatedPerHundred: null,
     verified: 0,
     byYear,
     ...changes,

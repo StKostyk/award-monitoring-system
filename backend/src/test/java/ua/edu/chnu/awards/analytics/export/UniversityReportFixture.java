@@ -51,17 +51,19 @@ final class UniversityReportFixture {
 
     static UniversityAnalytics university() {
         return university(8, new TrendProjection(TrendProjection.Status.PROJECTED, new YearRange(2022, 2025),
-            new BigDecimal("2.5"), 2027, 31L));
+            new BigDecimal("2.5"), 2027, 31L, TrendProjection.Model.LINEAR, 22L, 40L));
     }
 
     static UniversityAnalytics university(int faculties, TrendProjection projection) {
         List<OrganizationRef> units = IntStream.rangeClosed(1, faculties)
             .mapToObj(UniversityReportFixture::facultyRef).toList();
         List<UnitComparisonRow> rows = new ArrayList<>();
-        rows.add(new UnitComparisonRow(UNIVERSITY, true, true, 3, Figure.of(1, 0), 0, null, 0, years(0), null));
+        rows.add(new UnitComparisonRow(UNIVERSITY, true, true, 3, Figure.of(1, 0), 0, null, null, 0, years(0),
+            null));
         for (int i = 0; i < units.size(); i++) {
             rows.add(new UnitComparisonRow(units.get(i), false, i != 1, 20 + i, Figure.of(10 + i, 8), 6,
-                BigDecimal.valueOf(40 + i * 10L, 0).setScale(1), 7, years(2), null));
+                BigDecimal.valueOf(40 + i * 10L, 0).setScale(1),
+                BigDecimal.valueOf(42 + i * 8L, 0).setScale(1), 7, years(2), null));
         }
         List<CategoryComparison> byCategory = IntStream.rangeClosed(1, 6)
             .mapToObj(i -> new CategoryComparison(category(i), 12 - i, 5)).toList();
@@ -79,8 +81,8 @@ final class UniversityReportFixture {
             List.of(new LevelComparison(RecognitionLevel.NATIONAL, 70, 60),
                 new LevelComparison(RecognitionLevel.INTERNATIONAL, 50, 40)),
             new SourceSummary(List.of(new SourceSummary.Source("Ministry of Education", 9)), 4), trends, projection,
-            List.of(new UnitHighlight(UnitHighlight.Type.ABOVE_AVERAGE, units.getLast(), 17, 8),
-                new UnitHighlight(UnitHighlight.Type.BELOW_AVERAGE, units.getFirst(), 10, 8)));
+            List.of(new UnitHighlight(UnitHighlight.Type.ABOVE_AVERAGE, units.getLast(), 17, 8, 0.0004, null),
+                new UnitHighlight(UnitHighlight.Type.BELOW_AVERAGE, units.getFirst(), 10, 8, null, 0.93)));
     }
 
     static UniversityAnalytics empty() {

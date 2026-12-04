@@ -158,9 +158,19 @@ test.describe('university analytics', () => {
     await toggleLanguage(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('University analytics');
     await expect(page.getByTestId('university-projection')).toContainText(
-      /Projected for|Too few complete years/,
+      /Projected for .*\(90 % interval \d+–\d+; [a-z ]+\)|Too few complete years/,
     );
     expect(await noHorizontalScroll(page)).toBe(true);
+  });
+
+  test('5_3_4 shows the test statistic of each tested highlight', async ({ browser }) => {
+    const page = await signedIn(browser, SEED.rector);
+    await page.goto('/analytics/university');
+    await expect(page.getByTestId('section-highlights')).toBeVisible();
+    const stats = page.getByTestId('highlight-stat');
+
+    await expect(stats.first()).toHaveText(/^(p = 0,\d{3}|p < 0,001|P = 0,\d{2}|P > 0,99)$/);
+    await expect(stats.first()).toHaveAttribute('title', /.+/);
   });
 
   test('9.7 ac2_1 ac2_4 shows the trend as a faculty grid whose totals match the api', async ({

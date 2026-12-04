@@ -202,6 +202,46 @@ describe('UnitComparisonComponent', () => {
     expect(String(navigate.mock.calls[0][0])).toBe('/analytics/units/64?from=2024&to=2026');
   });
 
+  it('5_3_4_ranks_the_rate_column_by_the_estimate_and_shows_it_beside_the_rate', () => {
+    const rows = facultyAnalytics().units.map((row) =>
+      row.unit.id === 66 ? { ...row, perHundredMembers: 60 } : row,
+    );
+    fixture.componentRef.setInput('rows', rows);
+    pane.pane.view.set('table');
+    fixture.detectChanges();
+    sortBy(6, 'comparison-full-table');
+
+    expect(
+      firstCells('comparison-full-table').map((cell) => cell.replace(/\s*\(inactive\)/, '')),
+    ).toEqual([
+      'Department of Mathematical Analysis',
+      'Faculty level',
+      'Department of Algebra and Informatics',
+    ]);
+    const estimates = [
+      ...fixture.nativeElement.querySelectorAll('[data-testid="comparison-estimate"]'),
+    ].map((estimate) => (estimate as HTMLElement).textContent!.trim());
+    expect(estimates).toEqual(['est. 21.4', 'est. 50.2']);
+  });
+
+  it('5_3_4_breaks_equal_estimates_by_the_raw_rate', () => {
+    const rows = facultyAnalytics().units.map((row) =>
+      row.facultyLevel ? row : { ...row, estimatedPerHundred: 30 },
+    );
+    fixture.componentRef.setInput('rows', rows);
+    pane.pane.view.set('table');
+    fixture.detectChanges();
+    sortBy(6, 'comparison-full-table');
+
+    expect(
+      firstCells('comparison-full-table').map((cell) => cell.replace(/\s*\(inactive\)/, '')),
+    ).toEqual([
+      'Faculty level',
+      'Department of Mathematical Analysis',
+      'Department of Algebra and Informatics',
+    ]);
+  });
+
   it('ac3_3_draws_approved_and_per_100_members_as_bars_against_the_largest_department', () => {
     const tracks = (id: number) =>
       [
