@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
  * The HTTP client that reaches the OCR engine on the internal network {@code ocr-net} (ADR-025).
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(OcrProperties.class)
+@EnableConfigurationProperties({OcrProperties.class, OcrRiskProperties.class})
 public class OcrConfig {
 
     /**

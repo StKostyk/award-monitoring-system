@@ -299,6 +299,9 @@ Written in this PRD's PR, `x-status: planned`:
 - `GET /ocr/thresholds` (3.4.5): replaces the 3.3.6 stub; 200 `OcrRiskThreshold {threshold (0.5-1), epsilon,
   delta, source enum [MARKS, SHIPPED], units, errors, computedAt nullable, curve: [{threshold, units, errors,
   pValue}]}`; 401; 403. `OcrFieldThreshold` is removed.
+- `GET /ocr/thresholds/bound` (3.4.5, added in the story): 200 `OcrRiskBound {guaranteed, epsilon, delta}` for
+  reviewers (`award:approve:level1`), since the batch dialog of AC-5.5 is shown to reviewers and the full threshold
+  is for the administrator only; 401; 403.
 - Problem `award-possible-duplicate` (3.4.6): `DuplicateMatch` gains `matchProbability` (number 0-1); its
   description no longer requires the same award date.
 
@@ -348,7 +351,7 @@ Preconditions: `docker compose up -d --build` from `develop` with the feature me
 accounts `lecturer.fmi` (owner), `secretary.fmi` and `secretary2.fmi` (level 1 reviewers of ФМІ), `admin@chnu.edu.ua`
 with the seed password; samples from `.\tools\ocr-bench.ps1 -Export build\ocr-samples`; the private directory with
 `truth.json` labelled; Python with `ml/requirements.txt`; Chrome at `http://localhost`. For steps 8-9
-`APP_OCR_CALIBRATION_CRON` a minute ahead and `app.ocr.risk.min-units` = 20; for step 11 `APP_DUPLICATE_FIT_CRON` a
+`APP_OCR_CALIBRATION_CRON` a minute ahead and `app.ocr.risk.min-units` = 100; for step 11 `APP_DUPLICATE_FIT_CRON` a
 minute ahead and `app.duplicates.min-pairs` = 10.
 
 1. Upload `stamped-scan.jpg` and `skewed-10.jpg` as `lecturer.fmi`; psql `select parsed_metadata->'fields' from
@@ -381,10 +384,13 @@ minute ahead and `app.duplicates.min-pairs` = 10.
    null, `document_check_model` = `off` after the start recompute; the health component `fieldModel` is UP with
    `state: OFF`. With the switch on and a broken copy of `field-model.json` (e.g. `"featuresVersion": 2`): the
    application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. (AC-4.5)
-8. Seed 30 verified units with psql (documents with marks, 2 flagged at high probability), wait for the job.
-   Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ and the curve; audit `OCR_THRESHOLD_COMPUTED`;
-   checks of open requests recomputed. (AC-5.1, AC-5.3, AC-5.4)
-9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403. (AC-5.5)
+8. Seed 152 verified units with psql (`VERIFIED` documents with marks on title, issuer and date: 150 at 0.995, 2
+   with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99), wait for the job.
+   Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ = 0.98, errors 0 and a curve of 3 points (0.97
+   fails); audit `OCR_THRESHOLD_COMPUTED` (`to` 0.98); checks of open requests recomputed; a second run stores a
+   row and no audit row. (AC-5.1, AC-5.3, AC-5.4)
+9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403;
+   `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1}`. (AC-5.5)
 10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Нагород, що
     збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %». (AC-5.5)
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.

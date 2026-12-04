@@ -6,7 +6,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { ReviewTemplate, ReviewsService } from '../reviews.service';
+import { ReviewTemplate, ReviewsService, RiskBound } from '../reviews.service';
 import {
   COMMENT_MAX_LENGTH,
   DecisionDialogComponent,
@@ -28,6 +28,7 @@ const translations = {
         required: 'Вкажіть, що потрібно виправити',
         tooLong: 'Не більше 2000 символів',
         verified: 'Документи перевірено',
+        bound: 'Помилкових не більше {{epsilon}} % з імовірністю {{confidence}} %',
         confirm: { APPROVE: 'Затвердити', RETURN: 'Повернути', REJECT: 'Відхилити' },
         to: { DEAN: 'декану', higher: 'на вищий рівень' },
         template: 'Шаблон відповіді',
@@ -69,7 +70,7 @@ function problem(status: number, type?: string, extra: object = {}): HttpErrorRe
 describe('DecisionDialogComponent', () => {
   let fixture: ComponentFixture<DecisionDialogComponent>;
   const ref = { close: vi.fn(), disableClose: false };
-  const reviews = { templates: vi.fn() };
+  const reviews = { templates: vi.fn(), riskBound: vi.fn() };
   const submit = vi.fn();
 
   beforeEach(() => sessionStorage.clear());
@@ -77,12 +78,14 @@ describe('DecisionDialogComponent', () => {
   async function create(
     settings: Omit<DecisionDialogData, 'draft' | 'submit'>,
     templates: ReviewTemplate[] = [],
+    bound: RiskBound = { guaranteed: true, epsilon: 0.02, delta: 0.1 },
   ): Promise<HTMLElement> {
     const data: DecisionDialogData = { ...settings, draft: '42', submit };
     ref.close.mockReset();
     ref.disableClose = false;
     submit.mockReset().mockReturnValue(of('done'));
     reviews.templates.mockReset().mockReturnValue(of(templates));
+    reviews.riskBound.mockReset().mockReturnValue(of(bound));
     await TestBed.configureTestingModule({
       imports: [
         DecisionDialogComponent,
@@ -246,6 +249,45 @@ describe('DecisionDialogComponent', () => {
     find(element, 'decision-confirm')?.click();
 
     expect(submit).toHaveBeenCalledWith({ verified: true });
+  });
+
+  it('ac5_5_a_matching_batch_shows_the_error_bound_while_documents_verified_is_ticked', async () => {
+    const element = await create({
+      decision: 'APPROVE',
+      target: null,
+      documents: 4,
+      count: 4,
+      verifiedDefault: true,
+      riskBound: true,
+    });
+
+    expect(find(element, 'decision-bound')?.textContent?.trim()).toBe(
+      'Помилкових не більше 2 % з імовірністю 90 %',
+    );
+    find(element, 'decision-verified')?.querySelector('input')?.click();
+    fixture.detectChanges();
+    expect(find(element, 'decision-bound')).toBeNull();
+  });
+
+  it('ac5_5_no_bound_without_a_threshold_below_one_or_outside_a_matching_batch', async () => {
+    const settings = {
+      decision: 'APPROVE' as const,
+      target: null,
+      documents: 4,
+      count: 4,
+      verifiedDefault: true,
+    };
+    let element = await create({ ...settings, riskBound: true }, [], {
+      guaranteed: false,
+      epsilon: 0.02,
+      delta: 0.1,
+    });
+    expect(find(element, 'decision-bound')).toBeNull();
+
+    TestBed.resetTestingModule();
+    element = await create(settings);
+    expect(find(element, 'decision-bound')).toBeNull();
+    expect(reviews.riskBound).not.toHaveBeenCalled();
   });
 
   it('ac5_1_a_batch_with_documents_offers_the_mark_unticked_without_the_default', async () => {

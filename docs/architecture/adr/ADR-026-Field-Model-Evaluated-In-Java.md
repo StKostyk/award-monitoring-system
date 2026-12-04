@@ -96,6 +96,12 @@ differs is recomputed once and logged with the count.
   parts), `FieldModelHealthIndicator`; `DocumentCheck`, `ReadingRecorder`, `DocumentCheckView`, `FieldFlagging` and
   `DocumentVerification` use the probability while the model is on.
 - `ml/study_export.py` writes the file; `docs/ml/MODEL_REPORT.md` reports the study it comes from.
+- Addendum 3.4.5: the file's `calibrationUnits` (the real set's calibration split, counts per lowest probability
+  in hundredths) are read with the model (`FieldModel.shippedUnits`). `LearnThenTestUtils` chooses the one threshold
+  on the lowest field probability; `RiskThresholdJob` stores a run in `ocr_risk_thresholds` (reviewer marks once
+  there are 200 of them, the shipped counts before), and `RiskThresholds` gives the value in force to
+  `DocumentCheck` and `DocumentCheckView`: the latest row, the shipped computation without one, the reading
+  threshold 0.7 while the model is off.
 
 ## Compliance & Quality
 
@@ -120,3 +126,4 @@ differs is recomputed once and logged with the count.
 | **Date** | **Author** | **Changes** | **Reason** |
 |----------|------------|-------------|------------|
 | 2026-12-04 | Stefan Kostyk | Initial decision | Story 3.4.4 (SCRUM-221) |
+| 2026-12-04 | Stefan Kostyk | Addendum: shipped calibration counts and the threshold in force | Story 3.4.5 (SCRUM-217) |

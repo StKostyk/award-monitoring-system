@@ -24,6 +24,7 @@ final class FieldModelDefinition {
     private final double intercept;
     private final DoubleUnaryOperator calibration;
     private final DoubleUnaryOperator fallback;
+    private final List<LearnThenTestUtils.UnitBin> calibrationUnits;
 
     private FieldModelDefinition(JsonNode root, List<Feature> features) {
         this.featuresVersion = FieldModelFileUtils.require(root, "featuresVersion", ReadingFeaturesUtils.VERSION);
@@ -39,6 +40,7 @@ final class FieldModelDefinition {
         this.intercept = parameters.path("intercept").doubleValue();
         this.calibration = FieldModelFileUtils.calibration(root.path("calibration"), "calibration");
         this.fallback = FieldModelFileUtils.calibration(root.path("fallback"), "fallback");
+        this.calibrationUnits = FieldModelFileUtils.units(root.path("calibrationUnits").path("bins"));
         for (double value : scale) {
             if (value == 0) {
                 throw new IllegalArgumentException("scale must not hold 0");
@@ -84,6 +86,15 @@ final class FieldModelDefinition {
             z += coefficients[i] * (transformed(features.get(i), field, confidence, values) - mean[i]) / scale[i];
         }
         return 1 - calibration.applyAsDouble(FieldModelFileUtils.sigmoid(z));
+    }
+
+    /**
+     * The calibration documents of the real set grouped by their lowest field probability (AC-5.3).
+     *
+     * @return the bins; empty when the file has none
+     */
+    List<LearnThenTestUtils.UnitBin> calibrationUnits() {
+        return calibrationUnits;
     }
 
     private static double transformed(Feature feature, String field, double confidence, Map<String, ?> values) {

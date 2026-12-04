@@ -262,7 +262,11 @@ date with what the document says.
   the recognition; it does not change the award.
 - To approve several matching awards at once, filter by **Matches the document**, use **Select all on this page**
   and **Approve (N)**. **Documents checked** is ticked by default; an award whose check changed after the page
-  loaded is still decided, and the result list notes it.
+  loaded is still decided, and the result list notes it. While it is ticked the dialog states the error bound in
+  force, e.g. «at most 2 % of all checked, with probability 90 %», of awards that match their document and still
+  contain an error.
+- A field **below the threshold** equals the award but was recognised with a probability under the threshold in
+  force; check it in the document.
 
 ### Correcting an award
 

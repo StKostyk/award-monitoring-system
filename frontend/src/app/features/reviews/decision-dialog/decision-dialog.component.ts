@@ -6,6 +6,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -46,7 +47,8 @@ export const COMMENT_MAX_LENGTH = 2000;
 /**
  * The decision to confirm, the level an escalation goes to (null: the next level of each award) and whether the
  * award has documents (in a batch, how many of its awards have one); `count` is the number of awards of a batch,
- * and `verifiedDefault` ticks «documents verified» from the start. `draft` names where the typed comment is kept
+ * and `verifiedDefault` ticks «documents verified» from the start; `riskBound` shows the error bound of the
+ * threshold in force while «documents verified» is ticked (a batch of awards that match their documents). `draft` names where the typed comment is kept
  * for the signed-in user (the award id, or the awards of a batch); `submit` sends the decision, and the dialog
  * closes with its answer or stays open on a failure.
  */
@@ -56,6 +58,7 @@ export interface DecisionDialogData<R = unknown> {
   documents: number;
   count?: number;
   verifiedDefault?: boolean;
+  riskBound?: boolean;
   draft: string;
   submit: (input: DecisionInput) => Observable<R>;
 }
@@ -166,6 +169,11 @@ interface DecisionProblem {
           {{ 'reviews.decide.verified' | transloco }}
         </mat-checkbox>
       }
+      @if (boundParams(); as params) {
+        <p class="decision__bound" data-testid="decision-bound">
+          {{ 'reviews.decide.bound' | transloco: params }}
+        </p>
+      }
       @if (problem(); as shown) {
         <p class="decision__problem" role="alert" data-testid="decision-error">
           {{ shown.key | transloco: shown.params }}
@@ -222,6 +230,12 @@ interface DecisionProblem {
       font: var(--mat-sys-title-small);
     }
 
+    .decision__bound {
+      margin: 0;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
     .decision__problem {
       margin: 0;
       color: var(--mat-sys-error);
@@ -262,6 +276,24 @@ export class DecisionDialogComponent {
     (!this.data.count || this.data.documents === this.data.count);
   readonly verified = new FormControl(this.offersVerified && !!this.data.verifiedDefault, {
     nonNullable: true,
+  });
+  private readonly verifiedOn = toSignal(this.verified.valueChanges, {
+    initialValue: this.verified.value,
+  });
+  private readonly bound = toSignal(
+    this.data.riskBound
+      ? inject(ReviewsService)
+          .riskBound()
+          .pipe(catchError(() => of(null)))
+      : of(null),
+    { initialValue: null },
+  );
+  /** The bound line's values while it holds and «documents verified» is ticked. */
+  readonly boundParams = computed(() => {
+    const bound = this.bound();
+    return bound?.guaranteed && this.verifiedOn()
+      ? { epsilon: percent(bound.epsilon), confidence: percent(1 - bound.delta) }
+      : null;
   });
   readonly template = new FormControl<number | null>(null);
   readonly templates = toSignal(
@@ -376,4 +408,9 @@ function explain(error: unknown, self: string | null): DecisionProblem {
     return { key: 'reviews.decide.errors.network' };
   }
   return { key: reviewProblemKey(type) };
+}
+
+/** A share as a percentage with at most one decimal. */
+function percent(share: number): string {
+  return String(Math.round(share * 1000) / 10);
 }

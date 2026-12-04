@@ -20,7 +20,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 |------------|--------------|-------------|
 | **User Domain** | `users`, `user_roles`, `role_delegations`, `organizations`, `dashboard_preferences` | Identity, access control, approval authority lent to a colleague, organizational structure, colour scheme, dashboard layouts and getting-started progress |
 | **Authentication Domain** | `one_time_tokens`, `user_devices`, `oauth2_*` | Email links, known browsers, authorization-server state |
-| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes`, `ocr_field_reviews` | Core business entities for award management, issuer names learned from corrections, reviewer marks on read fields |
+| **Award Domain** | `awards`, `award_versions`, `award_categories`, `documents`, `ocr_alias_votes`, `ocr_field_reviews`, `ocr_risk_thresholds` | Core business entities for award management, issuer names learned from corrections, reviewer marks on read fields, the document check threshold |
 | **Workflow Domain** | `award_requests`, `review_decisions`, `review_templates` | Multi-level approval workflow tracking |
 | **Compliance Domain** | `audit_logs`, `consent_records`, `legal_holds`, `erasure_requests`, `retention_runs` | GDPR compliance, audit trails, erasure and retention |
 | **Notification Domain** | `notifications`, `notification_preferences`, `event_publication` | Communication, user preferences, event publication registry |
@@ -684,6 +684,34 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 
 ---
 
+### 2.7 Entity: `ocr_risk_thresholds`
+
+**Description**: Runs of the document check calibration (V062, 3.4.5). Each run of the job (`APP_OCR_CALIBRATION_CRON`, default 05:00 Kyiv) chooses the threshold on the lowest field probability by Learn-then-Test: 0.99, 0.98, …, 0.50 are tested in order, each with the binomial p-value P(Bin(n, ε) ≤ k), and the last one before the first p-value above δ is kept (1 when 0.99 already fails), so at most ε of the checked awards are `MATCHES` with a wrong field, with probability at least 1 − δ.
+
+**Business Rules**:
+- The latest row is in force while the field model is on; without a row the counts shipped in `field-model.json` give the threshold (not stored); with the model off the reading threshold `app.ocr.threshold` (0.7) applies and no bound is shown
+- Calibration units: one per document with `processing_status` `VERIFIED` and marks on title, issuer or date in `ocr_field_reviews` within `app.ocr.risk.window-days` (365), its lowest marked probability floored to hundredths, wrong when a field is flagged; at least `app.ocr.risk.min-units` (200) of them → source `MARKS`, otherwise the shipped counts → `SHIPPED`
+- Every run stores a row under a transaction-scoped advisory lock; when the threshold differs from the previous row (or there is none) the job writes one `OCR_THRESHOLD_COMPUTED` audit row, so two instances or two runs a day audit one change once; every run then recomputes the check of every pending award with a certificate or diploma (only a differing check is written, and an award that fails is retried on the next run)
+- Aggregates only: no document, person or text; not audited by trigger
+
+| **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
+|------------|---------------|--------------|-------------|-----------------|-----------------|
+| `computation_id` | `BIGSERIAL` | NO | auto | PK | Identifier |
+| `threshold` | `NUMERIC(3,2)` | NO | - | CHECK `ck_ocr_risk_thresholds_threshold` (0.50 to 1.00) | Lowest field probability an award needs for `MATCHES`; 1 when no tested value passed |
+| `epsilon` | `NUMERIC(4,3)` | NO | - | - | Bound on the share of checked awards that are `MATCHES` and wrong (`app.ocr.risk.epsilon`, 0.02) |
+| `delta` | `NUMERIC(4,3)` | NO | - | - | Allowed probability that the bound fails (`app.ocr.risk.delta`, 0.10) |
+| `source` | `VARCHAR(10)` | NO | - | CHECK `ck_ocr_risk_thresholds_source` (`MARKS`, `SHIPPED`) | Where the calibration units came from |
+| `units` | `INTEGER` | NO | - | CHECK `ck_ocr_risk_thresholds_counts` (errors between 0 and units) | Calibration documents (n) |
+| `errors` | `INTEGER` | NO | - | - | Documents at or above the threshold with a wrong field (k), an estimate and not a bound |
+| `curve` | `JSONB` | NO | - | - | Every tested threshold with `threshold`, `units`, `errors`, `pValue`, the failing one last |
+| `computed_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the job ran |
+
+**Indexes**: `ocr_risk_thresholds_pkey`, `idx_ocr_risk_thresholds_computed` on `(computed_at DESC)`
+
+**Relationships**: none
+
+---
+
 ## 3. Workflow Domain
 
 ### 3.1 Entity: `award_requests`
@@ -881,6 +909,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 - `DATA_EXPORT` - the person downloaded their own data (`entity_type` = `GDPR`, `entity_id` = the user; `new_values` carries the entry count of each list section of the file)
 - `AUDIT_EXPORT` - an `audit:read` holder downloaded the audit trail of an award as CSV (`entity_type` = `awards`, `entity_id` = the award, `user_id` = the auditor; `new_values` = `rows` written and `truncated` when older rows beyond 10 000 were left out)
 - `UNIT_REMINDED` - a faculty secretary or dean (own or delegated role) sent «Нагадати завідувачу» to a colleague of a department with no counted award this year (`entity_type` = `organizations`, `entity_id` = the department, `user_id` = the sender; `new_values` = `recipientId`, `year`). Written in the reminder's transaction under the department's advisory lock; the newest row within `app.reminders.unit-interval` refuses the next reminder with 409 `recently-reminded` and is the department's `lastReminderAt` (9.4.5)
+- `OCR_THRESHOLD_COMPUTED` - the calibration job chose a document check threshold other than the previous one, or the first one (`entity_type` = `ocr_risk_thresholds`, `entity_id` = the computation, `user_id` null; `new_values` = `from` (absent on the first run), `to`, `source`, `units`, `errors`). Written in the job's transaction under its advisory lock (3.4.5)
 - `ANALYTICS_EXPORTED` - a dean, faculty secretary or rector exported the analytics of a faculty or department (`entity_type` = `ANALYTICS`, `entity_id` = the unit, `user_id` = the exporter; `new_values` = `format` (`csv`, `xlsx`, `pdf`), the period `from` and `to`, `language` and `peopleNamed`, the number of people named in the file); not written for a refused request (5.2.3). The rector or the rector's secretary exporting the board report writes the same row with `entity_id` = the university, `format` = `board-pdf` and `peopleNamed` = 0 (5.3.3). A person exporting their own approved awards for a CV writes it with `entity_id` = `user_id` = the person and `new_values` = `format` (`cv-pdf`, `cv-text`), `language` and `count`, never award content (9.4.4)
 - `DOCUMENT_DOWNLOAD` - a reader of the award downloaded a document (`entity_type` = `documents`, `entity_id` = the document, `user_id` = the reader; `new_values` = `awardId`, and `via: colleague` when a colleague opened a document shown on a shared award, 4.3.8); uploads and deletions are the trigger's `INSERT` and `DELETE` rows with the caller as actor (Feature 3.1)
 - `DOCUMENT_SHARING_CHANGED` - a document was shown to or hidden from colleagues (`entity_type` = `documents`, `entity_id` = the document, `user_id` = the award owner; `new_values` = `awardId`, `from`, `to` as booleans); written for an effective change by the owner and for each flag cleared when the award returns to `PRIVATE`; the record of the owner's consent (4.3.8)

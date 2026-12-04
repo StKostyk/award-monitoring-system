@@ -1,12 +1,20 @@
 package ua.edu.chnu.awards.document.service;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.context.ApplicationEventPublisher;
 
 import ua.edu.chnu.awards.document.config.OcrProperties;
+import ua.edu.chnu.awards.document.config.OcrRiskProperties;
+import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 
 /**
  * OCR settings for unit tests.
@@ -18,6 +26,10 @@ public final class OcrPropertiesHelper {
 
     /** The longest recognised text kept. */
     public static final int MAX_TEXT_LENGTH = 20_000;
+
+    public static final int MIN_UNITS = 200;
+
+    public static final int WINDOW_DAYS = 365;
 
     private OcrPropertiesHelper() {
     }
@@ -41,6 +53,30 @@ public final class OcrPropertiesHelper {
      */
     public static UploadEvents uploadEvents(ApplicationEventPublisher events, boolean enabled) {
         return new UploadEvents(events, reading(enabled));
+    }
+
+    /**
+     * The default error guarantee of the threshold.
+     *
+     * @return epsilon 0.02, delta 0.10, 200 units, 365 days
+     */
+    public static OcrRiskProperties risk() {
+        return new OcrRiskProperties(new BigDecimal("0.02"), new BigDecimal("0.10"), MIN_UNITS, WINDOW_DAYS);
+    }
+
+    /**
+     * Thresholds over a store holding one computation with the given threshold.
+     *
+     * @param model     the field model
+     * @param threshold the stored threshold
+     * @return the thresholds
+     */
+    public static RiskThresholds thresholds(FieldModel model, String threshold) {
+        RiskThresholdStore store = mock(RiskThresholdStore.class);
+        when(store.latest()).thenReturn(Optional.of(new OcrRiskThreshold(new BigDecimal(threshold),
+            new BigDecimal("0.02"), new BigDecimal("0.10"), OcrRiskThreshold.MARKS, MIN_UNITS, 0, Instant.now(),
+            List.of())));
+        return new RiskThresholds(store, model, reading(true), risk());
     }
 
     /**

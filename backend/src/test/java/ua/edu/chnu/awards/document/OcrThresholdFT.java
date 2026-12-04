@@ -1,0 +1,219 @@
+package ua.edu.chnu.awards.document;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+
+import java.time.LocalDate;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+
+import ua.edu.chnu.awards.authz.RoleType;
+import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
+import ua.edu.chnu.awards.document.service.RiskThresholdJob;
+import ua.edu.chnu.awards.organization.entity.Organization;
+import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
+import ua.edu.chnu.awards.support.AbstractFunctionalTest;
+import ua.edu.chnu.awards.support.AwardApi;
+import ua.edu.chnu.awards.user.repository.UserRepository;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestPropertySource(properties = {"app.ocr.model-enabled=true",
+    "app.ocr.risk.min-units=" + OcrThresholdFT.MIN_UNITS})
+class OcrThresholdFT extends AbstractFunctionalTest {
+
+    static final int MIN_UNITS = 100;
+
+    private static final String ADMIN = "ft.risk.admin@chnu.edu.ua";
+    private static final String SECRETARY = "ft.risk.secretary@chnu.edu.ua";
+    private static final String EMPLOYEE = "ft.risk.employee@chnu.edu.ua";
+    private static final long UNIVERSITY_ID = 1L;
+    private static final long FACULTY_ID = 10L;
+    private static final long FINAL_AT_SECRETARY_CATEGORY = 21L;
+    private static final int CLEAN_UNITS = 150;
+    private static final int WRONG_UNITS = 2;
+    private static final String THRESHOLDS = "/api/v1/ocr/thresholds";
+    private static final String COMPUTED =
+        "select count(*) from audit_logs where action_type = 'OCR_THRESHOLD_COMPUTED'";
+    private static final String TITLE = "Грамота за сумлінну працю";
+    private static final String ISSUER = "Чернівецька обласна державна адміністрація";
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private RiskThresholdJob job;
+
+    private final LocalDate date = LocalDate.now(AwardApi.KYIV).minusMonths(2);
+
+    @BeforeAll
+    void createAccounts() {
+        Organization university = organizationRepository.findById(UNIVERSITY_ID).orElseThrow();
+        Organization faculty = organizationRepository.findById(FACULTY_ID).orElseThrow();
+        Organization department = organizationRepository.findById(departmentOf()).orElseThrow();
+        withRole(ADMIN, university, RoleType.SYSTEM_ADMIN, university);
+        withRole(SECRETARY, faculty, RoleType.FACULTY_SECRETARY, faculty);
+        withRole(EMPLOYEE, department, RoleType.EMPLOYEE, department);
+    }
+
+    @BeforeEach
+    void clearThresholds() {
+        jdbc.update("delete from ocr_risk_thresholds");
+        jdbc.update("delete from documents where storage_key like 'risk/%'");
+    }
+
+    @AfterAll
+    void deleteAwards() {
+        jdbc.update("delete from ocr_risk_thresholds");
+        jdbc.execute("alter table awards disable trigger user");
+        try {
+            jdbc.update("delete from awards where user_id in"
+                + " (select user_id from users where email_address like 'ft.risk.%')");
+        } finally {
+            jdbc.execute("alter table awards enable trigger user");
+        }
+        for (String email : new String[] {ADMIN, SECRETARY, EMPLOYEE}) {
+            userRepository.findByEmailAddressIgnoreCase(email).ifPresent(userRepository::delete);
+        }
+    }
+
+    @Test
+    void ac5_5_the_administrator_reads_the_threshold_and_a_reviewer_only_the_bound() {
+        as(tokenOf(ADMIN)).get(THRESHOLDS).then()
+            .statusCode(HttpStatus.OK.value())
+            .body("threshold", equalTo(0.99f))
+            .body("epsilon", equalTo(0.02f))
+            .body("delta", equalTo(0.1f))
+            .body("source", equalTo(OcrRiskThreshold.SHIPPED))
+            .body("units", greaterThan(0))
+            .body("computedAt", nullValue())
+            .body("curve", hasSize(2))
+            .body("curve[0].pValue", org.hamcrest.Matchers.lessThanOrEqualTo(0.1f));
+        as(tokenOf(SECRETARY)).get(THRESHOLDS).then().statusCode(HttpStatus.FORBIDDEN.value());
+        as(tokenOf(EMPLOYEE)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.FORBIDDEN.value());
+        as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then()
+            .statusCode(HttpStatus.OK.value())
+            .body("guaranteed", equalTo(true))
+            .body("epsilon", equalTo(0.02f))
+            .body("delta", equalTo(0.1f));
+    }
+
+    @Test
+    void ac5_3_ac5_4_the_job_uses_enough_marks_audits_a_change_once_and_rechecks_open_requests_every_run() {
+        long marked = submitted();
+        units(marked, CLEAN_UNITS, "0.995", false);
+        units(marked, WRONG_UNITS, "0.97", true);
+        long open = submitted();
+        certificate(open);
+        stale(open);
+        long audited = count(COMPUTED);
+
+        OcrRiskThreshold first = job.run();
+
+        assertThat(first.source()).isEqualTo(OcrRiskThreshold.MARKS);
+        assertThat(first.threshold()).isEqualByComparingTo("0.98");
+        assertThat(first.units()).isEqualTo(CLEAN_UNITS + WRONG_UNITS);
+        assertThat(first.errors()).isZero();
+        assertThat(count(COMPUTED)).isEqualTo(audited + 1);
+        assertThat(jdbc.queryForObject("select new_values ->> 'to' from audit_logs"
+            + " where action_type = 'OCR_THRESHOLD_COMPUTED' order by log_id desc limit 1", String.class))
+            .isEqualTo("0.98");
+        assertThat(check(open)).isNotEqualTo(Map.of("document_check", "MATCHES", "confidence", "0.0100"));
+        as(tokenOf(ADMIN)).get(THRESHOLDS).then().statusCode(HttpStatus.OK.value())
+            .body("source", equalTo(OcrRiskThreshold.MARKS))
+            .body("threshold", equalTo(0.98f))
+            .body("computedAt", org.hamcrest.Matchers.notNullValue());
+
+        stale(open);
+        OcrRiskThreshold second = job.run();
+
+        assertThat(second.threshold()).isEqualByComparingTo("0.98");
+        assertThat(count(COMPUTED)).isEqualTo(audited + 1);
+        assertThat(count("select count(*) from ocr_risk_thresholds")).isEqualTo(2);
+        assertThat(check(open)).isNotEqualTo(Map.of("document_check", "MATCHES", "confidence", "0.0100"));
+    }
+
+    @Test
+    void ac5_3_too_few_marks_keep_the_shipped_counts() {
+        long marked = submitted();
+        units(marked, MIN_UNITS - 1, "0.995", false);
+
+        OcrRiskThreshold result = job.run();
+
+        assertThat(result.source()).isEqualTo(OcrRiskThreshold.SHIPPED);
+        assertThat(result.threshold()).isEqualByComparingTo("0.99");
+        assertThat(jdbc.queryForObject("select source from ocr_risk_thresholds", String.class))
+            .isEqualTo(OcrRiskThreshold.SHIPPED);
+    }
+
+    private long submitted() {
+        return AwardApi.submitted(tokenOf(EMPLOYEE), Map.of("titleUk", TITLE, "awardingOrganization", ISSUER,
+            "awardDate", date.toString(), "categoryId", FINAL_AT_SECRETARY_CATEGORY));
+    }
+
+    private void units(long awardId, int count, String confidence, boolean flagged) {
+        jdbc.update("""
+            with docs as (
+              insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key,
+                                     uploaded_by, document_type, processing_status)
+              select a.award_id, 'unit.pdf', 'PDF', 1024, 'awards', 'risk/' || a.award_id || '/' || g, a.user_id,
+                     'CERTIFICATE', 'VERIFIED'
+                from awards a cross join generate_series(1, ?) g where a.award_id = ?
+              returning document_id)
+            insert into ocr_field_reviews (document_id, field, confidence, flagged)
+            select d.document_id, f.field, cast(? as numeric), f.field = 'titleUk' and ?
+              from docs d cross join (values ('titleUk'), ('awardingOrganization'), ('awardDate')) f(field)
+            """, count, awardId, confidence, flagged);
+    }
+
+    private void certificate(long awardId) {
+        jdbc.update("insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key,"
+            + " uploaded_by, document_type, processing_status, confidence_score, parsed_metadata)"
+            + " select award_id, 'cert.pdf', 'PDF', 1024, 'awards', 'risk/open/' || award_id, user_id, 'CERTIFICATE',"
+            + " 'COMPLETED', 0.9, cast(? as jsonb) from awards where award_id = ?",
+            ("{\"fields\": {\"titleUk\": {\"value\": \"%s\", \"confidence\": 0.9},"
+                + " \"awardingOrganization\": {\"value\": \"%s\", \"confidence\": 0.9},"
+                + " \"awardDate\": {\"value\": \"%s\", \"confidence\": 0.9}}}").formatted(TITLE, ISSUER, date),
+            awardId);
+    }
+
+    private void stale(long awardId) {
+        jdbc.update("update awards set document_check = 'MATCHES', document_confidence = 0.01 where award_id = ?",
+            awardId);
+    }
+
+    private Map<String, Object> check(long awardId) {
+        return jdbc.queryForMap("select document_check, document_confidence::text as confidence from awards"
+            + " where award_id = ?", awardId);
+    }
+
+    private long count(String sql) {
+        Long count = jdbc.queryForObject(sql, Long.class);
+        assertThat(count).isNotNull();
+        return count;
+    }
+
+    private long departmentOf() {
+        Long id = jdbc.queryForObject("select min(org_id) from organizations where parent_org_id = ?"
+            + " and org_type = 'DEPARTMENT' and is_active", Long.class, FACULTY_ID);
+        assertThat(id).isNotNull();
+        return id;
+    }
+}

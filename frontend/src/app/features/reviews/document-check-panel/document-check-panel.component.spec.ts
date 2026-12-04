@@ -68,7 +68,7 @@ const translations = {
           results: {
             MATCH: 'збігається',
             DIFFERS: 'інакше в документі',
-            LOW: 'низька впевненість',
+            LOW: 'нижче порогу',
             NOT_FOUND: 'не знайдено',
           },
           symbols: { MATCH: '✓', DIFFERS: '≠', LOW: '?', NOT_FOUND: '—' },

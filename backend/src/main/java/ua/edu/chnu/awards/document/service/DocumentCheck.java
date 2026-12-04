@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
 import ua.edu.chnu.awards.award.entity.Award;
 import ua.edu.chnu.awards.award.entity.AwardStatus;
 import ua.edu.chnu.awards.award.entity.DocumentCheckStatus;
-import ua.edu.chnu.awards.document.config.OcrProperties;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentType;
 import ua.edu.chnu.awards.document.repository.DocumentRepository;
@@ -48,7 +47,7 @@ public class DocumentCheck {
     private final DocumentRepository documents;
     private final IssuerAliases aliases;
     private final IssuerMatcher matcher;
-    private final OcrProperties properties;
+    private final RiskThresholds thresholds;
     private final NamedParameterJdbcTemplate jdbc;
     private final FieldModel model;
 
@@ -87,9 +86,11 @@ public class DocumentCheck {
             return new Result(DocumentCheckStatus.PENDING, null, Map.of());
         }
         Map<String, String> submitted = submitted(award);
+        BigDecimal threshold = thresholds.inForce();
         Map<String, FieldCheck> fields = new LinkedHashMap<>();
         for (String field : FIELDS) {
-            fields.put(field, field(field, submitted.get(field), readings(certificates, field, model), award));
+            fields.put(field, field(field, submitted.get(field), readings(certificates, field, model), award,
+                threshold));
         }
         boolean matches = fields.values().stream().allMatch(check -> check.result() == FieldResult.MATCH);
         BigDecimal confidence = fields.values().stream().map(FieldCheck::shown).filter(Objects::nonNull)
@@ -97,7 +98,8 @@ public class DocumentCheck {
         return new Result(matches ? DocumentCheckStatus.MATCHES : DocumentCheckStatus.CHECK, confidence, fields);
     }
 
-    private FieldCheck field(String field, String submitted, List<Reading> readings, Award award) {
+    private FieldCheck field(String field, String submitted, List<Reading> readings, Award award,
+                             BigDecimal threshold) {
         if (readings.isEmpty()) {
             return new FieldCheck(FieldResult.NOT_FOUND, null, null, null, null);
         }
@@ -109,7 +111,7 @@ public class DocumentCheck {
             Reading best = readings.stream().max(Comparator.comparing(Reading::shown)).orElseThrow();
             return best.check(FieldResult.DIFFERS);
         }
-        return reading.check(reading.shown().compareTo(properties.threshold()) >= 0 ? FieldResult.MATCH
+        return reading.check(reading.shown().compareTo(threshold) >= 0 ? FieldResult.MATCH
             : FieldResult.LOW);
     }
 

@@ -1,0 +1,73 @@
+package ua.edu.chnu.awards.document.service;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.stereotype.Component;
+
+import ua.edu.chnu.awards.document.config.OcrProperties;
+import ua.edu.chnu.awards.document.config.OcrRiskProperties;
+import ua.edu.chnu.awards.document.dto.OcrRiskBound;
+import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * The document check threshold in force (story 3.4.5): the latest stored run of the calibration job, or the
+ * computation over the counts shipped with the field model before the first run; the fixed reading threshold while
+ * the field model is off (AC-4.5).
+ */
+@Component
+@RequiredArgsConstructor
+public class RiskThresholds {
+
+    private final RiskThresholdStore store;
+    private final FieldModel model;
+    private final OcrProperties properties;
+    private final OcrRiskProperties risk;
+
+    /**
+     * The value a read field needs to count as a match.
+     *
+     * @return the chosen threshold on the calibrated probability, or the reading threshold while the model is off
+     */
+    public BigDecimal inForce() {
+        return model.active() ? current().threshold() : properties.threshold();
+    }
+
+    /**
+     * The threshold with its guarantee, source and curve (AC-5.5).
+     *
+     * @return the latest stored threshold, or the one computed from the shipped counts when none is stored
+     */
+    public OcrRiskThreshold current() {
+        return store.latest().orElseGet(() -> compute(model.shippedUnits(), OcrRiskThreshold.SHIPPED, null));
+    }
+
+    /**
+     * The bound shown before a batch approval of matching awards (AC-5.5).
+     *
+     * @return the bound and whether it holds now
+     */
+    public OcrRiskBound bound() {
+        OcrRiskThreshold current = current();
+        return new OcrRiskBound(model.active() && current.threshold().compareTo(BigDecimal.ONE) < 0,
+            current.epsilon(), current.delta());
+    }
+
+    /**
+     * Chooses a threshold over calibration units with the configured guarantee (AC-5.1).
+     *
+     * @param bins       the calibration documents by lowest field probability
+     * @param source     {@link OcrRiskThreshold#MARKS} or {@link OcrRiskThreshold#SHIPPED}
+     * @param computedAt when it is computed; null for a computation that is not stored
+     * @return the threshold
+     */
+    OcrRiskThreshold compute(List<LearnThenTestUtils.UnitBin> bins, String source, Instant computedAt) {
+        LearnThenTestUtils.Computation result = LearnThenTestUtils.compute(bins, risk.epsilon().doubleValue(),
+            risk.delta().doubleValue());
+        return new OcrRiskThreshold(result.threshold(), risk.epsilon(), risk.delta(), source, result.units(),
+            result.errors(), computedAt, result.curve());
+    }
+}

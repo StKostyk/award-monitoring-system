@@ -130,6 +130,16 @@ export interface ReviewTemplate {
 /** Whose requests the queue shows: the caller's, nobody's or everybody's (null). */
 export type ReviewAssignment = 'me' | 'unassigned';
 
+/**
+ * The bound on the share of checked awards that match their document and have a wrong field (`epsilon`), holding
+ * with probability 1 − `delta`; `guaranteed` is false while no threshold passed or the field model is off.
+ */
+export interface RiskBound {
+  guaranteed: boolean;
+  epsilon: number;
+  delta: number;
+}
+
 /** The comparison of an award's fields with its recognised document. */
 export type DocumentCheck = 'MATCHES' | 'CHECK' | 'PENDING';
 
@@ -254,6 +264,11 @@ export class ReviewsService {
   /** Applies one decision to up to 50 awards; answers one result per item in the order sent. */
   decideBatch(request: BatchDecisionRequest): Observable<BatchItemResult[]> {
     return this.http.post<BatchItemResult[]>(`${environment.apiUrl}/reviews/decisions`, request);
+  }
+
+  /** The error bound of approving awards that match their documents together (story 3.4.5). */
+  riskBound(): Observable<RiskBound> {
+    return this.http.get<RiskBound>(`${environment.apiUrl}/ocr/thresholds/bound`);
   }
 
   /** The comment templates of a decision, in the language the interface shows. */

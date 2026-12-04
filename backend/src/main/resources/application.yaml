@@ -167,6 +167,13 @@ app:
     max-attempts: ${APP_OCR_MAX_ATTEMPTS:3}
     # calibrated probability of a read field from ocr/field-model.json (3.4.4, ADR-026); false keeps the confidence
     model-enabled: ${APP_OCR_MODEL_ENABLED:true}
+    # document check threshold chosen by Learn-then-Test with an error guarantee (3.4.5, ADR-026)
+    calibration-cron: ${APP_OCR_CALIBRATION_CRON:0 0 5 * * *}
+    risk:
+      epsilon: 0.02
+      delta: 0.10
+      min-units: 200
+      window-days: 365
   documents:
     bucket: ${STORAGE_BUCKET:award-documents}
     max-file-size: 10MB

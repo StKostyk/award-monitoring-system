@@ -51,7 +51,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | Done |
 | 10f | 3.2.6 Stamped skewed scans read as empty text | 3.2 | 2 | SCRUM-210 | #584 | no | Done |
 | 10g | 3.2.7 Issuer alias votes keyed on the recognised text | 3.2 | 2 | SCRUM-211 | #587 | no | Done |
-| 10m | 3.4.5 Document check threshold with an error guarantee | 3.4 | 5 | SCRUM-217 | #596 | no | To do |
+| 10m | 3.4.5 Document check threshold with an error guarantee | 3.4 | 5 | SCRUM-217 | #596 | no | In review |
 | 10l | 3.3.5 Bulk approval of awards that match their documents | 3.3 | 2 | SCRUM-216 | #595 | no | Done |
 | 10k | 3.3.4 Document check in the review pane with reviewer marks | 3.3 | 5 | SCRUM-215 | #594 | no | Done |
 | 10j | 3.3.3 Document check of submitted awards in the queue | 3.3 | 5 | SCRUM-214 | #593 | no | Done |

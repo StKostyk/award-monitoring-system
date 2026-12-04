@@ -86,10 +86,13 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
         long employee = withRole(EMPLOYEE, department, RoleType.EMPLOYEE, department);
         withRole(OUTSIDER, other, RoleType.EMPLOYEE, other);
         jdbc.update("update users set last_name = 'Петренко' where user_id = ?", employee);
+        jdbc.update("insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)"
+            + " values (0.70, 0.02, 0.10, 'MARKS', 200, 0, '[]')");
     }
 
     @AfterAll
     void deleteAwards() {
+        jdbc.update("delete from ocr_risk_thresholds");
         jdbc.execute("alter table awards disable trigger user");
         try {
             jdbc.update("delete from awards where user_id in"

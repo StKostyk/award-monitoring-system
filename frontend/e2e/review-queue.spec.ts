@@ -282,6 +282,10 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     certificate(id, title, 'Міністерство освіти і науки України');
     const document = certificate(differing, `${title} інша`, 'Чернівецька міська рада');
     sql(
+      `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
+       values (0.70, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+    );
+    sql(
       `update awards set document_check = 'MATCHES', document_confidence = 0.93 where award_id = ${id}`,
     );
     sql(
@@ -330,7 +334,7 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await page.context().close();
   });
 
-  test('ac5_1 ac5_2 ac5_3 matching awards are approved together with their documents verified', async ({
+  test('ac5_1 ac5_2 ac5_3 3.4 ac5_5 matching awards are approved together with their documents verified', async ({
     browser,
   }) => {
     const token = uniqueToken();
@@ -357,10 +361,17 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
     await expect(page.getByTestId('review-item').filter({ hasText: token })).toHaveCount(2);
     sql(`update awards set document_check = 'CHECK' where award_id = ${changed}`);
+    sql(
+      `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
+       values (0.99, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+    );
     await page.getByTestId('batch-select-all').locator('input').check();
     await page.getByTestId('batch-approve').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('decision-verified').locator('input')).toBeChecked();
+    await expect(dialog.getByTestId('decision-bound')).toHaveText(
+      'Нагород, що збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %',
+    );
     await dialog.getByTestId('decision-confirm').click();
 
     await expect(page.getByTestId('batch-done')).toBeVisible();

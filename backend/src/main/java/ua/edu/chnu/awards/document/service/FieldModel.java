@@ -7,6 +7,7 @@ import java.math.RoundingMode;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -99,6 +100,15 @@ public final class FieldModel {
      */
     public boolean active() {
         return definition != null;
+    }
+
+    /**
+     * The calibration documents shipped with the model, used while too few reviewer marks exist (AC-5.3).
+     *
+     * @return the bins by lowest field probability; empty while the model is off or not loaded
+     */
+    public List<LearnThenTestUtils.UnitBin> shippedUnits() {
+        return definition == null ? List.of() : definition.calibrationUnits();
     }
 
     /**

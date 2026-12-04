@@ -1912,8 +1912,8 @@ paths:
         The latest threshold the nightly job chose by Learn-then-Test: the share of checked awards that are
         `MATCHES` and have a wrong field is at most `epsilon` with probability at least 1 − `delta`, computed from reviewer
         marks (`MARKS`) or the counts shipped with the model (`SHIPPED`); the curve lists every tested threshold
-        (`SYSTEM_ADMIN`, story 3.4.5).
-      x-status: planned
+        (`system:configure`, so `SYSTEM_ADMIN` only; story 3.4.5). Before the first run of the job it answers the
+        computation over the shipped counts with `computedAt` null.
       security:
         - bearerAuth: []
       operationId: getOcrThreshold
@@ -1924,6 +1924,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OcrRiskThreshold'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /ocr/thresholds/bound:
+    get:
+      tags: [Documents]
+      summary: Error bound shown before approving matching awards together
+      description: >
+        The bound of the threshold in force as the batch decision dialog shows it: at most `epsilon` of the checked
+        awards are `MATCHES` and have a wrong field, with probability 1 − `delta`; `guaranteed` is false while the
+        field model is off or no threshold below 1 passed, and the dialog then shows no bound (`award:approve:level1`,
+        story 3.4.5).
+      security:
+        - bearerAuth: []
+      operationId: getOcrRiskBound
+      responses:
+        '200':
+          description: The bound in force
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrRiskBound'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6812,8 +6836,9 @@ components:
           minimum: 0.5
           maximum: 1
           description: >
-            The threshold in force: the reading threshold (`app.ocr.threshold`, 0.7) until story 3.4.5 chooses one
-            with an error guarantee
+            The threshold in force, the same for every field: with the field model on, the one the calibration job
+            chose with an error guarantee (`GET /ocr/thresholds`, story 3.4.5), so an award is `MATCHES` when its
+            lowest field probability reaches it; with the model off, the reading threshold (`app.ocr.threshold`, 0.7)
         result:
           type: string
           enum: [MATCH, LOW, DIFFERS, NOT_FOUND]
@@ -6836,6 +6861,18 @@ components:
           items:
             type: string
             enum: [titleUk, descriptionUk, awardingOrganization, awardDate]
+
+    OcrRiskBound:
+      type: object
+      required: [guaranteed, epsilon, delta]
+      properties:
+        guaranteed:
+          type: boolean
+          description: True when the field model is on and a threshold below 1 is in force
+        epsilon:
+          type: number
+        delta:
+          type: number
 
     OcrRiskThreshold:
       type: object

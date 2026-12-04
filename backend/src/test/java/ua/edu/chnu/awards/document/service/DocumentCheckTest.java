@@ -51,11 +51,12 @@ class DocumentCheckTest {
     private final IssuerAliases aliases = mock(IssuerAliases.class);
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
     private final DocumentCheck check = new DocumentCheck(documents, aliases,
-        new IssuerMatcher(mock(OrganizationLookup.class)), OcrPropertiesHelper.reading(true), jdbc,
-        FieldModel.disabled());
+        new IssuerMatcher(mock(OrganizationLookup.class)),
+        OcrPropertiesHelper.thresholds(FieldModel.disabled(), "0.99"), jdbc, FieldModel.disabled());
     private final FieldModel shipped = FieldModelFixture.shipped();
     private final DocumentCheck modelled = new DocumentCheck(documents, aliases,
-        new IssuerMatcher(mock(OrganizationLookup.class)), OcrPropertiesHelper.reading(true), jdbc, shipped);
+        new IssuerMatcher(mock(OrganizationLookup.class)), OcrPropertiesHelper.thresholds(shipped, "0.70"), jdbc,
+        shipped);
     private Award award;
 
     @BeforeEach
@@ -255,6 +256,19 @@ class DocumentCheckTest {
             .containsExactly(FieldResult.LOW, new BigDecimal("0.7500"), new BigDecimal("0.5122"));
         assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
         assertThat(result.confidence()).isEqualByComparingTo("0.5122");
+    }
+
+    @Test
+    void ac5_1_with_the_model_on_a_field_needs_the_chosen_threshold_and_the_stored_one_is_ignored_when_off() {
+        Map<String, Object> title = Map.of(FieldExtractor.TITLE, Map.of("value", TITLE, "confidence", 0.91,
+            ReadingFeaturesUtils.FEATURES, FieldModelFixture.anchoredTitle()));
+        attach(certificate(title, field(FieldExtractor.ISSUER, ISSUER, 1.0), field(FieldExtractor.DATE, DATE, 1.0)));
+        DocumentCheck strict = new DocumentCheck(documents, aliases, new IssuerMatcher(mock(OrganizationLookup.class)),
+            OcrPropertiesHelper.thresholds(shipped, "0.99"), jdbc, shipped);
+
+        assertThat(strict.evaluate(award).fields().get(FieldExtractor.TITLE).result()).isEqualTo(FieldResult.LOW);
+        assertThat(strict.evaluate(award).status()).isEqualTo(DocumentCheckStatus.CHECK);
+        assertThat(check.evaluate(award).status()).isEqualTo(DocumentCheckStatus.MATCHES);
     }
 
     @Test

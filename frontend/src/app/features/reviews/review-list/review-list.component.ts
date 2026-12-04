@@ -349,14 +349,16 @@ export class ReviewListComponent implements OnInit {
     if (chosen.length === 0 || this.busy()) {
       return;
     }
+    const matching =
+      this.filters().check === 'MATCHES' &&
+      chosen.every((item) => item.documentCheck === 'MATCHES');
     const data: DecisionDialogData<BatchItemResult[]> = {
       decision,
       target: decision === 'ESCALATE' ? this.escalateTarget() : null,
       documents: chosen.filter((item) => item.documentCount > 0).length,
       count: chosen.length,
-      verifiedDefault:
-        this.filters().check === 'MATCHES' &&
-        chosen.every((item) => item.documentCheck === 'MATCHES'),
+      verifiedDefault: matching,
+      riskBound: matching,
       draft: `batch:${chosen.map((item) => item.awardId).join('-')}`,
       submit: (input: DecisionInput) => {
         this.busy.set(true);

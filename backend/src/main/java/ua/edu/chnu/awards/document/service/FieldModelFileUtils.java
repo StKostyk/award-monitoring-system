@@ -1,5 +1,9 @@
 package ua.edu.chnu.awards.document.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.function.DoubleUnaryOperator;
 
@@ -113,6 +117,27 @@ final class FieldModelFileUtils {
             throw new IllegalArgumentException("Unknown feature " + column + " (" + transform + ")");
         }
         return new FieldModelDefinition.Feature(column, transform, node.path("value").asText());
+    }
+
+    /**
+     * The shipped calibration bins.
+     *
+     * @param bins the bins node; missing gives no bins
+     * @return the bins with the lowest probability floored to hundredths
+     * @throws IllegalArgumentException when a bin is out of range
+     */
+    static List<LearnThenTestUtils.UnitBin> units(JsonNode bins) {
+        List<LearnThenTestUtils.UnitBin> result = new ArrayList<>();
+        for (JsonNode bin : bins) {
+            BigDecimal lowest = bin.path("lowest").decimalValue().setScale(2, RoundingMode.FLOOR);
+            int units = bin.path("units").asInt();
+            int wrong = bin.path("wrong").asInt();
+            if (lowest.signum() < 0 || lowest.compareTo(BigDecimal.ONE) > 0 || wrong < 0 || wrong > units) {
+                throw new IllegalArgumentException("calibrationUnits bin out of range: " + bin);
+            }
+            result.add(new LearnThenTestUtils.UnitBin(lowest, units, wrong));
+        }
+        return List.copyOf(result);
     }
 
     private static double interpolate(double[] x, double[] y, double p) {
