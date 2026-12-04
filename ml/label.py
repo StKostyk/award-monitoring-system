@@ -7,7 +7,8 @@ The private directory holds one subdirectory per person (P1 ... Pn) with the cer
 127.0.0.1 only, on a random port, with a random token in the URL; every request without the token or with another
 Host header is refused. The page shows each document with the fields the engine read (from ``<dir>/ml/rows.jsonl``
 when ``tools/ml-dataset.ps1 -Private`` ran before) and saves ``<dir>/truth.json`` atomically after each document;
-a new start resumes at the first document without an answer.
+a new start resumes at the first document without an answer. PDF pages are rendered to PNG on the server (pypdfium2),
+so a scanned PDF shows the same in every browser.
 
 Keys: Enter accepts the fields as shown (after a correction too), Alt+U marks the document unreadable, Alt+S names
 another file as the same certificate, Alt+B goes back one document.
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hmac
 import html
+import io
 import json
 import mimetypes
 import os
@@ -30,12 +32,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import pypdfium2 as pdfium
+
 LOOPBACK = "127.0.0.1"
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
 FIELDS = ("titleUk", "awardingOrganization", "awardDate")
 KINDS = ("school", "university", "sport", "science", "civic", "other")
 STATUSES = ("labelled", "unreadable")
 MAX_BODY = 64 * 1024
+RENDER_SCALE = 2.0
+RENDER_PIXELS = 2000
+PDFIUM = threading.Lock()
 PERSON = re.compile(r"P\d+")
 
 
@@ -79,11 +86,53 @@ class Store:
         if name not in self.names:
             raise KeyError(name)
         saved = self.truth.get(name)
+        pages = self.pages(name)
         if saved is not None:
-            return {**saved, "saved": True}
+            return {**saved, "saved": True, "pages": pages}
         read = self.read.get(name, {})
-        return {"status": "labelled", "kind": "other", "sameAs": None, "saved": False,
+        return {"status": "labelled", "kind": "other", "sameAs": None, "saved": False, "pages": pages,
                 **{field: read.get(field, "") for field in FIELDS}}
+
+    def pages(self, name: str) -> int:
+        """The number of pages to show: one for an image, the page count of a PDF, zero for a PDF that fails."""
+        file = self.path(name)
+        if file.suffix.lower() != ".pdf":
+            return 1
+        with PDFIUM:
+            try:
+                document = pdfium.PdfDocument(file)
+            except pdfium.PdfiumError:
+                return 0
+            try:
+                return len(document)
+            finally:
+                document.close()
+
+    def render(self, name: str, page: int) -> bytes:
+        """One page of a PDF as PNG, its longer side at most ``RENDER_PIXELS``; KeyError when there is none."""
+        file = self.path(name)
+        if file.suffix.lower() != ".pdf":
+            raise KeyError(name)
+        with PDFIUM:
+            try:
+                document = pdfium.PdfDocument(file)
+            except pdfium.PdfiumError as error:
+                raise KeyError(name) from error
+            try:
+                if not 0 <= page < len(document):
+                    raise KeyError(name)
+                pdf_page = document[page]
+                longer = max(pdf_page.get_size())
+                if longer <= 0:
+                    raise KeyError(name)
+                image = pdf_page.render(scale=min(RENDER_SCALE, RENDER_PIXELS / longer)).to_pil()
+            except pdfium.PdfiumError as error:
+                raise KeyError(name) from error
+            finally:
+                document.close()
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
 
     def save(self, answer: dict) -> None:
         """Validates an answer and writes ``truth.json`` atomically."""
@@ -153,7 +202,7 @@ def _handler(store: Store, token: str) -> type[BaseHTTPRequestHandler]:
             script = f"'nonce-{nonce}'" if nonce else "'none'"
             self.send_header("Content-Security-Policy",
                              f"default-src 'self'; script-src {script}; style-src 'unsafe-inline'; "
-                             "object-src 'self'; frame-ancestors 'none'")
+                             "object-src 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
 
@@ -181,6 +230,11 @@ def _handler(store: Store, token: str) -> type[BaseHTTPRequestHandler]:
                     file = store.path(name)
                     kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
                     self._send(HTTPStatus.OK, file.read_bytes(), kind)
+                elif url.path == "/api/page":
+                    number = query.get("page", [""])[0]
+                    if not number.isdigit():
+                        raise KeyError(number)
+                    self._send(HTTPStatus.OK, store.render(name, int(number)), "image/png")
                 else:
                     self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
             except KeyError:
@@ -216,8 +270,7 @@ def page(nonce: str) -> str:
 <style>
 body {{ font-family: system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 1fr 26rem;
        height: 100vh; background: #f6f6f4; color: #1d1d1b; }}
-#view {{ overflow: auto; background: #444; }} #view img {{ max-width: 100%; }}
-#view embed {{ width: 100%; height: 100%; }}
+#view {{ overflow: auto; background: #444; }} #view img {{ max-width: 100%; display: block; margin-bottom: .5rem; }}
 form {{ padding: 1rem; display: flex; flex-direction: column; gap: .6rem; overflow: auto; }}
 label {{ display: flex; flex-direction: column; font-size: .8rem; gap: .2rem; }}
 input, select {{ font-size: 1rem; padding: .3rem; }} .keys {{ font-size: .8rem; color: #555; }}
@@ -253,10 +306,19 @@ async function show() {{
   if (index >= names.length) {{ document.getElementById('status').textContent = 'All documents answered.'; return; }}
   const name = names[index];
   document.getElementById('status').textContent = `${{index + 1}}. ${{name}}`;
-  const element = document.createElement(name.toLowerCase().endsWith('.pdf') ? 'embed' : 'img');
-  element.src = q('/api/file', name);
-  view.append(element);
   const entry = await (await fetch(q('/api/entry', name))).json();
+  if (name.toLowerCase().endsWith('.pdf')) {{
+    if (!entry.pages) view.textContent = 'The PDF could not be opened.';
+    for (let page = 0; page < entry.pages; page++) {{
+      const image = document.createElement('img');
+      image.src = q('/api/page', name) + '&page=' + page;
+      view.append(image);
+    }}
+  }} else {{
+    const image = document.createElement('img');
+    image.src = q('/api/file', name);
+    view.append(image);
+  }}
   fields.forEach(f => document.getElementById(f).value = entry[f] || '');
   document.getElementById('kind').value = entry.kind || 'other';
   document.getElementById('sameAs').value = entry.sameAs || '';

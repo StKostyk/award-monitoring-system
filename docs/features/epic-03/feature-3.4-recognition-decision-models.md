@@ -134,7 +134,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   ratios c_miss / c_review of 5, 10 and 20, the Bayes threshold τ* = c_review / (c_review + c_miss) on the calibrated
   probability of a wrong field, and its observed cost against the 0.7 rule.
 - **AC-3.6** (Choice and export) Then the model with the lowest grouped Brier score is chosen, the simpler one when
-  the bootstrap intervals overlap, refit on all data and written to `backend/src/main/resources/ocr/field-model.json`
+  the bootstrap intervals overlap, refit on all rows of the main scheme (the real set when there is one, since the
+  synthetic rows lower the real-set score; 3.4.8) and written to `backend/src/main/resources/ocr/field-model.json`
   (`version`, `trainedAt`, `family`, feature list, coefficients or trees, calibration map, a fallback calibration
   of the raw confidence for readings without features, the aggregate counts of 3.4.5 and the metrics summary); no
   row, id or text of the real set is in it, and tree leaves hold at least 20 rows.
@@ -230,8 +231,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
 ## 6. Dependencies
 
 **Tables**: `documents.parsed_metadata` (JSONB, features added, no migration); `awards.document_check`,
-`document_confidence` (V059); `ocr_field_reviews` (V060, 3.3.4); new `ocr_risk_thresholds` (V061), new
-`duplicate_model_fits` (V062).
+`document_confidence` (V059); `ocr_field_reviews` (V060, 3.3.4); new `awards.document_check_model` (V061), new
+`ocr_risk_thresholds` (V062), new `duplicate_model_fits` (V063).
 
 **Endpoints**: changed `GET /awards/{id}/document-check` (probability), `GET /ocr/thresholds` (new schema), the
 problem `award-possible-duplicate` (`matchProbability`); no new path.
@@ -261,11 +262,17 @@ Proposed deviations:
   directory outside the repository with one subdirectory per person; only aggregates reach the repository. The
   shipped model holds coefficients or trees with at least 20 rows per leaf, which carry no single document.
   This is not university data, so the research authorisation of the open item does not apply to it.
+  As built (3.4.8, 2026-12-04): nine persons instead of five; 220 files answered (215 labelled, 5 unreadable)
+  against the target of 300 to 400; 186 documents of eight persons give 303 field rows (the ninth person's files
+  are HEIC or scanned PDFs the engine refuses); the two largest persons hold 81 % of the rows, above the 40 %
+  bound, so the leave-one-person-out intervals are wide; 19 of the 215 labelled documents (9 %) are in another
+  language, below the 10 % at which they would form their own group. Results in `docs/ml/MODEL_REPORT.md`.
 - **D3** The displayed «NN %» becomes the calibrated probability that the field is right; the raw confidence stays
   stored as a feature and for the fallback.
 - **D4** 3.3.6 (SCRUM-217) is replaced by 3.4.5: one threshold on the lowest field probability chosen by
   Learn-then-Test with a stated guarantee, instead of per-field thresholds from a 5 % rule without one;
-  `ocr_field_thresholds` (planned V061 of 3.3) is not created, V061 is `ocr_risk_thresholds`.
+  `ocr_field_thresholds` (planned V061 of 3.3) is not created; `ocr_risk_thresholds` is V062 (V061 is the model
+  version column of 3.4.4).
 - **D5a** (amended 2026-12-02 after the Monte Carlo study) The guarantee bounds the joint risk P(`MATCHES` and
   wrong), not the share among `MATCHES`: the conditional bound with a fixed sequence from 0.99 never passes (too few
   units at strict λ) and with Bonferroni over the grid needs about 3000 labelled documents to approve anything,
@@ -292,16 +299,22 @@ Written in this PRD's PR, `x-status: planned`:
 - `GET /ocr/thresholds` (3.4.5): replaces the 3.3.6 stub; 200 `OcrRiskThreshold {threshold (0.5-1), epsilon,
   delta, source enum [MARKS, SHIPPED], units, errors, computedAt nullable, curve: [{threshold, units, errors,
   pValue}]}`; 401; 403. `OcrFieldThreshold` is removed.
+- `GET /ocr/thresholds/bound` (3.4.5, added in the story): 200 `OcrRiskBound {guaranteed, epsilon, delta}` for
+  reviewers (`award:approve:level1`), since the batch dialog of AC-5.5 is shown to reviewers and the full threshold
+  is for the administrator only; 401; 403.
 - Problem `award-possible-duplicate` (3.4.6): `DuplicateMatch` gains `matchProbability` (number 0-1); its
   description no longer requires the same award date.
 
 ### 8.2 Migrations
 
-- **V061__ocr_risk_thresholds.sql** (3.4.5): `ocr_risk_thresholds (computation_id BIGSERIAL PK, threshold
+- **V061__award_document_check_model.sql** (3.4.4): `awards.document_check_model VARCHAR(16) NULL`, the version
+  (file fingerprint, `off` while the model is off) the stored check used; AC-4.3 recomputes the checks of another
+  version at start.
+- **V062__ocr_risk_thresholds.sql** (3.4.5): `ocr_risk_thresholds (computation_id BIGSERIAL PK, threshold
   NUMERIC(3,2) NOT NULL CK 0.50-1.00, epsilon NUMERIC(4,3) NOT NULL, delta NUMERIC(4,3) NOT NULL, source VARCHAR(10)
   NOT NULL CK `MARKS`, `SHIPPED`, units INTEGER NOT NULL, errors INTEGER NOT NULL, curve JSONB NOT NULL, computed_at
   TIMESTAMPTZ NOT NULL DEFAULT now())`, index `(computed_at DESC)`; no seed (no row = shipped counts on first run).
-- **V062__duplicate_model_fits.sql** (3.4.6): `duplicate_model_fits (fit_id BIGSERIAL PK, source VARCHAR(10) NOT
+- **V063__duplicate_model_fits.sql** (3.4.6): `duplicate_model_fits (fit_id BIGSERIAL PK, source VARCHAR(10) NOT
   NULL CK `EM`, `SHIPPED`, pairs INTEGER NOT NULL, match_share NUMERIC(6,5) NOT NULL, parameters JSONB NOT NULL,
   iterations INTEGER NOT NULL, log_likelihood DOUBLE PRECISION NULL, fitted_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   index `(fitted_at DESC)`.
@@ -338,7 +351,7 @@ Preconditions: `docker compose up -d --build` from `develop` with the feature me
 accounts `lecturer.fmi` (owner), `secretary.fmi` and `secretary2.fmi` (level 1 reviewers of ФМІ), `admin@chnu.edu.ua`
 with the seed password; samples from `.\tools\ocr-bench.ps1 -Export build\ocr-samples`; the private directory with
 `truth.json` labelled; Python with `ml/requirements.txt`; Chrome at `http://localhost`. For steps 8-9
-`APP_OCR_CALIBRATION_CRON` a minute ahead and `app.ocr.risk.min-units` = 20; for step 11 `APP_DUPLICATE_FIT_CRON` a
+`APP_OCR_CALIBRATION_CRON` a minute ahead and `app.ocr.risk.min-units` = 100; for step 11 `APP_DUPLICATE_FIT_CRON` a
 minute ahead and `app.duplicates.min-pairs` = 10.
 
 1. Upload `stamped-scan.jpg` and `skewed-10.jpg` as `lecturer.fmi`; psql `select parsed_metadata->'fields' from
@@ -351,22 +364,33 @@ minute ahead and `app.duplicates.min-pairs` = 10.
    (ends by asking for the labelling), then `python ml/label.py D:\Secrets\ocr-samples`; open the printed URL, accept
    one document (Enter), correct one, mark one unreadable (Alt+U), stop with Ctrl+C, start again. Expected:
    prefilled fields, `truth.json` updated after each, resumes at the fourth; the URL without the token answers 403;
-   `--host 0.0.0.0` is refused; `netstat -ano | findstr <port>` shows `127.0.0.1` only. (AC-2.3)
+   `--host 0.0.0.0` is refused; `netstat -ano | findstr <port>` shows `127.0.0.1` only; a scanned PDF shows each
+   page as an image, never a black frame. (AC-2.3, 3.4.8)
 4. `.\tools\ml-dataset.ps1 -Private D:\Secrets\ocr-samples` again; `git status`; grep `build/ml` for a labelled
-   title. Expected: `real.csv` in `<dir>\ml`, `build/ml/real-summary.md` with counts only, nothing new tracked, no
-   match. (AC-2.4)
+   title. Expected: the run prints the files skipped for their format (HEIC) and does not read again a file the
+   engine refused for good (415 or 422), so it passes with those present; `real.csv` in `<dir>\ml`,
+   `build/ml/real-summary.md` with counts only, nothing new tracked, no match. (AC-2.4, 3.4.8)
 5. `python ml/study.py --private D:\Secrets\ocr-samples --trained-at 2026-12-10 --out build\ml\study` (about 20
-   minutes), then the same with `--out build\ml\study2`. Expected: `report.md` with the six models, four schemes, metrics with intervals,
+   minutes), then the same with `--out build\ml\study2`. Expected: `report.md` with the six models and the two
+   lookup baselines (field; field and rule), the real-set and labels sections, four schemes, metrics with intervals,
    reliability, ROC, PR, cost and learning-curve figures; `field-model.json` without ids or text; `results.json` and
    `field-model.json` of both runs identical; the gate's `build/ml` check passes. (AC-3.1-3.7)
 6. Restart the backend; submit award A from `scan.png` as `lecturer.fmi`; as `secretary.fmi` open it in `/reviews`.
    Expected: «Імовірність правильного розпізнавання · NN %» per field, `probability` in `GET
-   /awards/{A}/document-check`, the start log names the model version and the recomputed count. (AC-4.1-4.4)
-7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result. (AC-4.5)
-8. Seed 30 verified units with psql (documents with marks, 2 flagged at high probability), wait for the job.
-   Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ and the curve; audit `OCR_THRESHOLD_COMPUTED`;
-   checks of open requests recomputed. (AC-5.1, AC-5.3, AC-5.4)
-9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403. (AC-5.5)
+   /awards/{A}/document-check`, the start log names the model version and the recomputed count;
+   `select document_check_model from awards where award_id = A` gives that version; marking a field wrong stores the
+   shown probability in `ocr_field_reviews.confidence`. (AC-4.1-4.4)
+7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result, `probability`
+   null, `document_check_model` = `off` after the start recompute; the health component `fieldModel` is UP with
+   `state: OFF`. With the switch on and a broken copy of `field-model.json` (e.g. `"featuresVersion": 2`): the
+   application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. (AC-4.5)
+8. Seed 152 verified units with psql (`VERIFIED` documents with marks on title, issuer and date: 150 at 0.995, 2
+   with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99), wait for the job.
+   Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ = 0.98, errors 0 and a curve of 3 points (0.97
+   fails); audit `OCR_THRESHOLD_COMPUTED` (`to` 0.98); checks of open requests recomputed; a second run stores a
+   row and no audit row. (AC-5.1, AC-5.3, AC-5.4)
+9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403;
+   `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1}`. (AC-5.5)
 10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Нагород, що
     збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %». (AC-5.5)
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.

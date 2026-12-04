@@ -1,9 +1,11 @@
 """AC-2.3 and AC-2.5: the labelling tool binds to 127.0.0.1 only, asks for its token and saves atomically."""
 
 import http.client
+import io
 import json
 import threading
 
+import pypdfium2 as pdfium
 import pytest
 
 import label
@@ -92,6 +94,44 @@ def test_ac23_page_and_files_are_served_with_the_token(server):
     assert call(server, "GET", "/api/file?token=secret-token&name=P1/a.jpg")[0] == 200
     assert call(server, "GET", "/api/file?token=secret-token&name=loose.jpg")[0] == 404
     assert call(server, "GET", "/api/file?token=secret-token&name=../../etc/passwd")[0] == 404
+
+
+def test_ac4_pdf_pages_are_rendered_as_png_on_the_server(server, private_dir):
+    document = pdfium.PdfDocument.new()
+    for _ in range(2):
+        document.new_page(200, 300)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    (private_dir / "P2" / "c.pdf").write_bytes(buffer.getvalue())
+    entry = json.loads(call(server, "GET", "/api/entry?token=secret-token&name=P2/c.pdf")[1])
+    assert entry["pages"] == 2
+    status, data = call(server, "GET", "/api/page?token=secret-token&name=P2/c.pdf&page=1")
+    assert status == 200
+    assert data.startswith(b"\x89PNG")
+    assert call(server, "GET", "/api/page?token=secret-token&name=P2/c.pdf&page=2")[0] == 404
+    assert call(server, "GET", "/api/page?token=secret-token&name=P2/c.pdf&page=x")[0] == 404
+    assert call(server, "GET", "/api/page?token=secret-token&name=P1/a.jpg&page=0")[0] == 404
+    assert call(server, "GET", "/api/page?name=P2/c.pdf&page=0")[0] == 403
+    statuses = []
+    threads = [threading.Thread(target=lambda n=n: statuses.append(
+        call(server, "GET", f"/api/page?token=secret-token&name=P2/c.pdf&page={n % 2}")[0])) for n in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert statuses == [200] * 8
+
+
+def test_ac4_a_pdf_the_renderer_cannot_open_gives_404_and_zero_pages(server):
+    entry = json.loads(call(server, "GET", "/api/entry?token=secret-token&name=P2/c.pdf")[1])
+    assert entry["pages"] == 0
+    assert call(server, "GET", "/api/page?token=secret-token&name=P2/c.pdf&page=0")[0] == 404
+
+
+def test_ac4_images_have_one_page_and_no_embed_remains(server):
+    entry = json.loads(call(server, "GET", "/api/entry?token=secret-token&name=P1/a.jpg")[1])
+    assert entry["pages"] == 1
+    assert b"embed" not in call(server, "GET", "/?token=secret-token")[1]
 
 
 def test_ac23_engine_fields_are_prefilled(server):

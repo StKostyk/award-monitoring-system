@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxAttempts    attempts before a document whose engine stays unreachable is marked failed
  * @param threshold      confidence below which a reading needs the owner's review
  * @param maxTextLength  longest recognised text kept, in characters
+ * @param modelEnabled   whether the check uses the calibrated probability of the field model (3.4.4)
  */
 @ConfigurationProperties(prefix = "app.ocr")
 public record OcrProperties(@DefaultValue("false") boolean enabled,
@@ -25,5 +26,6 @@ public record OcrProperties(@DefaultValue("false") boolean enabled,
                             @DefaultValue("4m") Duration readTimeout,
                             @DefaultValue("3") int maxAttempts,
                             @DefaultValue("0.7") BigDecimal threshold,
-                            @DefaultValue("20000") int maxTextLength) {
+                            @DefaultValue("20000") int maxTextLength,
+                            @DefaultValue("true") boolean modelEnabled) {
 }

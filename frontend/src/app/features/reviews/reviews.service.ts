@@ -42,7 +42,7 @@ export interface ReviewItem {
   documentCount: number;
   /** How the submitted fields compare with the recognised document; null without a recognised document. */
   documentCheck: DocumentCheck | null;
-  /** The lowest field confidence of the reading, 0 to 1; null when not read yet. */
+  /** The lowest field probability (confidence while the field model is off), 0 to 1; null when not read yet. */
   documentConfidence: number | null;
   delegatedFrom: UserRef | null;
   /** Set by `item()`, null on queue pages and claim responses. */
@@ -130,6 +130,16 @@ export interface ReviewTemplate {
 /** Whose requests the queue shows: the caller's, nobody's or everybody's (null). */
 export type ReviewAssignment = 'me' | 'unassigned';
 
+/**
+ * The bound on the share of checked awards that match their document and have a wrong field (`epsilon`), holding
+ * with probability 1 − `delta`; `guaranteed` is false while no threshold passed or the field model is off.
+ */
+export interface RiskBound {
+  guaranteed: boolean;
+  epsilon: number;
+  delta: number;
+}
+
 /** The comparison of an award's fields with its recognised document. */
 export type DocumentCheck = 'MATCHES' | 'CHECK' | 'PENDING';
 
@@ -145,6 +155,8 @@ export interface DocumentCheckField {
   awardValue: string | null;
   readValue: string | null;
   confidence: number | null;
+  /** Calibrated probability that the read value is right; null when not found or the field model is off. */
+  probability: number | null;
   threshold: number;
   result: FieldResult;
   documentId: number | null;
@@ -252,6 +264,11 @@ export class ReviewsService {
   /** Applies one decision to up to 50 awards; answers one result per item in the order sent. */
   decideBatch(request: BatchDecisionRequest): Observable<BatchItemResult[]> {
     return this.http.post<BatchItemResult[]>(`${environment.apiUrl}/reviews/decisions`, request);
+  }
+
+  /** The error bound of approving awards that match their documents together (story 3.4.5). */
+  riskBound(): Observable<RiskBound> {
+    return this.http.get<RiskBound>(`${environment.apiUrl}/ocr/thresholds/bound`);
   }
 
   /** The comment templates of a decision, in the language the interface shows. */

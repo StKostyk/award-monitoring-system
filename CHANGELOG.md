@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Document check threshold chosen nightly by Learn-then-Test, so at most 2 % of checked MATCHES awards hold a wrong field with probability 90 %; the batch dialog states the bound (3.4.5)
 - Model study of recognised fields (ml/study.py): six models compared with grouped validation and calibration; field-model.json and docs/ml/MODEL_REPORT.md
 - tools/ml-dataset.ps1 builds the labelled set of the recognition models from 45 synthetic templates under seven conditions, and ml/label.py labels private certificates on 127.0.0.1 only; real data stays in its private directory
 - Stored readings keep numeric reading features per field (rule, line confidence, issuer similarity, page angle and gray range) for the recognition models; no answer returns them
@@ -120,6 +121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- Document check and review pane use the calibrated probability that a read field is right (field model, APP_OCR_MODEL_ENABLED) (3.4.4)
+- Wrong-field model trained on the private set of real certificates (leave-one-person-out AUC 0.946, Brier 0.057), with lookup baselines in the model report; the labelling tool renders PDF pages itself.
 - OCR suggestions read misread script-font kind words (title marked at 75 %) and never take stamp text such as «Печатка» for the title; the field bench reaches 76 % (go).
 - The getting-started tour shows each role its own stops: the award path for employees, the review queue and unit analytics for reviewers, users and compliance for the administrator and the data protection officer.
 - Outgoing mail shows the sender name «Award Monitoring System» (`APP_MAIL_FROM_NAME`).

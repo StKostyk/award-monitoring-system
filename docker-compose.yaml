@@ -178,6 +178,7 @@ services:
       - CLAMAV_HOST=clamav
       - APP_OCR_ENABLED=${APP_OCR_ENABLED:-true}
       - APP_OCR_URL=http://ocr:8090
+      - APP_OCR_MODEL_ENABLED=${APP_OCR_MODEL_ENABLED:-true}
       # Authorization server as seen from the browser (nginx proxies it on port 80)
       - AUTH_ISSUER=http://localhost
       - AUTH_FRONTEND_URL=http://localhost

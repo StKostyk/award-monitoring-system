@@ -51,7 +51,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10a | 3.2.1 OCR engine container and the synthetic benchmark | 3.2 | 5 | SCRUM-205 | #571 | no | Done |
 | 10f | 3.2.6 Stamped skewed scans read as empty text | 3.2 | 2 | SCRUM-210 | #584 | no | Done |
 | 10g | 3.2.7 Issuer alias votes keyed on the recognised text | 3.2 | 2 | SCRUM-211 | #587 | no | Done |
-| 10m | 3.4.5 Document check threshold with an error guarantee | 3.4 | 5 | SCRUM-217 | #596 | no | To do |
+| 10m | 3.4.5 Document check threshold with an error guarantee | 3.4 | 5 | SCRUM-217 | #596 | no | In review |
 | 10l | 3.3.5 Bulk approval of awards that match their documents | 3.3 | 2 | SCRUM-216 | #595 | no | Done |
 | 10k | 3.3.4 Document check in the review pane with reviewer marks | 3.3 | 5 | SCRUM-215 | #594 | no | Done |
 | 10j | 3.3.3 Document check of submitted awards in the queue | 3.3 | 5 | SCRUM-214 | #593 | no | Done |
@@ -59,12 +59,13 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10h | 3.3.1 Deskew and contrast in the OCR engine | 3.3 | 5 | SCRUM-212 | #591 | no | Done |
 | 10s | 3.2.8 OCR engine drains an oversized body before refusing it | 3.2 | 1 | SCRUM-223 | #612 | no | Done |
 | 10r | 3.4.6 Probabilistic duplicate detection | 3.4 | 5 | SCRUM-222 | #605 | no | To do |
-| 10q | 3.4.4 Calibrated field probability in the document check | 3.4 | 5 | SCRUM-221 | #604 | no | To do |
+| 10q | 3.4.4 Calibrated field probability in the document check | 3.4 | 5 | SCRUM-221 | #604 | no | In review |
 | 10p | 3.4.3 Model study: wrong-field prediction and calibration | 3.4 | 5 | SCRUM-220 | #603 | no | Done |
 | 10o | 3.4.2 Labelled set: synthetic generator at scale and the labelling tool | 3.4 | 5 | SCRUM-219 | #602 | no | In review |
 | 10n | 3.4.1 Reading features in the engine answer and the stored reading | 3.4 | 5 | SCRUM-218 | #601 | no | Done |
 | 10t | 3.3.6 Stale field mark shows why it was refused | 3.3 | 1 | SCRUM-224 | #615 | no | Done |
-| 10u | 3.4.7 Review labels: final approval, shown fields, marks reset, alias votes | 3.4 | 3 | SCRUM-225 | #623 | no | In review |
+| 10u | 3.4.7 Review labels: final approval, shown fields, marks reset, alias votes | 3.4 | 3 | SCRUM-225 | #623 | no | Done |
+| 10v | 3.4.8 Real-set field model and report | 3.4 | 3 | SCRUM-226 | #625 | no | In review |
 
 Total: 34 points, sprints 3–4.
 

@@ -46,7 +46,7 @@ class ReadingRecorderTest {
     private final FieldReviewStore reviews = mock(FieldReviewStore.class);
     private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
         new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
-        check, reviews, clock);
+        check, reviews, clock, FieldModel.disabled());
 
     @Test
     void ac2_2_ac3_anAttemptMovesTheDocumentToProcessingCountsTheAttemptsAndClearsTheMarks() {
@@ -95,13 +95,35 @@ class ReadingRecorderTest {
     }
 
     @Test
+    void ac4_2_withTheModelOnTheStatusFollowsTheLowestCalibratedProbability() {
+        FieldModel model = FieldModelFixture.shipped();
+        ReadingRecorder modelled = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
+            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
+            check, reviews, clock, model);
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+
+        DocumentProcessingStatus status = modelled.succeed(attempt(1), reading(0.9, CERTIFICATE)).orElseThrow();
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
+        BigDecimal lowest = DocumentCheck.FIELDS.stream()
+            .map(key -> model.probability(key,
+                BigDecimal.valueOf(((Number) ((Map<?, ?>) fields.get(key)).get("confidence")).doubleValue()),
+                features(fields, key)))
+            .min(BigDecimal::compareTo).orElseThrow();
+        assertThat(document.getConfidenceScore()).isEqualByComparingTo(lowest).isNotEqualByComparingTo("0.9");
+        assertThat(status).isEqualTo(lowest.compareTo(new BigDecimal("0.7")) >= 0
+            ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW);
+    }
+
+    @Test
     void ac71_anIssuerFromALearnedAliasKeepsTheSuggestionItReplaced() {
         IssuerAliases aliases = mock(IssuerAliases.class);
         when(aliases.lookup(ArgumentMatchers.eq(OWNER_ID), ArgumentMatchers.anyString()))
             .thenReturn(Optional.of(new IssuerAliases.Alias("Шаховий клуб", true)));
         ReadingRecorder learning = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
             new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), check, reviews,
-            clock);
+            clock, FieldModel.disabled());
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
         learning.succeed(attempt(1), reading(0.9, CERTIFICATE));

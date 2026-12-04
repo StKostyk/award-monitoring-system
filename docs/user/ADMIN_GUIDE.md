@@ -296,6 +296,21 @@ Administration → Settings → Maintenance Mode
 - Queues incoming submissions
 - Auto-disable after set time
 
+### Document Check Threshold
+
+An award is **Matches the document** when every compared field equals the award and its lowest recognition
+probability reaches one threshold. A nightly job (05:00 Kyiv, `APP_OCR_CALIBRATION_CRON`) chooses it so that at most
+2 % of the checked awards match and still contain a wrong field, with probability 90 % (`app.ocr.risk.epsilon`,
+`app.ocr.risk.delta`). `GET /api/v1/ocr/thresholds` shows the value in force, where it came from and every tested
+value with its p-value.
+
+- **Source**: reviewer marks of verified approvals of the last 365 days once there are at least 200 documents
+  (`MARKS`); before that, the counts shipped with the field model (`SHIPPED`).
+- **Condition**: the guarantee holds when the awards checked next resemble the marked ones (exchangeable documents).
+  A new kind of certificate, a new scanner or a changed reading engine breaks it until enough new marks exist.
+- **No threshold passed**: the value is 1, no award matches and the batch dialog shows no bound.
+- Every change writes an `OCR_THRESHOLD_COMPUTED` audit row; every run rechecks the awards waiting for a decision.
+
 ---
 
 ## Audit & Compliance

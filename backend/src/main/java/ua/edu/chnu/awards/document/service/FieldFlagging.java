@@ -39,6 +39,7 @@ public class FieldFlagging {
     private final ReviewerRule rule;
     private final ReviewGuards guards;
     private final FieldReviewStore reviews;
+    private final FieldModel model;
 
     /**
      * Replaces the caller's marks on a document of an award whose open request the caller may decide.
@@ -70,7 +71,7 @@ public class FieldFlagging {
         return new FieldFlags(List.copyOf(reviews.flagged(List.of(documentId)).getOrDefault(documentId, Set.of())));
     }
 
-    private static Map<String, BigDecimal> flagged(Document document, FieldFlagsRequest body) {
+    private Map<String, BigDecimal> flagged(Document document, FieldFlagsRequest body) {
         if (body == null || body.fields() == null) {
             throw ApiProblemException.validationFailed("The fields are missing",
                 List.of(new FieldViolation(FIELDS, "required", "Name the fields read wrong, or none")));
@@ -83,7 +84,7 @@ public class FieldFlagging {
                 throw ApiProblemException.validationFailed("The document did not read this field",
                     List.of(new FieldViolation(FIELDS, "not-read", "The document did not read " + field)));
             }
-            flagged.put(field, reading.confidence());
+            flagged.put(field, model.shown(field, reading));
         }
         return flagged;
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 import matplotlib
@@ -15,6 +16,7 @@ import study_metrics  # noqa: E402
 
 NAMES = {"M0": "M0 confidence (isotonic)", "M1": "M1 logistic (L2)", "M2": "M2 logistic + issuer intercept",
          "M3": "M3 random forest", "M4": "M4 gradient boosting", "M5": "M5 neural network"}
+BASELINE_NAMES = {"field": "Baseline: wrong share per field", "field+rule": "Baseline: wrong share per (field, rule)"}
 
 
 def metrics_summary(results: dict) -> dict:
@@ -25,6 +27,43 @@ def metrics_summary(results: dict) -> dict:
                                          for name in ("brier", "auc", "ece")}
                                  for model, values in data["models"].items()}
                         for scheme, data in results["schemes"].items()}}
+
+
+def real_set(rows: list[dict]) -> dict:
+    """Aggregates of the real set: counts, the share of the two largest persons, kinds and (field, rule) cells."""
+    persons = Counter(row["person"] for row in rows)
+    cells: dict[tuple[str, str], list[int]] = {}
+    for row in rows:
+        cells.setdefault((row["field"], row["rule"]), []).append(int(row["wrong"]))
+    return {"persons": len(persons), "documents": len({row["document"] for row in rows}), "rows": len(rows),
+            "largestTwoShare": sum(count for _, count in persons.most_common(2)) / len(rows) if rows else 0.0,
+            "kinds": dict(sorted(Counter(row["template"] for row in rows).items())),
+            "cells": [{"field": field, "rule": rule, "rows": len(values), "wrong": sum(values)}
+                      for (field, rule), values in sorted(cells.items())]}
+
+
+def _real_set_lines(data: dict) -> list[str]:
+    kinds = ", ".join(f"{kind} {count}" for kind, count in data["kinds"].items())
+    lines = ["## Real set", "",
+             f"{data['documents']} documents with at least one read field, {data['rows']} field rows, "
+             f"{data['persons']} persons; the two largest persons hold {data['largestTwoShare']:.0%} of the rows, so "
+             "the leave-one-person-out intervals rest on few clusters. Rows by kind: " + kinds + ". A field the "
+             "engine did not find gives no row.", "",
+             "| Field | Rule | Rows | Wrong |", "|---|---|---|---|"]
+    lines += [f"| {cell['field']} | {cell['rule']} | {cell['rows']} | {cell['wrong']} |" for cell in data["cells"]]
+    lines += ["", "## Labels", "", *LABEL_RULES, ""]
+    return lines
+
+
+LABEL_RULES = [
+    "- Title: the printed document-type line (Подяка, Диплом, Почесна грамота, Dyplom), not the reason or the event.",
+    "- Issuer: the body that signs and stamps, in the nominative, never a person; a ministry header on a school "
+    "blank is not the issuer, a Подяка signed by the ministry is; of several co-granting bodies, the first.",
+    "- Date: the issue date; a range gives its last day; a year or a month alone gives no date.",
+    "- A certificate shared by several persons is kept once; certificates in other languages are kept.",
+    "- A read value is wrong when it differs from the label under the comparison of `ml/compare.py` (case, "
+    "spacing, quotes, apostrophes and dashes folded; for the issuer also another form of the same known issuer).",
+]
 
 
 def _save(figure, path: Path) -> None:
@@ -94,7 +133,11 @@ def markdown(results: dict, model: dict, has_real: bool) -> str:
     lines += ["Choice rule: lowest Brier score on the main scheme "
               f"(`{results['mainScheme']}`); among the models whose 95 % cluster bootstrap interval overlaps the "
               "winner's, the simplest (M1, M2, M5, M4, M3) is shipped. Values: estimate [95 % interval]. The figures "
-              "named below are written to the run directory (`--out`), not to the repository.", ""]
+              "named below are written to the run directory (`--out`), not to the repository. The two baselines "
+              "predict the training wrong share of the row's field, or of its field and extraction rule; a model "
+              "that does not beat them adds nothing over the rule that fired.", ""]
+    if "realSet" in results:
+        lines += _real_set_lines(results["realSet"])
     for scheme, data in results["schemes"].items():
         first = next(iter(data["models"].values()))
         lines += [f"## {scheme}", "",
@@ -105,6 +148,11 @@ def markdown(results: dict, model: dict, has_real: bool) -> str:
         for name, values in data["models"].items():
             parts = values["brierParts"]
             lines.append(f"| {NAMES[name]} | {_cell(values['auc'])} | {_cell(values['averagePrecision'])} | "
+                         f"{_cell(values['brier'])} | {parts['reliability']:.4f} | {parts['resolution']:.4f} | "
+                         f"{_cell(values['logLoss'])} | {_cell(values['ece'])} |")
+        for name, values in data.get("baselines", {}).items():
+            parts = values["brierParts"]
+            lines.append(f"| {BASELINE_NAMES[name]} | {_cell(values['auc'])} | {_cell(values['averagePrecision'])} | "
                          f"{_cell(values['brier'])} | {parts['reliability']:.4f} | {parts['resolution']:.4f} | "
                          f"{_cell(values['logLoss'])} | {_cell(values['ece'])} |")
         lines += ["", f"Figures: `reliability-{scheme}.png`, `roc-{scheme}.png`, `pr-{scheme}.png`.", ""]
@@ -128,7 +176,8 @@ def markdown(results: dict, model: dict, has_real: bool) -> str:
               for row in results["learningCurve"]]
     units = model["calibrationUnits"]
     lines += ["", "Figure: `learning-curve.png`.", "", "## Shipped file", "",
-              f"`field-model.json`: family `{model['family']}`, {len(model['features'])} features "
+              f"`field-model.json`: family `{model['family']}` fitted on the {results.get('trainingSet', 'synthetic')} "
+              f"rows of the main scheme, {len(model['features'])} features "
               f"(features version {model['featuresVersion']}), fallback calibration of the raw confidence, "
               f"{units['units']} calibration units ({units['wrong']} wrong, source `{units['source']}`) for 3.4.5.",
               ""]

@@ -20,11 +20,14 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 
 import ua.edu.chnu.awards.authz.RoleType;
+import ua.edu.chnu.awards.document.service.DocumentCheckBackfill;
+import ua.edu.chnu.awards.document.service.FieldModel;
 import ua.edu.chnu.awards.organization.entity.Organization;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
@@ -32,6 +35,7 @@ import ua.edu.chnu.awards.support.AwardApi;
 import ua.edu.chnu.awards.user.repository.UserRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestPropertySource(properties = "app.ocr.model-enabled=true")
 class DocumentCheckReviewFT extends AbstractFunctionalTest {
 
     private static final String SECRETARY = "ft.mark.secretary@chnu.edu.ua";
@@ -65,6 +69,12 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private DocumentCheckBackfill backfill;
+
+    @Autowired
+    private FieldModel model;
+
     private final LocalDate date = LocalDate.now(AwardApi.KYIV).minusMonths(2);
 
     @BeforeAll
@@ -76,10 +86,13 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
         long employee = withRole(EMPLOYEE, department, RoleType.EMPLOYEE, department);
         withRole(OUTSIDER, other, RoleType.EMPLOYEE, other);
         jdbc.update("update users set last_name = 'Петренко' where user_id = ?", employee);
+        jdbc.update("insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)"
+            + " values (0.70, 0.02, 0.10, 'MARKS', 200, 0, '[]')");
     }
 
     @AfterAll
     void deleteAwards() {
+        jdbc.update("delete from ocr_risk_thresholds");
         jdbc.execute("alter table awards disable trigger user");
         try {
             jdbc.update("delete from awards where user_id in"
@@ -92,7 +105,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     @Test
-    void ac41_ac42_the_check_lists_each_field_and_names_the_recipient_without_the_text() {
+    void ac41_ac42_ac4_4_the_check_lists_each_field_with_its_probability_and_names_the_recipient() {
         long award = submitted();
         long document = certificate(award);
 
@@ -102,7 +115,10 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body("check", equalTo("CHECK"))
             .body("recipientNamed", equalTo(true))
             .body("fields.field", contains("titleUk", "awardingOrganization", "awardDate"))
-            .body("fields.result", contains("MATCH", "DIFFERS", "MATCH"))
+            .body("fields.result", contains("MATCH", "DIFFERS", "LOW"))
+            .body("fields.confidence", contains(0.93f, 0.81f, 0.95f))
+            .body("fields.probability", contains(0.8f, 0.5256f, 0.5256f))
+            .body("confidence", equalTo(0.5256f))
             .body("fields[1].awardValue", equalTo(ISSUER))
             .body("fields[1].readValue", equalTo("Чернівецька міська рада"))
             .body("fields[0].documentId", equalTo((int) document))
@@ -111,6 +127,23 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body(not(org.hamcrest.Matchers.containsString("Нагороджується")));
         as(tokenOf(OUTSIDER)).get(AwardApi.AWARDS + "/" + award + "/document-check").then()
             .statusCode(HttpStatus.NOT_FOUND.value());
+    }
+
+    @Test
+    void ac4_3_a_check_stored_with_another_model_version_is_recomputed_once_at_start() {
+        long award = submitted();
+        certificate(award);
+        jdbc.update("update awards set document_check = 'MATCHES', document_confidence = 0.93,"
+            + " document_check_model = 'previous' where award_id = ?", award);
+
+        assertThat(backfill.backfill()).isPositive();
+
+        assertThat(jdbc.queryForMap("select document_check, document_confidence::text as confidence,"
+            + " document_check_model from awards where award_id = ?", award))
+            .isEqualTo(Map.of("document_check", "CHECK", "confidence", "0.5256", "document_check_model",
+                model.version()));
+        assertThat(model.version()).isNotEqualTo(FieldModel.OFF);
+        assertThat(backfill.backfill()).isZero();
     }
 
     @Test
@@ -124,7 +157,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     @Test
-    void ac44_a_reviewer_marks_fields_and_a_new_set_replaces_the_marks() {
+    void ac44_ac4_4_a_reviewer_marks_fields_with_the_probability_shown_and_a_new_set_replaces_them() {
         long award = submitted();
         long document = certificate(award);
         String secretary = tokenOf(SECRETARY);
@@ -139,7 +172,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
 
         assertThat(jdbc.queryForList("select field, confidence::text as confidence, flagged,"
             + " reviewer_id is not null as reviewer from ocr_field_reviews where document_id = ?", document))
-            .containsExactly(Map.of("field", "awardingOrganization", "confidence", "0.8100", "flagged", true,
+            .containsExactly(Map.of("field", "awardingOrganization", "confidence", "0.5256", "flagged", true,
                 "reviewer", true));
         as(secretary).get(AwardApi.AWARDS + "/" + award + "/document-check").then()
             .body("fields.flagged", contains(false, true, false));
@@ -177,7 +210,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     @Test
-    void ac45_a_verified_approval_verifies_the_certificate_and_confirms_the_unmarked_fields() {
+    void ac45_ac4_4_a_verified_approval_confirms_the_unmarked_fields_with_the_probability_shown() {
         long award = submitted();
         long document = certificate(award);
         String secretary = tokenOf(SECRETARY);
@@ -186,9 +219,9 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
         approve(secretary, award, true).then().statusCode(HttpStatus.OK.value());
 
         assertThat(status(document)).isEqualTo("VERIFIED");
-        assertThat(jdbc.queryForList("select field || ':' || flagged from ocr_field_reviews where document_id = ?"
-            + " order by field", String.class, document))
-            .containsExactly("awardDate:false", "awardingOrganization:true", "titleUk:false");
+        assertThat(jdbc.queryForList("select field || ':' || flagged || ':' || confidence from ocr_field_reviews"
+            + " where document_id = ? order by field", String.class, document))
+            .containsExactly("awardDate:false:0.5256", "awardingOrganization:true:0.5256", "titleUk:false:0.8000");
     }
 
     @Test

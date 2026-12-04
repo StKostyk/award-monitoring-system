@@ -21,7 +21,7 @@ from sklearn.model_selection import GroupKFold
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
-from study_data import Dataset, subset
+from study_data import Dataset, feature_spec, subset
 
 INNER_FOLDS = 3
 CLIP = 1e-6
@@ -37,6 +37,37 @@ class Constant:
     def predict(self, data: Dataset) -> np.ndarray:
         """The same probability for every row."""
         return np.full(data.size, self.share)
+
+
+class Lookup:
+    """A baseline: the training wrong share of the row's cell over one-hot columns (field, or field and rule)."""
+
+    def __init__(self, columns: tuple[str, ...]) -> None:
+        self.columns = columns
+        names = [entry["name"] for entry in feature_spec()]
+        self.indices = [i for i, name in enumerate(names) if name.split("=")[0] in columns]
+        self.shares: dict[tuple, float] = {}
+        self.overall = 0.0
+
+    def keys(self, data: Dataset) -> list[tuple]:
+        """The cell of every row: the one-hot values of the chosen columns."""
+        return [tuple(row) for row in data.x[:, self.indices].astype(int)]
+
+    def fit(self, data: Dataset) -> Lookup:
+        """The wrong share per cell and over all rows."""
+        self.overall = float(data.y.mean()) if data.size else 0.0
+        cells: dict[tuple, list[int]] = {}
+        for key, wrong in zip(self.keys(data), data.y):
+            cells.setdefault(key, []).append(int(wrong))
+        self.shares = {key: float(np.mean(values)) for key, values in cells.items()}
+        return self
+
+    def predict(self, data: Dataset) -> np.ndarray:
+        """The share of each row's cell; the overall share for a cell unseen in training."""
+        return np.array([self.shares.get(key, self.overall) for key in self.keys(data)])
+
+
+BASELINES = {"field": ("field",), "field+rule": ("field", "rule")}
 
 
 class ConfidenceIsotonic:

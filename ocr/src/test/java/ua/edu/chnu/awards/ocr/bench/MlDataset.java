@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,9 @@ class MlDataset {
     private static final int DEFAULT_COUNT = 3000;
     private static final int DEFAULT_WORKERS = 2;
     private static final int OK = 200;
+    private static final int UNSUPPORTED = 415;
+    private static final int UNPROCESSABLE = 422;
+    private static final Pattern OVER_BUDGET = Pattern.compile(" over \\d+ pixels");
     private static final double MAX_FAILED_SHARE = 0.05;
     private static final int PROGRESS_EVERY = 50;
 
@@ -67,19 +71,21 @@ class MlDataset {
         Set<String> done = done(file);
         List<Job> open = jobs.stream().filter(job -> !done.contains(job.document())).toList();
         AtomicInteger failed = new AtomicInteger();
+        AtomicInteger refused = new AtomicInteger();
         int workers = Math.max(1, Integer.getInteger("ml.workers", DEFAULT_WORKERS));
         System.out.printf(Locale.ROOT, "Dataset: %d documents, %d already read, %d workers%n", jobs.size(),
             jobs.size() - open.size(), workers);
         try (BufferedWriter out = Files.newBufferedWriter(file, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
                 StandardOpenOption.APPEND)) {
-            read(open, workers, out, failed);
+            read(open, workers, out, failed, refused);
         }
-        System.out.printf(Locale.ROOT, "Dataset: %d read, %d failed%n", open.size() - failed.get(), failed.get());
+        System.out.printf(Locale.ROOT, "Dataset: %d read, %d refused for good, %d failed%n",
+            open.size() - failed.get() - refused.get(), refused.get(), failed.get());
         assertThat(failed.get()).isLessThanOrEqualTo((int) Math.ceil(open.size() * MAX_FAILED_SHARE));
     }
 
-    private static void read(List<Job> jobs, int workers, BufferedWriter out, AtomicInteger failed)
-            throws Exception {
+    private static void read(List<Job> jobs, int workers, BufferedWriter out, AtomicInteger failed,
+            AtomicInteger refused) throws Exception {
         BlockingQueue<GenericContainer<?>> engines = new ArrayBlockingQueue<>(workers);
         List<GenericContainer<?>> started = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(workers);
@@ -96,17 +102,11 @@ class MlDataset {
                 results.add(pool.submit(() -> {
                     GenericContainer<?> engine = engines.take();
                     try {
-                        ObjectNode line = job.line();
-                        DatasetCondition.Encoded encoded = job.encoded();
-                        HttpResponse<String> response = readOnce(engine, encoded);
-                        if (response == null) {
-                            response = readOnce(engine, encoded);
-                        }
-                        int status = response == null ? 0 : response.statusCode();
-                        line.put("status", status);
-                        line.set("answer", status == OK ? JSON.readTree(response.body()) : null);
+                        ObjectNode line = readLine(job, engine);
+                        int status = line.path("status").asInt();
                         if (status != OK) {
-                            failed.incrementAndGet();
+                            (refusedForGood(status, line.path("error").asText()) ? refused : failed)
+                                .incrementAndGet();
                         }
                         write(out, line);
                     } finally {
@@ -126,6 +126,22 @@ class MlDataset {
             pool.shutdownNow();
             started.forEach(GenericContainer::stop);
         }
+    }
+
+    private static ObjectNode readLine(Job job, GenericContainer<?> engine) throws IOException, InterruptedException {
+        ObjectNode line = job.line();
+        DatasetCondition.Encoded encoded = job.encoded();
+        HttpResponse<String> response = readOnce(engine, encoded);
+        if (response == null) {
+            response = readOnce(engine, encoded);
+        }
+        int status = response == null ? 0 : response.statusCode();
+        line.put("status", status);
+        line.set("answer", status == OK ? JSON.readTree(response.body()) : null);
+        if (status != OK) {
+            line.put("error", detail(response == null ? null : response.body()));
+        }
+        return line;
     }
 
     private static HttpResponse<String> readOnce(GenericContainer<?> engine, DatasetCondition.Encoded encoded)
@@ -153,7 +169,7 @@ class MlDataset {
         }
         for (String text : Files.readAllLines(file, StandardCharsets.UTF_8)) {
             JsonNode line = parsed(text);
-            if (line != null && line.path("answer").isObject()) {
+            if (line != null && settled(line)) {
                 done.add(line.path("document").asText());
             }
         }
@@ -162,6 +178,28 @@ class MlDataset {
             Files.writeString(file, System.lineSeparator(), StandardOpenOption.APPEND);
         }
         return done;
+    }
+
+    /**
+     * Tells whether a recorded line needs no new reading: the engine answered, or refused the file for good (an
+     * unsupported type, or a page over its pixel budget by the recorded error detail), which a rerun would only
+     * repeat; any other refusal is read again.
+     *
+     * @param line the parsed line
+     * @return true when the document is read or refused for good
+     */
+    static boolean settled(JsonNode line) {
+        return line.path("answer").isObject() || refusedForGood(line.path("status").asInt(),
+            line.path("error").asText(""));
+    }
+
+    private static boolean refusedForGood(int status, String detail) {
+        return status == UNSUPPORTED || status == UNPROCESSABLE && OVER_BUDGET.matcher(detail).find();
+    }
+
+    private static String detail(String body) {
+        JsonNode error = parsed(body == null ? "" : body);
+        return error == null ? "" : error.path("detail").asText("");
     }
 
     /**
@@ -195,19 +233,24 @@ class MlDataset {
 
     private static List<Job> personal(Path dir) throws IOException {
         List<Job> jobs = new ArrayList<>();
+        int skipped = 0;
         try (Stream<Path> people = Files.list(dir)) {
             for (Path person : people.filter(Files::isDirectory).sorted().toList()) {
                 if (!person.getFileName().toString().matches("P\\d+")) {
                     continue;
                 }
                 try (Stream<Path> files = Files.walk(person)) {
-                    files.filter(Files::isRegularFile).sorted()
-                        .filter(path -> PrivateJob.typeOf(path) != null)
-                        .forEach(path -> jobs.add(new PrivateJob(dir.relativize(path).toString().replace('\\', '/'),
-                            path)));
+                    for (Path path : files.filter(Files::isRegularFile).sorted().toList()) {
+                        if (PrivateJob.typeOf(path) == null) {
+                            skipped++;
+                        } else {
+                            jobs.add(new PrivateJob(dir.relativize(path).toString().replace('\\', '/'), path));
+                        }
+                    }
                 }
             }
         }
+        System.out.printf(Locale.ROOT, "Dataset: %d files skipped, format not read by the engine%n", skipped);
         return jobs;
     }
 

@@ -88,12 +88,36 @@ async function selectInQueue(page: Page, title: string, department = DEPARTMENT)
 /** A recognised certificate of the award whose reading names the owner Петренко and reads the award's date. */
 function certificate(awardId: string, title: string, issuer: string): string {
   const date = sql(`select award_date from awards where award_id = ${awardId}`);
+  const page = {
+    featuresVersion: 1,
+    source: 'OCR',
+    pages: 1,
+    angle: 0.3,
+    grayRange: 0.85,
+    meanConfidence: 0.9,
+    lineCount: 20,
+  };
+  const features = (rule: string, lineConfidence: number, value: string) => ({
+    ...page,
+    rule,
+    lineConfidence,
+    length: value.length,
+    letterShare: 0.9,
+  });
   const reading = JSON.stringify({
     text: `Нагороджується Петренко ${title}`,
     fields: {
-      titleUk: { value: title, confidence: 0.93 },
-      awardingOrganization: { value: issuer, confidence: 0.95 },
-      awardDate: { value: date, confidence: 0.97 },
+      titleUk: { value: title, confidence: 0.93, features: features('FALLBACK', 0.93, title) },
+      awardingOrganization: {
+        value: issuer,
+        confidence: 0.95,
+        features: { ...features('FALLBACK', 0.95, issuer), issuerSimilarity: 1 },
+      },
+      awardDate: {
+        value: date,
+        confidence: 0.97,
+        features: { ...features('ANCHORED', 0.97, date), letterShare: 0, dateComplete: true },
+      },
     },
   });
   sql(
@@ -258,6 +282,10 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     certificate(id, title, 'Міністерство освіти і науки України');
     const document = certificate(differing, `${title} інша`, 'Чернівецька міська рада');
     sql(
+      `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
+       values (0.70, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+    );
+    sql(
       `update awards set document_check = 'MATCHES', document_confidence = 0.93 where award_id = ${id}`,
     );
     sql(
@@ -273,7 +301,9 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     for (const row of await rows.all()) {
       await expect(row.getByTestId('document-check-result')).toContainText('✓ збігається');
     }
-    await expect(rows.first()).toContainText('Розпізнано · 93 %');
+    await expect(rows.first()).toContainText(
+      /Імовірність правильного розпізнавання · (9\d|100)\s%/,
+    );
     await expect(panel.getByTestId('document-check-recipient')).toContainText(
       'Ім’я отримувача є в документі',
     );
@@ -304,7 +334,7 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await page.context().close();
   });
 
-  test('ac5_1 ac5_2 ac5_3 matching awards are approved together with their documents verified', async ({
+  test('ac5_1 ac5_2 ac5_3 3.4 ac5_5 matching awards are approved together with their documents verified', async ({
     browser,
   }) => {
     const token = uniqueToken();
@@ -331,10 +361,17 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
     await expect(page.getByTestId('review-item').filter({ hasText: token })).toHaveCount(2);
     sql(`update awards set document_check = 'CHECK' where award_id = ${changed}`);
+    sql(
+      `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
+       values (0.99, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+    );
     await page.getByTestId('batch-select-all').locator('input').check();
     await page.getByTestId('batch-approve').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('decision-verified').locator('input')).toBeChecked();
+    await expect(dialog.getByTestId('decision-bound')).toHaveText(
+      'Нагород, що збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %',
+    );
     await dialog.getByTestId('decision-confirm').click();
 
     await expect(page.getByTestId('batch-done')).toBeVisible();

@@ -1331,6 +1331,7 @@
         "award": "In the award:",
         "read": "In the document:",
         "confidence": "Recognised · {{percent}} %",
+        "probability": "Probability of correct recognition · {{percent}} %",
         "fields": {
           "titleUk": "Title",
           "awardingOrganization": "Awarded by",
@@ -1345,7 +1346,7 @@
         "results": {
           "MATCH": "matches",
           "DIFFERS": "differs in the document",
-          "LOW": "low confidence",
+          "LOW": "below the threshold",
           "NOT_FOUND": "not found"
         },
         "recipient": {
@@ -1500,6 +1501,7 @@
       "required": "Say what to correct or why the award is rejected",
       "tooLong": "At most 2000 characters",
       "verified": "Documents checked",
+      "bound": "Awards that match their document and contain an error: at most {{epsilon}} % of all checked, with probability {{confidence}} %",
       "confirm": {
         "APPROVE": "Approve",
         "RETURN": "Return",

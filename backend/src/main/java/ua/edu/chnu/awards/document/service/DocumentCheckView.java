@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.document.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -12,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ua.edu.chnu.awards.award.entity.Award;
 import ua.edu.chnu.awards.award.service.AwardOwnership;
-import ua.edu.chnu.awards.document.config.OcrProperties;
 import ua.edu.chnu.awards.document.dto.DocumentCheckResponse;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentType;
@@ -33,7 +33,7 @@ public class DocumentCheckView {
     private final DocumentCheck check;
     private final DocumentRepository documents;
     private final FieldReviewStore reviews;
-    private final OcrProperties properties;
+    private final RiskThresholds thresholds;
 
     /**
      * The check of an award the caller may read.
@@ -53,12 +53,14 @@ public class DocumentCheckView {
             .toList();
         Map<Long, Set<String>> flagged = reviews.flagged(certificates.stream().map(Document::getId).toList());
         Map<String, String> submitted = DocumentCheck.submitted(award);
+        BigDecimal threshold = thresholds.inForce();
         List<DocumentCheckResponse.Field> fields = new ArrayList<>();
         for (String field : DocumentCheck.FIELDS) {
             DocumentCheck.FieldCheck checked = result.fields().get(field);
             if (checked != null) {
                 fields.add(new DocumentCheckResponse.Field(field, submitted.get(field), checked.readValue(),
-                    checked.confidence(), properties.threshold(), checked.result(), checked.documentId(),
+                    checked.confidence(), checked.probability(), threshold, checked.result(),
+                    checked.documentId(),
                     checked.documentId() != null
                         && flagged.getOrDefault(checked.documentId(), Set.of()).contains(field)));
             }
