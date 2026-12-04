@@ -14,6 +14,7 @@ import {
   settled,
   signIn,
   signInAsSeed,
+  sql,
   uniqueToken,
 } from './helpers';
 import {
@@ -178,8 +179,36 @@ async function signedInSweep(page: Page, role: RoleRoutes, language: Language): 
   return sweep(page, role, language);
 }
 
+/**
+ * Gives the seed employee a draft, an approved and a pending award when no spec has made one yet, so that the routes
+ * that open such an award are scanned also when this file runs on its own.
+ */
+function seedEmployeeAwards(): void {
+  for (const status of ['DRAFT', 'APPROVED', 'PENDING']) {
+    sql(
+      `insert into awards (user_id, organization_id, title, title_uk, status, category_id, awarding_organization,
+                           award_date, visibility)
+       select u.user_id, u.organization_id, 'Accessibility check', 'Перевірка доступності', '${status}', 13, 'ЧНУ',
+              date '2019-05-14', 'PRIVATE'
+       from users u
+       where u.email_address = '${SEED.employee}'
+         and not exists (select 1 from awards a where a.user_id = u.user_id and a.status = '${status}')`,
+    );
+  }
+  sql(
+    `insert into award_requests (award_id, submitter_id, status, current_level, completed_at)
+     select a.award_id, a.user_id, case a.status when 'APPROVED' then 'APPROVED' else 'SUBMITTED' end,
+            'FACULTY_SECRETARY', case a.status when 'APPROVED' then now() end
+     from awards a join users u on u.user_id = a.user_id
+     where u.email_address = '${SEED.employee}' and a.status in ('APPROVED', 'PENDING')
+       and not exists (select 1 from award_requests r where r.award_id = a.award_id)`,
+  );
+}
+
 test.describe('accessibility of every route', { tag: '@a11y' }, () => {
   test.describe.configure({ mode: 'parallel', timeout: 900_000 });
+
+  test.beforeAll(seedEmployeeAwards);
 
   test.afterAll(() => {
     const previous = existsSync(REPORT) ? JSON.parse(readFileSync(REPORT, 'utf-8')) : {};
