@@ -97,39 +97,19 @@ async function selectInQueue(page: Page, title: string, department = DEPARTMENT)
   await expect(open).toHaveText(title);
 }
 
-/** A recognised certificate of the award whose reading names the owner Петренко and reads the award's date. */
+/**
+ * A recognised certificate of the award whose reading names the owner Петренко and reads the award's date.
+ * The fields carry no stored features, so the field model scores them through its confidence fallback map
+ * and a refit of the model does not move them below the check threshold.
+ */
 function certificate(awardId: string, title: string, issuer: string): string {
   const date = sql(`select award_date from awards where award_id = ${awardId}`);
-  const page = {
-    featuresVersion: 1,
-    source: 'OCR',
-    pages: 1,
-    angle: 0.3,
-    grayRange: 0.85,
-    meanConfidence: 0.9,
-    lineCount: 20,
-  };
-  const features = (rule: string, lineConfidence: number, value: string) => ({
-    ...page,
-    rule,
-    lineConfidence,
-    length: value.length,
-    letterShare: 0.9,
-  });
   const reading = JSON.stringify({
     text: `Нагороджується Петренко ${title}`,
     fields: {
-      titleUk: { value: title, confidence: 0.93, features: features('FALLBACK', 0.93, title) },
-      awardingOrganization: {
-        value: issuer,
-        confidence: 0.95,
-        features: { ...features('FALLBACK', 0.95, issuer), issuerSimilarity: 1 },
-      },
-      awardDate: {
-        value: date,
-        confidence: 0.97,
-        features: { ...features('ANCHORED', 0.97, date), letterShare: 0, dateComplete: true },
-      },
+      titleUk: { value: title, confidence: 0.97 },
+      awardingOrganization: { value: issuer, confidence: 0.98 },
+      awardDate: { value: date, confidence: 0.99 },
     },
   });
   sql(
