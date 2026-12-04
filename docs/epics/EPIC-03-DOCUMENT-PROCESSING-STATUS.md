@@ -64,7 +64,8 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10o | 3.4.2 Labelled set: synthetic generator at scale and the labelling tool | 3.4 | 5 | SCRUM-219 | #602 | no | In review |
 | 10n | 3.4.1 Reading features in the engine answer and the stored reading | 3.4 | 5 | SCRUM-218 | #601 | no | Done |
 | 10t | 3.3.6 Stale field mark shows why it was refused | 3.3 | 1 | SCRUM-224 | #615 | no | Done |
-| 10u | 3.4.7 Review labels: final approval, shown fields, marks reset, alias votes | 3.4 | 3 | SCRUM-225 | #623 | no | In review |
+| 10u | 3.4.7 Review labels: final approval, shown fields, marks reset, alias votes | 3.4 | 3 | SCRUM-225 | #623 | no | Done |
+| 10v | 3.4.8 Real-set field model and report | 3.4 | 3 | SCRUM-226 | #625 | no | In review |
 
 Total: 34 points, sprints 3–4.
 

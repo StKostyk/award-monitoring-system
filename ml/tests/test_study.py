@@ -102,3 +102,33 @@ def test_ac32_ac37_without_a_real_set_a_development_run_that_repeats_exactly(tmp
 
 def test_ac31_a_missing_real_set_is_refused(tmp_path):
     assert study.main(["--private", str(tmp_path), "--out", str(tmp_path / "out")]) == 2
+
+
+def test_ac3_baselines_per_field_and_per_field_and_rule_are_reported(run):
+    for scheme in results(run[0])["schemes"].values():
+        assert set(scheme["baselines"]) == {"field", "field+rule"}
+        assert {"value", "low", "high"} <= set(scheme["baselines"]["field+rule"]["auc"])
+    report = (run[0] / "report.md").read_text(encoding="utf-8")
+    assert "Baseline: wrong share per (field, rule)" in report
+    assert "Baseline: wrong share per field" in report
+
+
+def test_ac3_the_report_describes_the_real_set_and_its_labels_without_identifiers(run):
+    data = results(run[0])["realSet"]
+    report = (run[0] / "report.md").read_text(encoding="utf-8")
+
+    assert data["persons"] == 4
+    assert data["documents"] == 120
+    assert 0 < data["largestTwoShare"] <= 1
+    assert sum(cell["rows"] for cell in data["cells"]) == data["rows"]
+    assert "## Real set" in report and "## Labels" in report
+    assert "| Field | Rule | Rows | Wrong |" in report
+    assert "REAL-DOC-" not in report
+
+
+def test_ac36_with_a_real_set_the_shipped_model_is_fitted_on_the_validated_real_rows(run):
+    data = results(run[0])
+
+    assert data["mainScheme"] == "leave-one-person-out"
+    assert data["trainingSet"] == "real"
+    assert data["calibrationUnitsSource"] == "real"

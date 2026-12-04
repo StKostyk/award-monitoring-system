@@ -75,3 +75,22 @@ def test_ac32_a_training_set_of_one_group_is_tuned_on_document_folds(data):
 
     assert len(seen) == 3 and all(documents < set(one.document) for documents in seen)
     assert set(fitted.calibrators) == {"platt", "isotonic"}
+
+
+def test_ac3_lookup_baseline_predicts_the_training_wrong_share_of_its_cell(data):
+    baseline = study_models.Lookup(("field", "rule")).fit(data)
+    keys = baseline.keys(data)
+    predicted = baseline.predict(data)
+
+    first = keys[0]
+    cell = np.array([key == first for key in keys])
+    assert predicted[0] == pytest.approx(data.y[cell].mean())
+    assert np.all((predicted >= 0) & (predicted <= 1))
+
+
+def test_ac3_lookup_baseline_gives_an_unseen_cell_the_overall_share(data):
+    keys = study_models.Lookup(("field",)).keys(data)
+    unseen = np.array([key != keys[0] for key in keys])
+    baseline = study_models.Lookup(("field",)).fit(study_data.subset(data, unseen))
+
+    assert baseline.predict(data)[0] == pytest.approx(data.y[unseen].mean())

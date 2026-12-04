@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- Wrong-field model trained on the private set of real certificates (leave-one-person-out AUC 0.946, Brier 0.057), with lookup baselines in the model report; the labelling tool renders PDF pages itself.
 - OCR suggestions read misread script-font kind words (title marked at 75 %) and never take stamp text such as «Печатка» for the title; the field bench reaches 76 % (go).
 - The getting-started tour shows each role its own stops: the award path for employees, the review queue and unit analytics for reviewers, users and compliance for the administrator and the data protection officer.
 - Outgoing mail shows the sender name «Award Monitoring System» (`APP_MAIL_FROM_NAME`).
