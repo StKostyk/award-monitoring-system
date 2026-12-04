@@ -121,8 +121,9 @@ class FieldBench {
         private final List<String> misses = new ArrayList<>();
 
         double add(Map<String, String> expected, JsonNode answer) {
-            Map<String, FieldExtractor.Field> found = answer == null || answer.isNull() ? Map.of()
-                : extractor.extract(HttpOcrEngine.parse(answer).lines());
+            OcrReading reading = answer == null || answer.isNull() ? null : HttpOcrEngine.parse(answer);
+            Map<String, FieldExtractor.Field> found = reading == null ? Map.of()
+                : extractor.extract(reading.lines(), reading.kind());
             double sum = 0;
             for (String key : SCORED) {
                 String want = expected.get(key);

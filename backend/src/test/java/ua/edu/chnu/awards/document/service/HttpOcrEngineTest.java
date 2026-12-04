@@ -78,6 +78,28 @@ class HttpOcrEngineTest {
     }
 
     @Test
+    void ac3_theKindFromTheImageAndTheModelVersionAreKept() {
+        fake.answer(HttpStatus.OK.value(), """
+            {"source":"OCR","text":"a","confidence":0.8,"millis":1,
+             "engine":{"name":"tesseract","version":"5.3.4","languages":"ukr+eng","languageData":"best 4.1.0",
+                       "kindModel":"0123456789abcdef"},
+             "kind":{"value":"диплом","probability":0.97,"page":1,"box":{"left":1,"top":2,"width":3,"height":4}},
+             "pages":[{"confidence":0.8,"words":[]}]}""");
+
+        OcrReading reading = engine.read(PNG, "image/png");
+
+        assertThat(reading.kind()).isEqualTo(new OcrReading.Kind("диплом", 0.97));
+        assertThat(reading.engine()).containsEntry("kindModel", "0123456789abcdef")
+            .containsEntry("languageData", "best 4.1.0");
+        fake.answer(HttpStatus.OK.value(), """
+            {"source":"OCR","text":"a","confidence":0.8,"millis":1,"engine":{},"kind":{"value":"x","probability":2},
+             "pages":[]}""");
+        OcrReading invalid = engine.read(PNG, "image/png");
+        assertThat(invalid.kind()).isNull();
+        assertThat(invalid.engine()).doesNotContainKeys("kindModel", "languageData");
+    }
+
+    @Test
     void ac2_4_busyAndTimeoutAreWorthARetryAndRefusalsAreNot() {
         fake.answer(HttpStatus.SERVICE_UNAVAILABLE.value(), "{\"code\":\"busy\"}");
         assertThatThrownBy(() -> engine.read(PNG, "image/png")).isInstanceOf(OcrUnavailableException.class)

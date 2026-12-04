@@ -29,6 +29,19 @@ public final class PdfReader {
     private final TesseractReader tesseract;
     private final Preprocessor preprocessor;
     private final EngineLimits limits;
+    private final KindRecognizer kinds;
+
+    /**
+     * Creates a reader without kind recognition.
+     *
+     * @param runner the command runner
+     * @param tesseract the image reader for scanned pages
+     * @param preprocessor straightens rendered pages before reading
+     * @param limits the page and pixel limits
+     */
+    public PdfReader(CommandRunner runner, TesseractReader tesseract, Preprocessor preprocessor, EngineLimits limits) {
+        this(runner, tesseract, preprocessor, limits, KindRecognizer.off());
+    }
 
     /**
      * Creates a reader.
@@ -37,12 +50,15 @@ public final class PdfReader {
      * @param tesseract the image reader for scanned pages
      * @param preprocessor straightens rendered pages before reading
      * @param limits the page and pixel limits
+     * @param kinds recognises the kind word of the first rendered page
      */
-    public PdfReader(CommandRunner runner, TesseractReader tesseract, Preprocessor preprocessor, EngineLimits limits) {
+    public PdfReader(CommandRunner runner, TesseractReader tesseract, Preprocessor preprocessor, EngineLimits limits,
+                     KindRecognizer kinds) {
         this.runner = runner;
         this.tesseract = tesseract;
         this.preprocessor = preprocessor;
         this.limits = limits;
+        this.kinds = kinds;
     }
 
     /**
@@ -68,15 +84,20 @@ public final class PdfReader {
         runner.run(List.of("pdftoppm", "-f", "1", "-l", lastRead, "-r", String.valueOf(RENDER_DPI), "-gray",
                 name, RENDER_PREFIX), workDir, deadline);
         List<OcrPage> pages = new ArrayList<>();
+        KindFinding kind = null;
         for (String image : renderedPages(workDir)) {
-            Preprocessor.Prepared prepared = preprocessor.prepare(workDir, image, deadline);
+            Preprocessor.Prepared prepared = preprocessor.prepare(workDir, image, deadline,
+                    pages.isEmpty() ? kinds : KindRecognizer.off());
+            if (pages.isEmpty()) {
+                kind = prepared.kind();
+            }
             pages.add(tesseract.read(workDir, prepared.image(), pages.size() + 1, RENDER_DPI, deadline)
                     .withFeatures(prepared.features()));
         }
         if (pages.isEmpty()) {
             throw ReadFailure.unreadable("The PDF rendered no page");
         }
-        return new Pages(ReadResult.SOURCE_OCR, pages);
+        return new Pages(ReadResult.SOURCE_OCR, pages, kind);
     }
 
     private int checkPages(String info) throws ReadFailure {
@@ -122,14 +143,25 @@ public final class PdfReader {
      *
      * @param source {@code OCR} or {@code TEXT_LAYER}
      * @param pages the pages
+     * @param kind the kind word recognised from the image of the first page, or null
      */
-    public record Pages(String source, List<OcrPage> pages) {
+    public record Pages(String source, List<OcrPage> pages, KindFinding kind) {
 
         /**
          * Copies the page list.
          */
         public Pages {
             pages = List.copyOf(pages);
+        }
+
+        /**
+         * Pages without a kind.
+         *
+         * @param source the source
+         * @param pages the pages
+         */
+        public Pages(String source, List<OcrPage> pages) {
+            this(source, pages, null);
         }
     }
 }

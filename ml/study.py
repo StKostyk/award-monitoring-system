@@ -36,6 +36,7 @@ from study_models import BASELINES, MODELS, Lookup, fit_tuned  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = ROOT / "backend" / "src" / "main" / "resources" / "ocr" / "field-model.json"
 REPORT = ROOT / "docs" / "ml" / "MODEL_REPORT.md"
+OTHER_STUDIES = ("## Duplicate model (3.4.6)", "## Kind word classifier (3.4.10)")
 SIMPLICITY = ("M1", "M2", "M5", "M4", "M3")
 RATIOS = (5, 10, 20)
 RULE = 0.7
@@ -222,8 +223,21 @@ def run(args: argparse.Namespace) -> dict:
     if args.publish:
         study_export.write(SHIPPED, model)
         REPORT.parent.mkdir(parents=True, exist_ok=True)
-        REPORT.write_text(text, encoding="utf-8")
+        old = REPORT.read_text(encoding="utf-8") if REPORT.is_file() else ""
+        REPORT.write_text(with_other_studies(text, old), encoding="utf-8")
     return clean
+
+
+def with_other_studies(text: str, old: str) -> str:
+    """Keeps the sections the duplicate and kind word studies wrote into the report."""
+    kept = []
+    for heading in OTHER_STUDIES:
+        if heading in old:
+            section = old[old.index(heading):]
+            rest = section.split("\n## ", 1)
+            kept.append(rest[0].rstrip("\n"))
+    return text.rstrip("\n") + "".join("\n\n" + section for section in kept) + "\n"
+
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -65,6 +65,7 @@ the only thing keeping them apart.
 | 3.4.4 | Calibrated field probability in the document check | 5 | no | 3.4.3 |
 | 3.4.5 | Document check threshold with an error guarantee (SCRUM-217) | 5 | no | 3.4.4, 3.3.5 |
 | 3.4.6 | Probabilistic duplicate detection | 5 | no | 3.4.2 |
+| 3.4.10 | Kind word recognition from the image (SCRUM-229) | 8 | no | 3.4.9 |
 
 Order 3.4.1 → 3.4.5, then 3.4.6 (it needs only the labelled awards of 3.4.2). Feature 3.3 keeps 3.3.4 and 3.3.5;
 its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
@@ -210,6 +211,40 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   supervised parameters and the current rule (same date and similarity ≥ 0.6) by precision, recall and F1 on the
   real labelled awards (`sameAs` pairs, yearly events as hard negatives) and on synthetic perturbed copies, with
   bootstrap intervals; `docs/ml/MODEL_REPORT.md` records the aggregates.
+
+### 3.4.10 Kind word recognition from the image (SCRUM-229)
+
+Added 2026-12-04 after 3.4.9: on 33 of the 35 real documents with a wrong title, the decorative kind word is in no
+word Tesseract read, because the layout analysis drops it as a picture.
+
+- **AC-10.1** (Language data) The best-quality LSTM data (`tessdata_best` 4.1.0, pinned and checksummed) is kept
+  only if the bench error does not rise in any condition, real title, issuer and date errors do not rise, and
+  two-page PDFs stay at or under 10 s at p95.
+- **AC-10.2** (Engine) On the straightened first page the engine finds the lines of the largest lettering from the
+  image alone and classifies the three tallest into the kind words or "other" with a model fitted in Python and
+  evaluated in Java from a versioned JSON file; a file that does not match is refused and the engine answers
+  without kinds (ADR-026 addendum 3.4.10).
+- **AC-10.3** (Answer) The read answer carries `kind {value, probability, page, box}` when the calibrated
+  probability reaches the model's threshold, and `engine.kindModel` (fingerprint or `off`); a text layer and a page
+  read as it came carry no kind (ADR-025).
+- **AC-10.4** (Title) Given no kind line in the text, then the image kind is the title (rule `IMAGE`, the
+  probability as its confidence, a modifier line «Почесна», «Похвальна» joined); a kind line in the text wins.
+- **AC-10.5** (Study) Evaluated leave-one-person-out on the real set: precision at the threshold at least 0.95,
+  calibration reported, synthetic training alone compared with synthetic plus the other persons' weakly labelled
+  bands; Python and Java agree on fixed rows (`ml/kind.py`, `docs/ml/MODEL_REPORT.md`).
+- **AC-10.6** (Refit) The field model is refitted on readings of the shipped engine and λ̂ recomputed; real title
+  errors and the synthetic bench field share reported before and after (aggregates only).
+
+As built (3.4.10, 2026-12-04): `tessdata_best` measured and not kept (AC-10.1 fails: bench CER of scans 1.2 → 1.9 %,
+of stamped scans 6.8 → 7.9 %, two-page PDF p95 3.6 → 11.2 s; real issuer and date not better; ADR-025). Kind study
+on 209 real documents of 8 persons: synthetic training alone gives top-1 64.6 %, threshold 0.62, 124 answered,
+precision 0.952 [0.898, 0.982]; with the other persons' weakly labelled bands (shipped, `1ff204b0e525f199`) top-1
+69.4 %, Platt ECE 0.089, threshold 0.63, 133 answered, 128 right, precision 0.962 [0.914, 0.988]; of the 115
+documents without a kind line in the text, 59 answered, 55 right. Real titles wrong 42 of 138 read → 10 of 207
+(rule `IMAGE` 3 of 106). Field model refitted on the new readings (M1 again, Platt; leave-one-person-out Brier 0.056,
+AUC 0.915; the field-and-rule baseline reaches 0.047 with an overlapping interval); λ̂ stays 0.96, now with 62 of 206
+calibration documents above it (1 wrong) instead of 16 of 158. Synthetic bench field share 75 % → 75 %. Kind
+recognition takes 7 ms p50, 19 ms p95 per page.
 
 ## 5. Edge cases
 
@@ -409,6 +444,17 @@ minute ahead and `app.duplicates.min-pairs` = 10.
 12. `python ml/duplicates.py --out build\ml\dup` (with `--private <dir>` also on the real labelled awards).
     Expected: `duplicates.md` with precision, recall and F1 of the rule, EM with three and with two classes and the
     supervised parameters, each with a bootstrap interval over persons; only aggregates in `build\ml\dup`. (AC-6.5)
+13. `docker compose up -d --build ocr app`; `GET /health` of the engine from the `app` container
+    (`docker compose exec app curl -s http://ocr:8090/health`). Expected: `engine.kindModel` is 16 hex digits.
+    Generate a page with `python ml/kind_pages.py render --count 3 --out build\ml\kind-try` and submit award B
+    from a page whose label (`labels.jsonl`) has a kind as `lecturer.fmi`. Expected: in psql
+    `parsed_metadata->'fields'->'titleUk'` of its document has the kind as the value and, when the text read no
+    kind line, `features.rule = 'IMAGE'`; with `OCR_KIND=false` and a restart the same page gives no `IMAGE` rule and
+    `kindModel` is `off`. (AC-10.2-10.4)
+14. `python ml/kind.py --synthetic build\ml\kind-synth --pages build\ml\kind-pages --private <dir>` after
+    `python ml/kind_pages.py render` and the `KindFeatureDump` runs of `docs/ml/MODEL_REPORT.md`. Expected: the two
+    variants with top-1, ECE, threshold and precision at the threshold ≥ 0.95; only aggregates outside `<dir>`.
+    (AC-10.5)
 
 ### Detours
 

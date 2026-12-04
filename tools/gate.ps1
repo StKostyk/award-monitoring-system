@@ -223,13 +223,15 @@ if ($StaticOnly -and $ocrChanged) {
 
 # The dataset tools of the recognition models (ml/, Feature 3.4): pytest when ml/ changed since develop or with
 # -Full; build/ml may hold only the synthetic set, the counts-only summary of the real set (3.4.2, AC-2.4) and the
-# aggregate output of the model study (3.4.3) and of the duplicate study (3.4.6) and the duplicate study (3.4.6)
+# aggregate output of the model study (3.4.3) and of the duplicate study (3.4.6), and the synthetic pages, fonts,
+# band features and report of the kind word study (3.4.10)
 $ml = 'SKIPPED (no ml/ changes since develop; -Full runs it)'
 $mlOk = $true
 $mlChanged = $Full -or [bool](@(git -C $root diff --name-only develop -- ml) + @(git -C $root status --porcelain -- ml) |
     Where-Object { $_ })
 $mlAllowed = '^(synthetic-(readings|rows)\.jsonl|synthetic\.csv|real-summary\.md|dataset-(ocr|rows)\.log|' +
-    'report\.md|results\.json|field-model\.json|duplicates\.(json|md)|(reliability|roc|pr)-[a-z0-9-]+\.png|cost\.png|learning-curve\.png)$'
+    'report\.md|results\.json|field-model\.json|duplicates\.(json|md)|(reliability|roc|pr)-[a-z0-9-]+\.png|cost\.png|learning-curve\.png|' +
+    'page-\d{5}\.(jpg|png)|labels\.jsonl|bands\.csv|features\.f32|kind-report\.md|[A-Za-z_]+(-[A-Za-z]+)*(\[wght\])?\.ttf)$'
 $mlStray = @(Get-ChildItem (Join-Path $root 'build\ml') -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -notmatch $mlAllowed })
 if ($mlStray.Count -gt 0) {

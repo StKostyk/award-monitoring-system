@@ -66,40 +66,69 @@ public final class Preprocessor {
      *         failed) and what preprocessing measured, null when the page was not preprocessed
      */
     public Prepared prepare(Path workDir, String image, Instant deadline) {
+        return prepare(workDir, image, deadline, KindRecognizer.off());
+    }
+
+    /**
+     * Prepares a page for reading and recognises its kind word from the straightened image.
+     *
+     * @param workDir the job directory
+     * @param image the page file name inside the job directory
+     * @param deadline when the job must stop
+     * @param kinds the kind recognizer, {@link KindRecognizer#off()} for pages after the first
+     * @return the file name to read, what preprocessing measured and the kind, as for the other overload
+     */
+    public Prepared prepare(Path workDir, String image, Instant deadline, KindRecognizer kinds) {
         if (!enabled) {
             return new Prepared(image, null);
         }
         try {
-            return process(workDir, image, deadline);
+            return process(workDir, image, deadline, kinds);
         } catch (Exception | OutOfMemoryError e) {
             LOG.log(Level.WARNING, "Preprocessing failed; the page is read as it came");
             return new Prepared(image, null);
         }
     }
 
-    private Prepared process(Path workDir, String image, Instant deadline) throws IOException {
+    /**
+     * Straightens and stretches a page as {@link #prepare} does, without writing it; for the kind study tools.
+     *
+     * @param file the page
+     * @return the straightened gray page, empty when the page is not decoded
+     * @throws IOException when the file cannot be read
+     */
+    public Optional<BufferedImage> straightened(Path file) throws IOException {
+        Optional<Page> loaded = load(file);
+        return loaded.map(page -> straighten(page.gray()).gray());
+    }
+
+    private Prepared process(Path workDir, String image, Instant deadline, KindRecognizer kinds) throws IOException {
         Optional<Page> loaded = load(workDir.resolve(image));
         if (loaded.isEmpty() || Instant.now().isAfter(deadline)) {
             return new Prepared(image, null);
         }
-        BufferedImage gray = loaded.get().gray();
-        double grayRange = contrast.grayRange(gray);
-        boolean stretched = contrast.apply(gray);
-        double skew = deskew.angle(gray);
-        boolean rotated = Math.abs(skew) > Deskew.MIN_ANGLE;
-        PageFeatures features = new PageFeatures(rotated ? skew : 0, grayRange);
-        if (rotated) {
-            gray = deskew.rotate(gray, skew);
-        }
-        if (!rotated && !stretched) {
-            return new Prepared(image, features);
+        Straight straight = straighten(loaded.get().gray());
+        if (!straight.changed()) {
+            return new Prepared(image, straight.features(), kinds.recognise(straight.gray()).orElse(null));
         }
         if (Instant.now().isAfter(deadline)) {
             return new Prepared(image, null);
         }
         String prepared = PREFIX + baseName(image) + ".tif";
-        TiffUtils.write(gray, loaded.get().dpi(), workDir.resolve(prepared));
-        return new Prepared(prepared, features);
+        TiffUtils.write(straight.gray(), loaded.get().dpi(), workDir.resolve(prepared));
+        return new Prepared(prepared, straight.features(), kinds.recognise(straight.gray()).orElse(null));
+    }
+
+    private Straight straighten(BufferedImage source) {
+        BufferedImage gray = source;
+        double grayRange = contrast.grayRange(gray);
+        boolean stretched = contrast.apply(gray);
+        double skew = deskew.angle(gray);
+        boolean rotated = Math.abs(skew) > Deskew.MIN_ANGLE;
+        if (rotated) {
+            gray = deskew.rotate(gray, skew);
+        }
+        return new Straight(gray, new PageFeatures(rotated ? skew : 0, grayRange), rotated || stretched);
     }
 
     private static Optional<Page> load(Path file) throws IOException {
@@ -192,12 +221,26 @@ public final class Preprocessor {
     private record Page(BufferedImage gray, double dpi) {
     }
 
+    private record Straight(BufferedImage gray, PageFeatures features, boolean changed) {
+    }
+
     /**
      * A page ready for reading.
      *
      * @param image the file name to read inside the job directory
      * @param features what preprocessing measured, or null when the page was not preprocessed
+     * @param kind the kind word recognised from the straightened page, or null
      */
-    public record Prepared(String image, PageFeatures features) {
+    public record Prepared(String image, PageFeatures features, KindFinding kind) {
+
+        /**
+         * A page read as it came.
+         *
+         * @param image the file name to read inside the job directory
+         * @param features null, or what preprocessing measured
+         */
+        public Prepared(String image, PageFeatures features) {
+            this(image, features, null);
+        }
     }
 }

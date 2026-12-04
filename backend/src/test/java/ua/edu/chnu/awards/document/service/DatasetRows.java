@@ -88,7 +88,7 @@ class DatasetRows {
     }
 
     private List<ObjectNode> rows(JsonNode line, OcrReading reading) {
-        Map<String, FieldExtractor.Field> found = extractor.extract(reading.lines());
+        Map<String, FieldExtractor.Field> found = extractor.extract(reading.lines(), reading.kind());
         Map<String, Object> document = ReadingFeaturesUtils.document(reading);
         JsonNode truth = line.path("truth");
         Map<String, String> expected = truth.isObject() ? expected(truth) : Map.of();

@@ -16,9 +16,10 @@ import java.util.Map;
  * @param lines      the non-blank lines of the text in reading order with the mean confidence of their words; used
  *                   for field extraction only, never stored
  * @param pageFeatures what preprocessing measured on each preprocessed raster page; empty for a text layer
+ * @param kind       the kind word the engine recognised from the image of the first page, or null
  */
 public record OcrReading(String source, String text, double confidence, int pages, long millis,
-                         Map<String, String> engine, List<Line> lines, List<PageFeatures> pageFeatures) {
+                         Map<String, String> engine, List<Line> lines, List<PageFeatures> pageFeatures, Kind kind) {
 
     /**
      * Copies the engine description, the lines and the page features.
@@ -42,7 +43,7 @@ public record OcrReading(String source, String text, double confidence, int page
      */
     public OcrReading(String source, String text, double confidence, int pages, long millis,
                       Map<String, String> engine, List<Line> lines) {
-        this(source, text, confidence, pages, millis, engine, lines, List.of());
+        this(source, text, confidence, pages, millis, engine, lines, List.of(), null);
     }
 
     /**
@@ -108,5 +109,14 @@ public record OcrReading(String source, String text, double confidence, int page
      * @param grayRange the gray range before the contrast stretch, 0 to 1
      */
     public record PageFeatures(int page, double angle, double grayRange) {
+    }
+
+    /**
+     * The kind word the engine recognised from the image (story 3.4.10).
+     *
+     * @param value       the kind word in lower case, e.g. {@code диплом}
+     * @param probability the calibrated probability that it is right, 0 to 1
+     */
+    public record Kind(String value, double probability) {
     }
 }

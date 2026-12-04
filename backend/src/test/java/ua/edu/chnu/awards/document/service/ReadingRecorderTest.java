@@ -145,7 +145,7 @@ class ReadingRecorderTest {
                 new OcrReading.Line("ПОЧЕСНА ГРАМОТА", 0.7),
                 new OcrReading.Line("за сумлінну працю", 0.8),
                 new OcrReading.Line("Наказ № 12 від 15.03.2024", 0.6, 2)),
-            List.of(new OcrReading.PageFeatures(1, 2.5, 0.6), new OcrReading.PageFeatures(2, -4.0, 0.4)));
+            List.of(new OcrReading.PageFeatures(1, 2.5, 0.6), new OcrReading.PageFeatures(2, -4.0, 0.4)), null);
 
         recorder.succeed(attempt(1), reading);
 

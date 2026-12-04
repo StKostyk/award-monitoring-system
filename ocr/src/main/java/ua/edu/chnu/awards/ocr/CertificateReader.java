@@ -22,9 +22,8 @@ public final class CertificateReader {
     private final FormatSniffer sniffer = new FormatSniffer();
     private final EngineLimits limits;
     private final JobGate gate;
-    private final TesseractReader tesseract;
     private final PdfReader pdfReader;
-    private final Preprocessor preprocessor;
+    private final ImageReader imageReader;
     private final EngineInfo engine;
     private final Path workRoot;
 
@@ -37,11 +36,26 @@ public final class CertificateReader {
      * @param workRoot the directory for job directories (a tmpfs in the container)
      */
     public CertificateReader(EngineLimits limits, CommandRunner runner, EngineInfo engine, Path workRoot) {
+        this(limits, runner, engine, workRoot, KindRecognizer.off());
+    }
+
+    /**
+     * Creates a reader that recognises the kind word of the first page.
+     *
+     * @param limits the limits
+     * @param runner the command runner
+     * @param engine the engine description added to every result
+     * @param workRoot the directory for job directories (a tmpfs in the container)
+     * @param kinds the kind recognizer
+     */
+    public CertificateReader(EngineLimits limits, CommandRunner runner, EngineInfo engine, Path workRoot,
+                             KindRecognizer kinds) {
         this.limits = limits;
         this.gate = new JobGate(limits.waiting());
-        this.tesseract = new TesseractReader(runner, limits.languages());
-        this.preprocessor = new Preprocessor(limits.preprocess());
-        this.pdfReader = new PdfReader(runner, tesseract, preprocessor, limits);
+        TesseractReader tesseract = new TesseractReader(runner, limits.languages());
+        Preprocessor preprocessor = new Preprocessor(limits.preprocess());
+        this.pdfReader = new PdfReader(runner, tesseract, preprocessor, limits, kinds);
+        this.imageReader = new ImageReader(tesseract, preprocessor, kinds);
         this.engine = engine;
         this.workRoot = workRoot;
     }
@@ -119,13 +133,10 @@ public final class CertificateReader {
         try {
             String input = "input." + format.extension();
             Files.write(job.resolve(input), data);
-            if (format == InputFormat.PDF) {
-                PdfReader.Pages pages = pdfReader.read(job, input, deadline);
-                return ReadResult.of(pages.source(), pages.pages(), elapsedMillis(started), engine);
-            }
-            Preprocessor.Prepared prepared = preprocessor.prepare(job, input, deadline);
-            OcrPage page = tesseract.read(job, prepared.image(), 1, 0, deadline).withFeatures(prepared.features());
-            return ReadResult.of(ReadResult.SOURCE_OCR, List.of(page), elapsedMillis(started), engine);
+            PdfReader.Pages pages = format == InputFormat.PDF ? pdfReader.read(job, input, deadline)
+                    : imageReader.read(job, input, deadline);
+            return ReadResult.of(pages.source(), pages.pages(), elapsedMillis(started), engine)
+                    .withKind(pages.kind());
         } catch (IOException e) {
             throw ReadFailure.unreadable("The input could not be stored for the job", e);
         } finally {

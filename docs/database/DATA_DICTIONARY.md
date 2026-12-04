@@ -536,7 +536,8 @@ The minimum approval level is the lowest role that may give the final approval; 
 **Parsed Metadata JSONB Structure**:
 ```json
 {
-  "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng"},
+  "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng",
+    "languageData": "ukr 1:4.1.0-2, eng 1:4.1.0-2", "kindModel": "1ff204b0e525f199"},
   "source": "OCR",
   "attempts": 1,
   "pages": 1,
@@ -552,10 +553,11 @@ The minimum approval level is the lowest role that may give the final approval; 
 }
 ```
 
-`text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`, the awarding organisation with `recognised` when a learned alias replaced the suggestion (the key its votes use, 3.2.7); a field not found is absent.
+`engine` names the engine, its language data and the version of its kind model (`languageData` and `kindModel` since 3.4.10, `off` while no model is loaded). `text` is the recognised text, at most 20 000 characters; `fields` holds the fields found (`titleUk`, `descriptionUk`, `awardingOrganization`, `awardDate` as ISO date), each `{value, confidence}`, the awarding organisation with `recognised` when a learned alias replaced the suggestion (the key its votes use, 3.2.7); a field not found is absent.
 `features` (3.4.1, `featuresVersion` 1) are numbers for the recognition models of 3.4.4, never text of the
 document: the field's `lineConfidence` (mean of its lines), the `rule` that placed it (`ANCHORED`, `POSITIONAL`,
-`FALLBACK`, `GUESSED`), `issuerSimilarity` (issuer only: similarity to the nearest known issuer, 1 for a learned
+`FALLBACK`, `GUESSED`, `IMAGE`: the kind word recognised from the image, 3.4.10, its line confidence being the
+calibrated probability), `issuerSimilarity` (issuer only: similarity to the nearest known issuer, 1 for a learned
 alias), `length` and `letterShare` of the value, `dateComplete` (date only), then the document numbers repeated in
 every field: `source`, `pages`, `angle` (largest applied deskew over the preprocessed pages, degrees) and
 `grayRange` (smallest gray range before the stretch, 0 to 1), both absent for a text layer or when no page was

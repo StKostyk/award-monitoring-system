@@ -26,8 +26,11 @@ public final class JsonUtils {
                 .append(",\"text\":").append(quote(result.text()))
                 .append(",\"confidence\":").append(number(result.confidence()))
                 .append(",\"millis\":").append(result.millis())
-                .append(",\"engine\":").append(engine(result.engine()))
-                .append(",\"pages\":[");
+                .append(",\"engine\":").append(engine(result.engine()));
+        if (result.kind() != null) {
+            kind(json, result.kind());
+        }
+        json.append(",\"pages\":[");
         for (int i = 0; i < result.pages().size(); i++) {
             if (i > 0) {
                 json.append(',');
@@ -46,7 +49,17 @@ public final class JsonUtils {
     public static String engine(EngineInfo engine) {
         return "{\"name\":" + quote(engine.name()) + ",\"version\":" + quote(engine.version())
                 + ",\"languages\":" + quote(engine.languages())
-                + ",\"languageData\":" + quote(engine.languageData()) + "}";
+                + ",\"languageData\":" + quote(engine.languageData())
+                + ",\"kindModel\":" + quote(engine.kindModel()) + "}";
+    }
+
+    private static void kind(StringBuilder json, KindFinding kind) {
+        TextBands.Box box = kind.box();
+        json.append(",\"kind\":{\"value\":").append(quote(kind.value()))
+                .append(",\"probability\":").append(number(kind.probability()))
+                .append(",\"page\":").append(kind.page())
+                .append(",\"box\":{\"left\":").append(box.left()).append(",\"top\":").append(box.top())
+                .append(",\"width\":").append(box.width()).append(",\"height\":").append(box.height()).append("}}");
     }
 
     /**
