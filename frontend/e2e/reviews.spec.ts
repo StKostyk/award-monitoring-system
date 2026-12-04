@@ -47,7 +47,13 @@ async function submittedBy(
   await page.getByTestId('award-organization').fill('Міністерство освіти і науки України');
   await page.getByTestId('award-date').fill(pastDay());
   await submitWithoutDocuments(page);
-  await expect(page.getByTestId('award-submitted-name')).toContainText(title);
+  const submitted = page.getByTestId('award-submitted-name');
+  const duplicate = page.getByTestId('duplicate-confirm');
+  await expect(submitted.or(duplicate)).toBeVisible();
+  if (await duplicate.isVisible()) {
+    await duplicate.click();
+  }
+  await expect(submitted).toContainText(title);
   await page.context().close();
   return sql(`select award_id from awards where title_uk = '${title}'`);
 }

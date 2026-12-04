@@ -138,7 +138,7 @@ test.describe('Hall of Fame', () => {
     const page = await signedInAs(browser, email, FRESH_PASSWORD);
 
     await page.goto('/');
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByTestId('nav-hall-of-fame')).toHaveCount(0);
 
     await page.goto('/hall-of-fame');
