@@ -181,7 +181,8 @@ async function signedInSweep(page: Page, role: RoleRoutes, language: Language): 
 
 /**
  * Gives the seed employee a draft, an approved and a pending award when no spec has made one yet, so that the routes
- * that open such an award are scanned also when this file runs on its own.
+ * that open such an award are scanned also when this file runs on its own; the workers of this file may run it
+ * at the same time.
  */
 function seedEmployeeAwards(): void {
   for (const status of ['DRAFT', 'APPROVED', 'PENDING']) {
@@ -201,7 +202,8 @@ function seedEmployeeAwards(): void {
             'FACULTY_SECRETARY', case a.status when 'APPROVED' then now() end
      from awards a join users u on u.user_id = a.user_id
      where u.email_address = '${SEED.employee}' and a.status in ('APPROVED', 'PENDING')
-       and not exists (select 1 from award_requests r where r.award_id = a.award_id)`,
+       and not exists (select 1 from award_requests r where r.award_id = a.award_id)
+     on conflict do nothing`,
   );
 }
 
