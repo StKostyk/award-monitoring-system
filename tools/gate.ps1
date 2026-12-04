@@ -18,7 +18,7 @@
     run, both only when ocr/ changed since develop or with -Full; its result is the OCR line of the summary.
     When ml/ changed since develop (or with -Full), its pytest suite runs in both modes (ML line, build/gate-ml.log);
     any file in build/ml other than the synthetic set, real-summary.md and the aggregate study output (report.md,
-    results.json, field-model.json, figures) fails the gate.
+    results.json, field-model.json, figures, duplicates.json, duplicates.md) fails the gate.
     When infra/backup/ or docker-compose.prod.yml changed since develop, infra/backup/test.sh runs last (it needs
     the development postgres and minio containers; output in build/gate-backup.log).
     With less than -MinFreeGb of free memory after the static checks the run switches to -Sequential by itself;
@@ -223,13 +223,13 @@ if ($StaticOnly -and $ocrChanged) {
 
 # The dataset tools of the recognition models (ml/, Feature 3.4): pytest when ml/ changed since develop or with
 # -Full; build/ml may hold only the synthetic set, the counts-only summary of the real set (3.4.2, AC-2.4) and the
-# aggregate output of the model study (3.4.3)
+# aggregate output of the model study (3.4.3) and of the duplicate study (3.4.6) and the duplicate study (3.4.6)
 $ml = 'SKIPPED (no ml/ changes since develop; -Full runs it)'
 $mlOk = $true
 $mlChanged = $Full -or [bool](@(git -C $root diff --name-only develop -- ml) + @(git -C $root status --porcelain -- ml) |
     Where-Object { $_ })
 $mlAllowed = '^(synthetic-(readings|rows)\.jsonl|synthetic\.csv|real-summary\.md|dataset-(ocr|rows)\.log|' +
-    'report\.md|results\.json|field-model\.json|(reliability|roc|pr)-[a-z0-9-]+\.png|cost\.png|learning-curve\.png)$'
+    'report\.md|results\.json|field-model\.json|duplicates\.(json|md)|(reliability|roc|pr)-[a-z0-9-]+\.png|cost\.png|learning-curve\.png)$'
 $mlStray = @(Get-ChildItem (Join-Path $root 'build\ml') -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -notmatch $mlAllowed })
 if ($mlStray.Count -gt 0) {

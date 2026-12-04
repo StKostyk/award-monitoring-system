@@ -160,6 +160,11 @@ app:
   workflow:
     review-working-days: ${APP_REVIEW_WORKING_DAYS:3}
     overdue-cron: ${APP_WORKFLOW_OVERDUE_CRON:0 5 * * * *}
+  # Fellegi-Sunter duplicate model (3.4.6): weekly EM fit once there are enough candidate pairs
+  duplicates:
+    fit-cron: ${APP_DUPLICATE_FIT_CRON:0 30 5 * * MON}
+    min-pairs: 2000
+    probability: 0.5
   # Reading of certificates by the OCR engine (Feature 3.2, ADR-025); Compose switches it on for the app container
   ocr:
     enabled: ${APP_OCR_ENABLED:false}

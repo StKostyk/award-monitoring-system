@@ -763,6 +763,7 @@ describe('AwardFormComponent', () => {
       titleUk: 'Грамота МОН',
       awardDate: '2025-05-01',
       status: 'PENDING' as const,
+      matchProbability: 0.9,
     };
     service.get.mockReturnValue(
       of(award({ warnings: [{ code: 'POSSIBLE_DUPLICATE', field: 'title', matches: [match] }] })),
@@ -790,6 +791,7 @@ describe('AwardFormComponent', () => {
       titleUk: 'Грамота МОН',
       awardDate: '2025-05-01',
       status: 'PENDING',
+      matchProbability: 0.9,
     };
     await open(null);
     service.create.mockReturnValue(created(award({ version: 2 })));

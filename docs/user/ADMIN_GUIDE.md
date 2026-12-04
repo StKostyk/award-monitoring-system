@@ -311,6 +311,19 @@ value with its p-value.
 - **No threshold passed**: the value is 1, no award matches and the batch dialog shows no bound.
 - Every change writes an `OCR_THRESHOLD_COMPUTED` audit row; every run rechecks the awards waiting for a decision.
 
+### Duplicate Check
+
+Saving or submitting an award compares it with the awards of the same owner (unit awards: of the same unit) whose
+title is at least a little alike (trigram similarity 0.3): title, date, issuer, category and a shared document file
+each fall into a level, and a three-class model (duplicate, the same event in another year, unrelated) gives the
+probability that both are the same award. From `app.duplicates.probability` (0.5), with a title similarity of at
+least 0.5, the owner is warned and has to confirm the submission; a date typo of a few days no longer hides a duplicate, and the same event a year later is
+not reported.
+
+- **Parameters**: a weekly job (Monday 05:30 Kyiv, `APP_DUPLICATE_FIT_CRON`) refits them by EM on the candidate pairs
+  of the database once there are at least `app.duplicates.min-pairs` (2000); before that it stores the parameters
+  shipped in `duplicate-model.json`. Each run adds a row to `duplicate_model_fits` (source `EM` or `SHIPPED`).
+
 ---
 
 ## Audit & Compliance

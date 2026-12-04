@@ -131,3 +131,29 @@ Figure: `learning-curve.png`.
 ## Shipped file
 
 `field-model.json`: family `logistic` fitted on the real rows of the main scheme, 20 features (features version 1), fallback calibration of the raw confidence, 186 calibration units (147 wrong, source `real`) for 3.4.5.
+
+## Duplicate model (3.4.6)
+
+Fellegi-Sunter with three latent classes (duplicate, series, unrelated) by EM, against the two-class EM baseline, supervised parameters and the rule before 3.4.6 (same date, title similarity ≥ 0.6). A pair is a possible duplicate at P(D | γ) ≥ 0.5 with a title similarity of at least 0.5; intervals are 95 % percentile intervals of a bootstrap over persons.
+
+**synthetic (held out)**: 1190 awards, 732 candidate pairs, 147 duplicates, 178 series pairs (0 duplicates below the candidate similarity).
+
+| Method | Precision | Recall | F1 |
+|---|---|---|---|
+| rule | 0.858 [0.784, 0.930] | 0.619 [0.539, 0.700] | 0.719 [0.651, 0.780] |
+| EM, 3 classes | 0.903 [0.850, 0.953] | 0.952 [0.912, 0.987] | 0.927 [0.893, 0.958] |
+| EM, 2 classes | 0.333 [0.296, 0.369] | 1.000 [1.000, 1.000] | 0.500 [0.457, 0.540] |
+| supervised | 0.897 [0.838, 0.952] | 0.952 [0.914, 0.986] | 0.924 [0.890, 0.956] |
+
+**real**: 215 awards, 2322 candidate pairs, 3 duplicates, 1375 series pairs (0 duplicates below the candidate similarity).
+
+| Method | Precision | Recall | F1 |
+|---|---|---|---|
+| rule | 0.143 [0.000, 0.167] | 1.000 [0.000, 1.000] | 0.250 [0.000, 0.286] |
+| EM, 3 classes | 0.120 [0.000, 0.154] | 1.000 [0.000, 1.000] | 0.214 [0.000, 0.267] |
+| EM, 2 classes | 0.002 [0.000, 0.003] | 1.000 [0.000, 1.000] | 0.005 [0.000, 0.006] |
+| supervised | 0.120 [0.000, 0.154] | 1.000 [0.000, 1.000] | 0.214 [0.000, 0.267] |
+
+The real set holds few duplicate pairs (`sameAs`), so its intervals are wide; its false matches are different certificates of one person with a similar title on a near date, and the rule has them too.
+
+Shipped parameters: EM on 3235 candidate pairs, 300 iterations, duplicate share 0.06901.

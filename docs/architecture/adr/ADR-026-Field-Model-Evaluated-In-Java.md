@@ -102,6 +102,11 @@ differs is recomputed once and logged with the count.
   there are 200 of them, the shipped counts before), and `RiskThresholds` gives the value in force to
   `DocumentCheck` and `DocumentCheckView`: the latest row, the shipped computation without one, the reading
   threshold 0.7 while the model is off.
+- Addendum 3.4.6: the duplicate model follows the same split. `ml/duplicates.py` fits the Fellegi-Sunter model with
+  three latent classes by EM and writes `duplicates/duplicate-model.json` (parameters only); `DuplicateModelUtils`
+  evaluates and refits it in Java, `DuplicateModelJob` stores each weekly fit in `duplicate_model_fits` (EM on the
+  database's candidate pairs once there are 2000, the shipped parameters before), and `DuplicateFinder` keeps the
+  pairs whose probability reaches 0.5. No Python runs in production.
 
 ## Compliance & Quality
 
@@ -127,3 +132,4 @@ differs is recomputed once and logged with the count.
 |----------|------------|-------------|------------|
 | 2026-12-04 | Stefan Kostyk | Initial decision | Story 3.4.4 (SCRUM-221) |
 | 2026-12-04 | Stefan Kostyk | Addendum: shipped calibration counts and the threshold in force | Story 3.4.5 (SCRUM-217) |
+| 2026-12-04 | Stefan Kostyk | Addendum: duplicate model fitted in Python, evaluated and refitted in Java | Story 3.4.6 (SCRUM-222) |

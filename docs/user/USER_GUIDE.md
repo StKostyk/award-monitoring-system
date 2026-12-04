@@ -87,6 +87,8 @@ After login, the navigation leads to your awards (**Мої нагороди**), 
 2. Verify uploaded documents are legible
 3. Click **"Submit for Review"**
 4. Confirm submission in popup dialog
+5. If the award may already be entered, a dialog lists the similar awards with **"Duplicate probability NN %"**; open
+   one to compare, or choose **"It is a different award — submit"**
 
 ### After Submission
 

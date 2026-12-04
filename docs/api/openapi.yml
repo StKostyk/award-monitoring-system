@@ -838,7 +838,8 @@ paths:
         '409':
           description: >
             `urn:awards:problem:award-stale`, `award-not-editable`, or `award-possible-duplicate` listing the
-            similar own awards in `matches` when the submission was not acknowledged; nothing is changed
+            possible duplicates in `matches`, each with its `matchProbability`, when the submission was not
+            acknowledged; nothing is changed
           content:
             application/problem+json:
               schema:
@@ -5394,9 +5395,10 @@ components:
           type: array
           description: >
             Hints that do not block saving, computed for the owner's drafts only (empty for a submitted award):
-            `RECENT_DATE` when the award date lies within the last 30 days, `POSSIBLE_DUPLICATE` when another
-            personal award of the owner (for a unit award: another award of the same unit) has the same date and a
-            title similarity of at least 0.6
+            `RECENT_DATE` when the award date lies within the last 30 days, `POSSIBLE_DUPLICATE` when the duplicate
+            model (story 3.4.6) gives another personal award of the owner (for a unit award: another award of the
+            same unit) a title similarity of at least 0.5 and a duplicate probability of at least
+            `app.duplicates.probability` (0.5)
           items:
             $ref: '#/components/schemas/AwardWarning'
         visibility:
@@ -5641,15 +5643,15 @@ components:
     DuplicateMatch:
       type: object
       description: >
-        An award of the same block (owner or recipient unit) that the duplicate model rates a possible duplicate;
-        from story 3.4.6 (x-status planned) the same award date is no longer required and `matchProbability` is
-        the model's probability
+        An award of the same block (owner or recipient unit) that the duplicate model rates a possible duplicate
+        (story 3.4.6): a candidate (title similarity of at least 0.3) with a title similarity of at least 0.5 whose
+        Fellegi-Sunter probability reaches `app.duplicates.probability`; the same award date is not required
       properties:
         matchProbability:
           type: number
           minimum: 0
           maximum: 1
-          description: Fellegi-Sunter probability that both awards are the same (story 3.4.6, x-status planned)
+          description: Fellegi-Sunter probability that both awards are the same, rounded to three digits
         id:
           type: integer
           format: int64
@@ -7628,7 +7630,7 @@ components:
                 type: string
         matches:
           type: array
-          description: The own awards the submitted one looks like (`award-possible-duplicate`)
+          description: The awards of the same block the submitted one may duplicate (`award-possible-duplicate`)
           items:
             $ref: '#/components/schemas/DuplicateMatch'
         currentVersion:
