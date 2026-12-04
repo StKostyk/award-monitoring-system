@@ -165,6 +165,8 @@ app:
     enabled: ${APP_OCR_ENABLED:false}
     url: ${APP_OCR_URL:http://localhost:8090}
     max-attempts: ${APP_OCR_MAX_ATTEMPTS:3}
+    # calibrated probability of a read field from ocr/field-model.json (3.4.4, ADR-026); false keeps the confidence
+    model-enabled: ${APP_OCR_MODEL_ENABLED:true}
   documents:
     bucket: ${STORAGE_BUCKET:award-documents}
     max-file-size: 10MB

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,7 +51,11 @@ class DocumentCheckTest {
     private final IssuerAliases aliases = mock(IssuerAliases.class);
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
     private final DocumentCheck check = new DocumentCheck(documents, aliases,
-        new IssuerMatcher(mock(OrganizationLookup.class)), OcrPropertiesHelper.reading(true), jdbc);
+        new IssuerMatcher(mock(OrganizationLookup.class)), OcrPropertiesHelper.reading(true), jdbc,
+        FieldModel.disabled());
+    private final FieldModel shipped = FieldModelFixture.shipped();
+    private final DocumentCheck modelled = new DocumentCheck(documents, aliases,
+        new IssuerMatcher(mock(OrganizationLookup.class)), OcrPropertiesHelper.reading(true), jdbc, shipped);
     private Award award;
 
     @BeforeEach
@@ -122,7 +127,7 @@ class DocumentCheckTest {
                 DocumentCheck.FieldCheck::readValue)
             .containsExactly(FieldResult.DIFFERS, new BigDecimal("0.8800"), "2024-03-14");
         assertThat(result.fields().get(FieldExtractor.ISSUER)).isEqualTo(
-            new DocumentCheck.FieldCheck(FieldResult.NOT_FOUND, null, null, null));
+            new DocumentCheck.FieldCheck(FieldResult.NOT_FOUND, null, null, null, null));
         assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
         assertThat(result.confidence()).isEqualByComparingTo("0.88");
     }
@@ -231,6 +236,64 @@ class DocumentCheckTest {
         assertThat(params.getValue().getValue("awardId")).isEqualTo(AWARD_ID);
         assertThat(params.getValue().getValue("check")).isEqualTo("MATCHES");
         assertThat((BigDecimal) params.getValue().getValue("confidence")).isEqualByComparingTo("0.75");
+    }
+
+    @Test
+    void ac4_2_the_check_compares_the_calibrated_probability_with_the_threshold() {
+        Map<String, Object> title = Map.of(FieldExtractor.TITLE, Map.of("value", TITLE, "confidence", 0.91,
+            ReadingFeaturesUtils.FEATURES, FieldModelFixture.anchoredTitle()));
+        attach(certificate(title, field(FieldExtractor.ISSUER, ISSUER, 0.75), field(FieldExtractor.DATE, DATE, HIGH)));
+
+        DocumentCheck.Result result = modelled.evaluate(award);
+
+        assertThat(result.fields().get(FieldExtractor.TITLE))
+            .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::shown)
+            .containsExactly(FieldResult.MATCH, new BigDecimal("0.7011"));
+        assertThat(result.fields().get(FieldExtractor.ISSUER))
+            .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::confidence,
+                DocumentCheck.FieldCheck::probability)
+            .containsExactly(FieldResult.LOW, new BigDecimal("0.7500"), new BigDecimal("0.5122"));
+        assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
+        assertThat(result.confidence()).isEqualByComparingTo("0.5122");
+    }
+
+    @Test
+    void ac4_1_a_reading_stored_without_features_gets_the_fallback_calibration() {
+        attach(certificate(field(FieldExtractor.TITLE, TITLE, 1.0), field(FieldExtractor.ISSUER, ISSUER, 1.0),
+            field(FieldExtractor.DATE, DATE, 0.5)));
+
+        DocumentCheck.Result result = modelled.evaluate(award);
+
+        assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::probability)
+            .containsExactlyInAnyOrder(new BigDecimal("0.6667"), new BigDecimal("0.6667"), new BigDecimal("0.4091"));
+        assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::result)
+            .containsOnly(FieldResult.LOW);
+        assertThat(result.confidence()).isEqualByComparingTo("0.4091");
+    }
+
+    @Test
+    void ac4_5_switched_off_the_check_keeps_the_confidence_and_no_probability() {
+        attach(certificate(field(FieldExtractor.TITLE, TITLE, 1.0), field(FieldExtractor.ISSUER, ISSUER, 1.0),
+            field(FieldExtractor.DATE, DATE, HIGH)));
+
+        DocumentCheck.Result result = check.evaluate(award);
+
+        assertThat(result.status()).isEqualTo(DocumentCheckStatus.MATCHES);
+        assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::probability).containsOnlyNulls();
+        assertThat(result.confidence()).isEqualByComparingTo("0.92");
+    }
+
+    @Test
+    void ac4_3_refresh_stores_the_model_version_it_used() {
+        attach(certificate(field(FieldExtractor.TITLE, TITLE, HIGH)));
+        ArgumentCaptor<MapSqlParameterSource> params = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+
+        modelled.refresh(award);
+        check.refresh(award);
+
+        verify(jdbc, times(2)).update(eq(storeSql()), params.capture());
+        assertThat(params.getAllValues()).extracting(param -> param.getValue("model"))
+            .containsExactly(shipped.version(), FieldModel.OFF);
     }
 
     @Test

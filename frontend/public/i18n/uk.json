@@ -1331,6 +1331,7 @@
         "award": "У нагороді:",
         "read": "У документі:",
         "confidence": "Розпізнано · {{percent}} %",
+        "probability": "Імовірність правильного розпізнавання · {{percent}} %",
         "fields": {
           "titleUk": "Назва",
           "awardingOrganization": "Ким нагороджено",

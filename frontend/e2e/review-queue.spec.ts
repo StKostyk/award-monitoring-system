@@ -88,12 +88,36 @@ async function selectInQueue(page: Page, title: string, department = DEPARTMENT)
 /** A recognised certificate of the award whose reading names the owner Петренко and reads the award's date. */
 function certificate(awardId: string, title: string, issuer: string): string {
   const date = sql(`select award_date from awards where award_id = ${awardId}`);
+  const page = {
+    featuresVersion: 1,
+    source: 'OCR',
+    pages: 1,
+    angle: 0.3,
+    grayRange: 0.85,
+    meanConfidence: 0.9,
+    lineCount: 20,
+  };
+  const features = (rule: string, lineConfidence: number, value: string) => ({
+    ...page,
+    rule,
+    lineConfidence,
+    length: value.length,
+    letterShare: 0.9,
+  });
   const reading = JSON.stringify({
     text: `Нагороджується Петренко ${title}`,
     fields: {
-      titleUk: { value: title, confidence: 0.93 },
-      awardingOrganization: { value: issuer, confidence: 0.95 },
-      awardDate: { value: date, confidence: 0.97 },
+      titleUk: { value: title, confidence: 0.93, features: features('FALLBACK', 0.93, title) },
+      awardingOrganization: {
+        value: issuer,
+        confidence: 0.95,
+        features: { ...features('FALLBACK', 0.95, issuer), issuerSimilarity: 1 },
+      },
+      awardDate: {
+        value: date,
+        confidence: 0.97,
+        features: { ...features('ANCHORED', 0.97, date), letterShare: 0, dateComplete: true },
+      },
     },
   });
   sql(
@@ -273,7 +297,9 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     for (const row of await rows.all()) {
       await expect(row.getByTestId('document-check-result')).toContainText('✓ збігається');
     }
-    await expect(rows.first()).toContainText('Розпізнано · 93 %');
+    await expect(rows.first()).toContainText(
+      /Імовірність правильного розпізнавання · (9\d|100)\s%/,
+    );
     await expect(panel.getByTestId('document-check-recipient')).toContainText(
       'Ім’я отримувача є в документі',
     );

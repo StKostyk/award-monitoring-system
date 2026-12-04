@@ -60,7 +60,12 @@
               </span>
             </span>
             <span class="check__meta">
-              @if (field.confidence !== null) {
+              @if (field.probability !== null) {
+                <span data-testid="document-check-confidence">{{
+                  'reviews.queue.documentCheck.probability'
+                    | transloco: { percent: percent(field.probability) }
+                }}</span>
+              } @else if (field.confidence !== null) {
                 <span data-testid="document-check-confidence">{{
                   'reviews.queue.documentCheck.confidence'
                     | transloco: { percent: percent(field.confidence) }

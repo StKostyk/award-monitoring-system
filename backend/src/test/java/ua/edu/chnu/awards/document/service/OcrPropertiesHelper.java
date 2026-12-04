@@ -52,6 +52,6 @@ public final class OcrPropertiesHelper {
      */
     public static OcrProperties at(boolean enabled, URI url) {
         return new OcrProperties(enabled, url, Duration.ofSeconds(2), Duration.ofSeconds(10), MAX_ATTEMPTS,
-            new BigDecimal("0.7"), MAX_TEXT_LENGTH);
+            new BigDecimal("0.7"), MAX_TEXT_LENGTH, true);
     }
 }

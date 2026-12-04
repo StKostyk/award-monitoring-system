@@ -23,6 +23,7 @@ function result(overrides: Partial<DocumentCheckResult> = {}): DocumentCheckResu
         awardValue: 'Грамота МОН',
         readValue: 'Грамота МОН',
         confidence: 0.94,
+        probability: null,
         threshold: 0.7,
         result: 'MATCH',
         documentId: DOCUMENT_ID,
@@ -33,6 +34,7 @@ function result(overrides: Partial<DocumentCheckResult> = {}): DocumentCheckResu
         awardValue: 'МОН України',
         readValue: 'Чернівецька ОДА',
         confidence: 0.88,
+        probability: null,
         threshold: 0.7,
         result: 'DIFFERS',
         documentId: DOCUMENT_ID,
@@ -43,6 +45,7 @@ function result(overrides: Partial<DocumentCheckResult> = {}): DocumentCheckResu
         awardValue: '2025-05-01',
         readValue: null,
         confidence: null,
+        probability: null,
         threshold: 0.7,
         result: 'NOT_FOUND',
         documentId: null,
@@ -61,6 +64,7 @@ const translations = {
         documentCheck: {
           title: 'Перевірка документа',
           confidence: 'Розпізнано · {{percent}} %',
+          probability: 'Імовірність правильного розпізнавання · {{percent}} %',
           results: {
             MATCH: 'збігається',
             DIFFERS: 'інакше в документі',
@@ -145,6 +149,17 @@ describe('DocumentCheckPanelComponent', () => {
     expect(
       element.querySelector('[data-testid="document-check-recipient"]')?.textContent,
     ).toContain('Ім’я отримувача є в документі');
+  });
+
+  it('ac4_4_shows_the_probability_and_falls_back_to_the_confidence_when_the_model_is_off', async () => {
+    const check = result();
+    check.fields[0] = { ...check.fields[0], probability: 0.812 };
+    await render(check);
+
+    const [title, organization] = rows();
+    expect(title.textContent).toContain('Імовірність правильного розпізнавання · 81 %');
+    expect(title.textContent).not.toContain('Розпізнано · 94 %');
+    expect(organization.textContent).toContain('Розпізнано · 88 %');
   });
 
   it('ac4_3_a_differing_value_is_marked_up_not_only_coloured', async () => {

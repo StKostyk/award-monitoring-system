@@ -231,8 +231,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
 ## 6. Dependencies
 
 **Tables**: `documents.parsed_metadata` (JSONB, features added, no migration); `awards.document_check`,
-`document_confidence` (V059); `ocr_field_reviews` (V060, 3.3.4); new `ocr_risk_thresholds` (V061), new
-`duplicate_model_fits` (V062).
+`document_confidence` (V059); `ocr_field_reviews` (V060, 3.3.4); new `awards.document_check_model` (V061), new
+`ocr_risk_thresholds` (V062), new `duplicate_model_fits` (V063).
 
 **Endpoints**: changed `GET /awards/{id}/document-check` (probability), `GET /ocr/thresholds` (new schema), the
 problem `award-possible-duplicate` (`matchProbability`); no new path.
@@ -271,7 +271,8 @@ Proposed deviations:
   stored as a feature and for the fallback.
 - **D4** 3.3.6 (SCRUM-217) is replaced by 3.4.5: one threshold on the lowest field probability chosen by
   Learn-then-Test with a stated guarantee, instead of per-field thresholds from a 5 % rule without one;
-  `ocr_field_thresholds` (planned V061 of 3.3) is not created, V061 is `ocr_risk_thresholds`.
+  `ocr_field_thresholds` (planned V061 of 3.3) is not created; `ocr_risk_thresholds` is V062 (V061 is the model
+  version column of 3.4.4).
 - **D5a** (amended 2026-12-02 after the Monte Carlo study) The guarantee bounds the joint risk P(`MATCHES` and
   wrong), not the share among `MATCHES`: the conditional bound with a fixed sequence from 0.99 never passes (too few
   units at strict λ) and with Bonferroni over the grid needs about 3000 labelled documents to approve anything,
@@ -303,11 +304,14 @@ Written in this PRD's PR, `x-status: planned`:
 
 ### 8.2 Migrations
 
-- **V061__ocr_risk_thresholds.sql** (3.4.5): `ocr_risk_thresholds (computation_id BIGSERIAL PK, threshold
+- **V061__award_document_check_model.sql** (3.4.4): `awards.document_check_model VARCHAR(16) NULL`, the version
+  (file fingerprint, `off` while the model is off) the stored check used; AC-4.3 recomputes the checks of another
+  version at start.
+- **V062__ocr_risk_thresholds.sql** (3.4.5): `ocr_risk_thresholds (computation_id BIGSERIAL PK, threshold
   NUMERIC(3,2) NOT NULL CK 0.50-1.00, epsilon NUMERIC(4,3) NOT NULL, delta NUMERIC(4,3) NOT NULL, source VARCHAR(10)
   NOT NULL CK `MARKS`, `SHIPPED`, units INTEGER NOT NULL, errors INTEGER NOT NULL, curve JSONB NOT NULL, computed_at
   TIMESTAMPTZ NOT NULL DEFAULT now())`, index `(computed_at DESC)`; no seed (no row = shipped counts on first run).
-- **V062__duplicate_model_fits.sql** (3.4.6): `duplicate_model_fits (fit_id BIGSERIAL PK, source VARCHAR(10) NOT
+- **V063__duplicate_model_fits.sql** (3.4.6): `duplicate_model_fits (fit_id BIGSERIAL PK, source VARCHAR(10) NOT
   NULL CK `EM`, `SHIPPED`, pairs INTEGER NOT NULL, match_share NUMERIC(6,5) NOT NULL, parameters JSONB NOT NULL,
   iterations INTEGER NOT NULL, log_likelihood DOUBLE PRECISION NULL, fitted_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   index `(fitted_at DESC)`.
@@ -370,8 +374,13 @@ minute ahead and `app.duplicates.min-pairs` = 10.
    `field-model.json` of both runs identical; the gate's `build/ml` check passes. (AC-3.1-3.7)
 6. Restart the backend; submit award A from `scan.png` as `lecturer.fmi`; as `secretary.fmi` open it in `/reviews`.
    Expected: «Імовірність правильного розпізнавання · NN %» per field, `probability` in `GET
-   /awards/{A}/document-check`, the start log names the model version and the recomputed count. (AC-4.1-4.4)
-7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result. (AC-4.5)
+   /awards/{A}/document-check`, the start log names the model version and the recomputed count;
+   `select document_check_model from awards where award_id = A` gives that version; marking a field wrong stores the
+   shown probability in `ocr_field_reviews.confidence`. (AC-4.1-4.4)
+7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result, `probability`
+   null, `document_check_model` = `off` after the start recompute; the health component `fieldModel` is UP with
+   `state: OFF`. With the switch on and a broken copy of `field-model.json` (e.g. `"featuresVersion": 2`): the
+   application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. (AC-4.5)
 8. Seed 30 verified units with psql (documents with marks, 2 flagged at high probability), wait for the job.
    Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ and the curve; audit `OCR_THRESHOLD_COMPUTED`;
    checks of open requests recomputed. (AC-5.1, AC-5.3, AC-5.4)

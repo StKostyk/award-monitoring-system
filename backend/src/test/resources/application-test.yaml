@@ -13,6 +13,9 @@ app:
     cron: "-"
   events:
     first-run: PT24H
+  ocr:
+    # the 3.3 tests run on the reading confidence (AC-4.5); tests of the field model switch it on
+    model-enabled: false
   documents:
     upload-rate: 200
     scan:

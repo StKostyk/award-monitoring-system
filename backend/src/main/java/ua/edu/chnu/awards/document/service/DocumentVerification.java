@@ -55,7 +55,7 @@ public class DocumentVerification {
         shown.forEach((field, checked) -> {
             if (checked.documentId() != null && verified.contains(checked.documentId())) {
                 confirmed.computeIfAbsent(checked.documentId(), id -> new LinkedHashMap<>())
-                    .put(field, checked.confidence());
+                    .put(field, checked.shown());
             }
         });
         confirmed.forEach((documentId, fields) -> reviews.confirm(documentId, fields, reviewerId));

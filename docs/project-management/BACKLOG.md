@@ -92,7 +92,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.1 | Reading features in the engine answer and the stored reading | 5 | ✅ Done | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
 | 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | 👀 In review (13) | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |
 | 3.4.3 | Model study: wrong-field prediction and calibration | 5 | ✅ Done | SCRUM-220 | [#603](https://github.com/StKostyk/award-monitoring-system/issues/603) |
-| 3.4.4 | Calibrated field probability in the document check | 5 | 13 | SCRUM-221 | [#604](https://github.com/StKostyk/award-monitoring-system/issues/604) |
+| 3.4.4 | Calibrated field probability in the document check | 5 | 👀 In review (13) | SCRUM-221 | [#604](https://github.com/StKostyk/award-monitoring-system/issues/604) |
 | 3.4.6 | Probabilistic duplicate detection | 5 | 13 | SCRUM-222 | [#605](https://github.com/StKostyk/award-monitoring-system/issues/605) |
 | 3.4.7 | Review labels: final approval, shown fields, marks reset, alias votes | 3 | ✅ Done | SCRUM-225 | [#623](https://github.com/StKostyk/award-monitoring-system/issues/623) |
 | 3.4.8 | Real-set field model and report | 3 | 👀 In review (13) | SCRUM-226 | [#625](https://github.com/StKostyk/award-monitoring-system/issues/625) |

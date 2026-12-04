@@ -42,7 +42,7 @@ export interface ReviewItem {
   documentCount: number;
   /** How the submitted fields compare with the recognised document; null without a recognised document. */
   documentCheck: DocumentCheck | null;
-  /** The lowest field confidence of the reading, 0 to 1; null when not read yet. */
+  /** The lowest field probability (confidence while the field model is off), 0 to 1; null when not read yet. */
   documentConfidence: number | null;
   delegatedFrom: UserRef | null;
   /** Set by `item()`, null on queue pages and claim responses. */
@@ -145,6 +145,8 @@ export interface DocumentCheckField {
   awardValue: string | null;
   readValue: string | null;
   confidence: number | null;
+  /** Calibrated probability that the read value is right; null when not found or the field model is off. */
+  probability: number | null;
   threshold: number;
   result: FieldResult;
   documentId: number | null;
