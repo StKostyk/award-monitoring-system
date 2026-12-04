@@ -36,10 +36,23 @@ public final class DocumentReadingUtils {
             if (key instanceof String field && entry instanceof Map<?, ?> values
                 && values.get("value") instanceof String value && !value.isBlank()) {
                 String recognised = values.get(CorrectionRecorder.RECOGNISED) instanceof String text ? text : null;
-                read.put(field, new ReadField(value, confidence(values.get("confidence")), recognised));
+                read.put(field, new ReadField(value, confidence(values.get("confidence")), recognised,
+                    features(values.get(ReadingFeaturesUtils.FEATURES))));
             }
         });
         return read;
+    }
+
+    private static Map<String, Object> features(Object stored) {
+        Map<String, Object> features = new LinkedHashMap<>();
+        if (stored instanceof Map<?, ?> values) {
+            values.forEach((key, value) -> {
+                if (key instanceof String name && value != null) {
+                    features.put(name, value);
+                }
+            });
+        }
+        return features;
     }
 
     /**
@@ -66,7 +79,15 @@ public final class DocumentReadingUtils {
      * @param value      the value the reading suggests
      * @param confidence the confidence of the reading, 0 to 1
      * @param recognised the text as recognised before matching; null when the reading kept none
+     * @param features   the numbers stored for the field model; empty for a reading stored without them
      */
-    public record ReadField(String value, BigDecimal confidence, String recognised) {
+    public record ReadField(String value, BigDecimal confidence, String recognised, Map<String, Object> features) {
+
+        /**
+         * Keeps a copy of the features.
+         */
+        public ReadField {
+            features = Map.copyOf(features);
+        }
     }
 }

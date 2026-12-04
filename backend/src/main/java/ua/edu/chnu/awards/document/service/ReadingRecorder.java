@@ -37,6 +37,7 @@ public class ReadingRecorder {
     private final DocumentCheck check;
     private final FieldReviewStore reviews;
     private final Clock clock;
+    private final FieldModel model;
 
     /**
      * Starts an attempt when the document still exists and its reading is due; the reviewer marks of the previous
@@ -59,7 +60,8 @@ public class ReadingRecorder {
 
     /**
      * Stores a reading with the fields extracted from it: {@code COMPLETED} when the weakest of title, issuer and
-     * date reaches the threshold, {@code MANUAL_REVIEW} otherwise (AC-3.4). The issuer names learned from the
+     * date reaches the threshold, {@code MANUAL_REVIEW} otherwise (AC-3.4); while the field model is on, the weakest
+     * is the lowest calibrated probability, a missing field counting 0 (AC-4.2). The issuer names learned from the
      * corrections apply for the owner of the award (AC-5.3).
      *
      * @param attempt the attempt
@@ -82,8 +84,9 @@ public class ReadingRecorder {
             Map<String, Map<String, Object>> stored = new LinkedHashMap<>();
             fields.forEach((key, field) -> stored.put(key, stored(key, field, numbers)));
             metadata.put("fields", stored);
-            BigDecimal confidence = BigDecimal.valueOf(FieldExtractor.score(fields)).max(BigDecimal.ZERO)
-                .min(BigDecimal.ONE).setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP);
+            BigDecimal confidence = model.active() ? lowestProbability(fields, numbers)
+                : BigDecimal.valueOf(FieldExtractor.score(fields)).max(BigDecimal.ZERO).min(BigDecimal.ONE)
+                    .setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP);
             DocumentProcessingStatus status = confidence.compareTo(properties.threshold()) >= 0
                 ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW;
             document.finishReading(status, confidence, metadata, Instant.now(clock));
@@ -107,6 +110,17 @@ public class ReadingRecorder {
             check.refresh(document.getAward());
             return true;
         }).orElse(false);
+    }
+
+    private BigDecimal lowestProbability(Map<String, FieldExtractor.Field> fields, Map<String, Object> numbers) {
+        BigDecimal lowest = BigDecimal.ONE.setScale(CONFIDENCE_SCALE);
+        for (String key : DocumentCheck.FIELDS) {
+            FieldExtractor.Field field = fields.get(key);
+            lowest = lowest.min(field == null ? BigDecimal.ZERO.setScale(CONFIDENCE_SCALE)
+                : model.probability(key, BigDecimal.valueOf(field.confidence()),
+                    ReadingFeaturesUtils.field(key, field, numbers)));
+        }
+        return lowest;
     }
 
     private static Map<String, Object> stored(String key, FieldExtractor.Field field, Map<String, Object> numbers) {

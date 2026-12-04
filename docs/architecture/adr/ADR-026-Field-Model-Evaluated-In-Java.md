@@ -1,0 +1,122 @@
+# ADR-026: Field Model Fitted in Python, Evaluated in Java
+
+**Status**: Accepted  
+**Date**: 2026-12-04  
+**Author**: Stefan Kostyk  
+**Stakeholders**: Faculty secretaries, award owners, system administrators, Thesis Supervisor
+
+---
+
+## Context
+
+Feature 3.3 compared the submitted title, issuer and date of an award with what its certificates read and called a
+field `MATCH` when the reading confidence reached 0.7. The reading confidence is the OCR engine's opinion of the
+characters, not the probability that the extracted value is the right one: on the real labelled set (3.4.8,
+`docs/ml/MODEL_REPORT.md`) the confidence alone scores AUC 0.635 and Brier 0.221 for "the field is wrong", while a
+logistic model on the reading features scores AUC 0.946 and Brier 0.057 (leave-one-person-out, 303 rows).
+
+Feature 3.4 therefore shows and compares a calibrated probability that each read field is right (story 3.4.4) and
+later chooses the threshold with an error guarantee (3.4.5). The model has to be fitted, compared and calibrated
+somewhere, and evaluated on every document check.
+
+### Assumptions
+- The models worth shipping are small: a logistic regression, a tree ensemble or a two-layer network over about 20
+  encoded features, and a monotone calibration map.
+- Refitting happens by hand, a few times a year, after new labelled readings; not inside a request.
+- The backend has no ML runtime today, and the demo server has little memory to spare (ADR-021, ADR-025).
+
+## Decision
+
+### Chosen Approach
+The models are fitted in Python outside the application (`ml/study*.py`, run by hand like the OCR bench) and the
+chosen one is written to a versioned JSON file, `backend/src/main/resources/ocr/field-model.json`. The backend
+evaluates it in plain Java (`FieldModel`):
+
+1. Encode the features stored with the field (`parsed_metadata.fields.<field>.features`, `ReadingFeaturesUtils`)
+   in the file's order: identity, `abs` or `log1p` for numbers, one-hot for field, rule and source; an absent value
+   is 0, as in training.
+2. Standardise with the file's mean and scale, take the dot product with the coefficients plus the intercept, and
+   apply the sigmoid: the raw probability that the field is wrong.
+3. Apply the calibration map (isotonic: linear interpolation between the points, clipped; or Platt), and show one
+   minus the result.
+4. A reading stored without features, or with another feature version, goes through the file's fallback map from
+   the reading confidence.
+
+The file is refused at start when its `version`, its `featuresVersion` (against `ReadingFeaturesUtils.VERSION`), its
+`family` (only `logistic` is evaluated), a feature column or transform, or a parameter length is not the expected
+one. A refused file leaves the application up with the model off: the check uses the confidence as in 3.3.3, and the
+health component `fieldModel` reports DEGRADED (ranked below UP) with `state: DOWN`. `APP_OCR_MODEL_ENABLED=false`
+switches the model off on purpose.
+
+The version a stored check used is the first 16 hex digits of the SHA-256 of the file (`off` while the model is
+off), kept in `awards.document_check_model` (V061). At start, the check of every pending award whose stored version
+differs is recomputed once and logged with the count.
+
+### Rationale
+- Python has the fitting, cross-validation and calibration tools; Java only needs a dot product, a sigmoid and an
+  interpolation, about a hundred lines with no dependency.
+- A JSON file in the repository is reviewed in the pull request that changes it, its fingerprint versions the
+  checks, and it holds coefficients, not documents (PRD 3.4 D2).
+- Refusing an unknown file rather than guessing keeps a model trained on another feature set from producing
+  confident wrong numbers.
+
+## Consequences
+
+### Positive Consequences
+- The pane shows a probability that means what it says (3.4 D3), and 3.4.5 can bound the error of `MATCHES`.
+- No new runtime, container or memory on the server.
+- Java and Python agree on fixed rows to four decimals (`FieldModelTest`).
+
+### Negative Consequences
+- Two implementations of the encoding: a change to the features needs both `ReadingFeaturesUtils` and
+  `ml/study_data.py`, and a new `featuresVersion`.
+- Only the logistic family is evaluated; shipping a tree ensemble or a network needs Java code first.
+
+### Neutral Consequences
+- A new model is a new file in a pull request; the start after the deploy recomputes the open checks.
+
+## Alternatives Considered
+
+### Alternative 1: An ML runtime in the backend (ONNX Runtime, Tribuo, DJL)
+- Evaluates any family exported to the format.
+- Rejected: native libraries and tens of megabytes for a dot product, a new supply-chain surface, and the
+  calibration map still needs custom code.
+
+### Alternative 2: A Python scoring service next to the OCR engine
+- One implementation of the encoding.
+- Rejected: a network call on every document check and page load, another container on a small server, and a
+  failure mode for a computation that cannot fail in-process.
+
+### Alternative 3: Keep the reading confidence and tune one threshold
+- No model at all.
+- Rejected: the confidence separates right from wrong fields barely better than chance on the real set (AUC 0.635).
+
+## Implementation Notes
+- `FieldModel` (component), `FieldModelDefinition` (loaded file), `FieldModelFileUtils` (reading and refusing the
+  parts), `FieldModelHealthIndicator`; `DocumentCheck`, `ReadingRecorder`, `DocumentCheckView`, `FieldFlagging` and
+  `DocumentVerification` use the probability while the model is on.
+- `ml/study_export.py` writes the file; `docs/ml/MODEL_REPORT.md` reports the study it comes from.
+
+## Compliance & Quality
+
+### Security Implications
+- The file is read from the classpath only; no upload or endpoint changes it. The health reason is shown to
+  authorised callers only (`show-details: when_authorized`).
+
+### Performance Impact
+- About 20 multiplications per field and a scan of 16 calibration points; negligible next to the database reads of a
+  check.
+
+### Maintainability
+- The refusal rules and the fixed-row comparison catch a file and code that drift apart.
+
+## Related Documents
+- PRD `docs/features/epic-03/feature-3.4-recognition-decision-models.md` (D1, D3, story 3.4.4)
+- `docs/ml/MODEL_REPORT.md`
+- ADR-025 (OCR engine)
+
+## Revision History
+
+| **Date** | **Author** | **Changes** | **Reason** |
+|----------|------------|-------------|------------|
+| 2026-12-04 | Stefan Kostyk | Initial decision | Story 3.4.4 (SCRUM-221) |

@@ -1331,6 +1331,7 @@
         "award": "In the award:",
         "read": "In the document:",
         "confidence": "Recognised · {{percent}} %",
+        "probability": "Probability of correct recognition · {{percent}} %",
         "fields": {
           "titleUk": "Title",
           "awardingOrganization": "Awarded by",

@@ -58,7 +58,8 @@ public class DocumentCheckView {
             DocumentCheck.FieldCheck checked = result.fields().get(field);
             if (checked != null) {
                 fields.add(new DocumentCheckResponse.Field(field, submitted.get(field), checked.readValue(),
-                    checked.confidence(), properties.threshold(), checked.result(), checked.documentId(),
+                    checked.confidence(), checked.probability(), properties.threshold(), checked.result(),
+                    checked.documentId(),
                     checked.documentId() != null
                         && flagged.getOrDefault(checked.documentId(), Set.of()).contains(field)));
             }

@@ -6771,6 +6771,9 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
+          description: >
+            Lowest `probability` among the compared fields (the lowest `confidence` while the field model is off);
+            null without a reading
         recipientNamed:
           type: [boolean, 'null']
           description: The recipient's surname found in a read document; null without text; never part of `check`
@@ -6799,8 +6802,11 @@ components:
           minimum: 0
           maximum: 1
           description: >
-            Calibrated probability that the read value is right (`field-model.json`); compared with the threshold
-            instead of `confidence` (story 3.4.4, x-status planned)
+            Calibrated probability that the read value is right (`field-model.json`; a reading stored without
+            features through the fallback calibration of its confidence); compared with the threshold instead of
+            `confidence` and stored with a reviewer's mark (story 3.4.4). Null when the field was not found or the
+            field model is off (`APP_OCR_MODEL_ENABLED=false` or a file that did not load); `confidence` is then
+            compared
         threshold:
           type: number
           minimum: 0.5
