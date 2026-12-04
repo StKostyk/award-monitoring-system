@@ -191,8 +191,8 @@ class ReadingRecorderTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
-        assertThat(plain(fields.get(FieldExtractor.TITLE))).isEqualTo(Map.of("value",
-            "Почесна грамота Міністерства освіти і науки України", "confidence", 0.7));
+        assertThat(plain(fields.get(FieldExtractor.TITLE))).isEqualTo(Map.of("value", "Почесна грамота",
+            "confidence", 0.7));
         assertThat(plain(fields.get(FieldExtractor.ISSUER))).isEqualTo(Map.of("value",
             "Міністерство освіти і науки України", "confidence", 0.7));
         assertThat(document.getConfidenceScore()).isEqualByComparingTo("0.7");

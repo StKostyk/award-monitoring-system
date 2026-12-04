@@ -60,8 +60,7 @@ class FieldExtractorTest {
             "Міністр   О. В. Мельник",
             "м. Чернівці"));
 
-        assertThat(fields.get(FieldExtractor.TITLE).value())
-            .isEqualTo("Почесна грамота Міністерства освіти і науки України");
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Почесна грамота");
         assertThat(fields.get(FieldExtractor.DESCRIPTION).value())
             .isEqualTo("за вагомий внесок у розвиток освіти та науки, сумлінну працю і високий професіоналізм");
         assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(MINISTRY);
@@ -136,7 +135,7 @@ class FieldExtractorTest {
             "ПОДЯКА"));
 
         assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(MINISTRY);
-        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Подяка Міністерства освіти і науки України");
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Подяка");
     }
 
     @Test
@@ -180,7 +179,7 @@ class FieldExtractorTest {
         Map<String, FieldExtractor.Field> fields = extractor.extract(lines("МІНОСВІТИ", "ПОДЯКА"), OWNER);
 
         assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(MINISTRY);
-        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Подяка Міністерства освіти і науки України");
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Подяка");
     }
 
     @Test
@@ -213,7 +212,7 @@ class FieldExtractorTest {
     void ac35_folds_latin_look_alike_letters_of_a_kind_line() {
         Map<String, FieldExtractor.Field> fields = extractor.extract(lines(MINISTRY, "ГPAMOTA", "Коваленко О. П."));
 
-        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Грамота Міністерства освіти і науки України");
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Грамота");
         assertThat(extractor.extract(lines("Certificate of merit")).get(FieldExtractor.TITLE).value())
             .isEqualTo("Certificate of merit");
     }
@@ -231,7 +230,7 @@ class FieldExtractorTest {
             new OcrReading.Line("10.02.2023", 0.5)));
 
         assertThat(fields.get(FieldExtractor.ISSUER).confidence()).isEqualTo(0.8, within(1e-9));
-        assertThat(fields.get(FieldExtractor.TITLE).confidence()).isEqualTo(0.8, within(1e-9));
+        assertThat(fields.get(FieldExtractor.TITLE).confidence()).isEqualTo(0.9, within(1e-9));
         assertThat(fields.get(FieldExtractor.DESCRIPTION).confidence()).isEqualTo(0.7, within(1e-9));
         assertThat(fields.get(FieldExtractor.DATE).confidence()).isEqualTo(0.5 * 0.8, within(1e-9));
     }
@@ -278,7 +277,7 @@ class FieldExtractorTest {
         assertThat(fields.get(FieldExtractor.TITLE).confidence()).isEqualTo(GUESSED_CAP, within(1e-9));
         assertThat(fields.get(FieldExtractor.ISSUER).value()).isEqualTo(REGION);
         assertThat(extractor.extract(lines(MINISTRY, "ПОФЯКА", "x", "y", "z", "w")).get(FieldExtractor.TITLE).value())
-            .isEqualTo("Подяка Міністерства освіти і науки України");
+            .isEqualTo("Подяка");
     }
 
     @Test
@@ -308,9 +307,9 @@ class FieldExtractorTest {
     void ac22_never_takes_a_stamp_line_for_the_title() {
         Map<String, FieldExtractor.Field> fields = extractor.extract(lines("ПЕЧАТКА", "М.П.", "ДЛЯ ДОКУМЕНТІВ",
             "ІДЕНТИФІКАЦІЙНИЙ КОД", "ЄДРПОУ", "02071240 АБ", "ПEЧATKA", "висловлюється щира подяка",
-            "ЗА ПЕРЕМОГУ"));
+            "ПЕРЕМОЖЕЦЬ ТУРНІРУ"));
 
-        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("За перемогу");
+        assertThat(fields.get(FieldExtractor.TITLE).value()).isEqualTo("Переможець турніру");
         assertThat(extractor.extract(lines("Чернівецька обласна державна адміністрація", "ПЕЧАТКА", "М. П.")))
             .doesNotContainKey(FieldExtractor.TITLE);
     }

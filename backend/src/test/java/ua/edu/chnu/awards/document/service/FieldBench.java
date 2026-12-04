@@ -54,7 +54,8 @@ class FieldBench {
         for (JsonNode reading : readings) {
             JsonNode truth = reading.path("truth");
             String issuer = truth.path("issuer").asText();
-            Map<String, String> expected = Map.of(FieldExtractor.TITLE, title(truth.path("kind").asText(), issuer),
+            Map<String, String> expected = Map.of(
+                FieldExtractor.TITLE, CertificateKindUtils.sentenceCase(truth.path("kind").asText()),
                 FieldExtractor.ISSUER, issuer, FieldExtractor.DATE, truth.path("date").asText());
             double accuracy = tally.add(expected, reading.path("answer"));
             byCondition.computeIfAbsent(reading.path("condition").asText(), key -> new ArrayList<>()).add(accuracy);
@@ -97,16 +98,6 @@ class FieldBench {
             + row("Private", tally.accuracies) + tally.exactRates();
         Files.writeString(out.resolve("ocr-bench-private.md"), md, StandardCharsets.UTF_8,
             StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-    }
-
-    private String title(String kind, String issuer) {
-        String lower = kind.toLowerCase(Locale.ROOT);
-        String sentence = lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
-        return matcher.issuers().stream()
-            .filter(known -> known.nominative().equals(issuer) && known.genitive() != null)
-            .findFirst()
-            .map(known -> sentence + " " + known.genitive())
-            .orElse(sentence);
     }
 
     private static String text(JsonNode node) {

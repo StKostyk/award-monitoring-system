@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.document.service;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -12,8 +13,19 @@ import java.util.regex.Pattern;
  */
 public final class CertificateKindUtils {
 
-    private static final List<String> KINDS = List.of("почесна грамота", "грамота", "подяка", "диплом", "сертифікат",
-        "свідоцтво", "посвідчення", "відзнака", "certificate", "diploma", "letter of appreciation");
+    private static final List<String> KINDS = List.of("почесна грамота", "похвальна грамота", "похвальний лист",
+        "грамота", "подяка", "диплом", "сертифікат", "свідоцтво", "посвідчення", "відзнака", "certificate", "diploma",
+        "letter of appreciation");
+    private static final List<String> MODIFIERS = List.of("почесна", "похвальна", "похвальний");
+    private static final List<String> NOT_TITLES = List.of("нагороджу", "висловлю", "оголошу", "is awarded",
+        "awarded", "presented", "у ", "в ", "за ", "зі ");
+    private static final String AWARD_VERB = "ороджу";
+    private static final List<String> COUNTRIES = List.of("україна", "ukraine");
+    private static final Pattern NOT_LETTER_OR_SPACE = Pattern.compile("[^\\p{L}\\s]");
+    private static final Pattern TRAILING_MARKS = Pattern.compile("[^\\p{L}\\p{N}]+$");
+    private static final Pattern STRAY_START = Pattern.compile("^\\S\\s+");
+    private static final double MIN_LETTER_SHARE = 0.8;
+    private static final int MIN_TITLE_WORD = 4;
     private static final List<String> KIND_WORDS = List.of("грамота", "диплом", "подяка", "сертифікат", "посвідчення",
         "відзнака");
     private static final List<String> STAMP_WORDS = List.of("печатк", "для документів", "ідентифікаційний код",
@@ -38,6 +50,15 @@ public final class CertificateKindUtils {
      * @return the line in sentence case with the kind spelt correctly, empty when it names no kind
      */
     public static Optional<String> kind(String line) {
+        String trimmed = TRAILING_MARKS.matcher(line == null ? "" : line).replaceAll("");
+        Optional<String> kind = kindAtStart(trimmed);
+        if (kind.isEmpty() && STRAY_START.matcher(trimmed).find()) {
+            return kindAtStart(STRAY_START.matcher(trimmed).replaceFirst(""));
+        }
+        return kind;
+    }
+
+    private static Optional<String> kindAtStart(String line) {
         String normalised = SimilarityUtils.normalise(line);
         String folded = fold(line);
         for (String kind : KINDS) {
@@ -100,6 +121,45 @@ public final class CertificateKindUtils {
     public static String sentenceCase(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
         return lower.isEmpty() ? lower : lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
+    }
+
+    /**
+     * Whether a line is only a word that stands before a kind word on its own line («Почесна» above «грамота»).
+     *
+     * @param line the recognised line
+     * @return true for «почесна», «похвальна» or «похвальний» alone
+     */
+    public static boolean isModifier(String line) {
+        return MODIFIERS.contains(SimilarityUtils.normalise(NOT_LETTER_OR_SPACE.matcher(line).replaceAll("")));
+    }
+
+    /**
+     * Whether a line is mostly letters: at least 80 % of its characters other than spaces.
+     *
+     * @param line the recognised line
+     * @return false for a line of misread marks
+     */
+    public static boolean isMostlyLetters(String line) {
+        long marks = line.codePoints().filter(c -> !Character.isWhitespace(c)).count();
+        long letters = line.codePoints().filter(Character::isLetter).count();
+        return marks > 0 && letters >= MIN_LETTER_SHARE * marks;
+    }
+
+    /**
+     * Whether an upper-case line may stand for the title when no kind line is found: not an award verb, not the
+     * country, mostly letters and with a word of four letters or more.
+     *
+     * @param line the recognised line
+     * @return true when the line may be the title
+     */
+    public static boolean mayBeTitle(String line) {
+        String normalised = SimilarityUtils.normalise(line);
+        String letters = SimilarityUtils.normalise(NOT_LETTER_OR_SPACE.matcher(line).replaceAll(""));
+        return isMostlyLetters(line)
+            && NOT_TITLES.stream().noneMatch(normalised::startsWith)
+            && !letters.replace(" ", "").contains(AWARD_VERB)
+            && !COUNTRIES.contains(letters)
+            && Arrays.stream(letters.split(" ")).anyMatch(word -> word.length() >= MIN_TITLE_WORD);
     }
 
     private static String fold(String line) {

@@ -98,13 +98,13 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     void ac5_5_the_administrator_reads_the_threshold_and_a_reviewer_only_the_bound() {
         as(tokenOf(ADMIN)).get(THRESHOLDS).then()
             .statusCode(HttpStatus.OK.value())
-            .body("threshold", equalTo(0.99f))
+            .body("threshold", equalTo(0.96f))
             .body("epsilon", equalTo(0.02f))
             .body("delta", equalTo(0.1f))
             .body("source", equalTo(OcrRiskThreshold.SHIPPED))
             .body("units", greaterThan(0))
             .body("computedAt", nullValue())
-            .body("curve", hasSize(2))
+            .body("curve", hasSize(5))
             .body("curve[0].pValue", org.hamcrest.Matchers.lessThanOrEqualTo(0.1f));
         as(tokenOf(SECRETARY)).get(THRESHOLDS).then().statusCode(HttpStatus.FORBIDDEN.value());
         as(tokenOf(EMPLOYEE)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.FORBIDDEN.value());
@@ -158,7 +158,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         OcrRiskThreshold result = job.run();
 
         assertThat(result.source()).isEqualTo(OcrRiskThreshold.SHIPPED);
-        assertThat(result.threshold()).isEqualByComparingTo("0.99");
+        assertThat(result.threshold()).isEqualByComparingTo("0.96");
         assertThat(jdbc.queryForObject("select source from ocr_risk_thresholds", String.class))
             .isEqualTo(OcrRiskThreshold.SHIPPED);
     }
