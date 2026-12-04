@@ -336,8 +336,9 @@ jobs:
           retention-days: 7
 
   # ===========================================================================
-  # End-to-End Tests (Playwright against the backend on the local profile): four shards and the accessibility
-  # sweep (@a11y, a third of the test time on its own), each with a stack of its own
+  # End-to-End Tests (Playwright against the backend on the local profile): four Chromium shards and one job for
+  # the accessibility sweep (@a11y, a fifth of the test time) and the phone profiles (@phone, the only WebKit
+  # user), each with a stack of its own
   # ===========================================================================
   e2e:
     name: Playwright E2E (${{ matrix.shard }})
@@ -348,7 +349,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/4', '2/4', '3/4', '4/4', 'a11y']
+        shard: ['1/4', '2/4', '3/4', '4/4', 'a11y-phone']
     env:
       CI: true
       AUTH_RATE_LIMIT_PER_MINUTE: '1000'
@@ -410,21 +411,30 @@ jobs:
           tail -n 100 ../build/e2e-backend.log
           exit 1
 
+      # A slow apt mirror once held this step for over 20 minutes: each attempt is capped and tried again
       - name: Install dependencies and the Playwright browsers
         working-directory: frontend
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           npm ci
-          npx playwright install --with-deps chromium webkit
+          browsers=chromium
+          if [ "$SHARD" = a11y-phone ]; then browsers='chromium webkit'; fi
+          for attempt in 1 2 3; do
+            timeout 420 npx playwright install --with-deps $browsers && exit 0
+            echo "Browser install attempt $attempt failed"
+          done
+          exit 1
 
       - name: Run Playwright ${{ matrix.shard }}
         working-directory: frontend
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          if [ "$SHARD" = a11y ]; then
-            npx playwright test --grep @a11y
+          if [ "$SHARD" = a11y-phone ]; then
+            npx playwright test --grep '@a11y|@phone'
           else
-            npx playwright test --grep-invert @a11y --shard="$SHARD"
+            npx playwright test --grep-invert '@a11y|@phone' --shard="$SHARD"
           fi
 
       - name: Upload the blob report

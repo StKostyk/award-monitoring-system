@@ -9,7 +9,7 @@ import {
   uniqueToken,
 } from './helpers';
 
-test.describe('award form on a phone', () => {
+test.describe('award form on a phone', { tag: '@phone' }, () => {
   test('ac3_5 ac3_6 an award is created, photographed and submitted', async ({ browser, page }) => {
     const email = await freshEmployee(browser, 'phone');
     await signIn(page, email, FRESH_PASSWORD);
