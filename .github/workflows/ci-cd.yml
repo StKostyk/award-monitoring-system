@@ -336,10 +336,11 @@ jobs:
           retention-days: 7
 
   # ===========================================================================
-  # End-to-End Tests (Playwright against the backend on the local profile), four shards with a stack each
+  # End-to-End Tests (Playwright against the backend on the local profile): four shards and the accessibility
+  # sweep (@a11y, a third of the test time on its own), each with a stack of its own
   # ===========================================================================
   e2e:
-    name: Playwright E2E (${{ matrix.shard }}/4)
+    name: Playwright E2E (${{ matrix.shard }})
     runs-on: ubuntu-latest
     # A dispatch with image_tag only deploys
     if: inputs.image_tag == ''
@@ -347,7 +348,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ['1/4', '2/4', '3/4', '4/4', 'a11y']
     env:
       CI: true
       AUTH_RATE_LIMIT_PER_MINUTE: '1000'
@@ -415,15 +416,22 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium webkit
 
-      - name: Run Playwright shard ${{ matrix.shard }}
+      - name: Run Playwright ${{ matrix.shard }}
         working-directory: frontend
-        run: npx playwright test --shard=${{ matrix.shard }}/4
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = a11y ]; then
+            npx playwright test --grep @a11y
+          else
+            npx playwright test --grep-invert @a11y --shard="$SHARD"
+          fi
 
       - name: Upload the blob report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: blob-report-${{ matrix.shard }}
+          name: blob-report-${{ strategy.job-index }}
           path: frontend/blob-report/
           retention-days: 1
 
@@ -431,7 +439,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-backend-log-${{ matrix.shard }}
+          name: e2e-backend-log-${{ strategy.job-index }}
           path: build/e2e-backend.log
           retention-days: 7
 

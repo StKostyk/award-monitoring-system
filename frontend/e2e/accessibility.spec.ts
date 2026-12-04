@@ -30,6 +30,7 @@ type Page = import('@playwright/test').Page;
 type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>;
 
 const LANGUAGES = ['uk', 'en'] as const;
+type Language = (typeof LANGUAGES)[number];
 const SCHEMES = ['light', 'dark'] as const;
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 360, height: 740 };
@@ -129,21 +130,19 @@ async function scan({ page, label, where, language, signedIn }: Scan): Promise<s
   return problems;
 }
 
-/** Opens every route in both languages and schemes and scans it at desktop and phone width. */
-async function sweep(page: Page, role: RoleRoutes): Promise<string[]> {
+/** Opens every route in one language and both schemes and scans it at desktop and phone width. */
+async function sweep(page: Page, role: RoleRoutes, language: Language): Promise<string[]> {
   const problems: string[] = [];
-  for (const language of LANGUAGES) {
-    await page.evaluate((lang) => localStorage.setItem('lang', lang), language);
-    for (const scheme of SCHEMES) {
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const route of role.routes) {
-        const found = await test.step(
-          `${route} ${language} ${scheme}`,
-          () => scanRoute(page, role, route, `${language} ${scheme}`, language),
-          { timeout: ROUTE_MS },
-        );
-        problems.push(...found);
-      }
+  await page.evaluate((lang) => localStorage.setItem('lang', lang), language);
+  for (const scheme of SCHEMES) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const route of role.routes) {
+      const found = await test.step(
+        `${route} ${language} ${scheme}`,
+        () => scanRoute(page, role, route, `${language} ${scheme}`, language),
+        { timeout: ROUTE_MS },
+      );
+      problems.push(...found);
     }
   }
   return problems;
@@ -173,13 +172,13 @@ async function scanRoute(
   return problems;
 }
 
-async function signedInSweep(page: Page, role: RoleRoutes): Promise<string[]> {
+async function signedInSweep(page: Page, role: RoleRoutes, language: Language): Promise<string[]> {
   await page.setViewportSize(DESKTOP);
   await signInAsSeed(page, role.account ?? '');
-  return sweep(page, role);
+  return sweep(page, role, language);
 }
 
-test.describe('accessibility of every route', () => {
+test.describe('accessibility of every route', { tag: '@a11y' }, () => {
   test.describe.configure({ mode: 'parallel', timeout: 900_000 });
 
   test.afterAll(() => {
@@ -188,31 +187,35 @@ test.describe('accessibility of every route', () => {
     writeFileSync(REPORT, `${JSON.stringify({ ...previous, ...minor }, null, 2)}\n`);
   });
 
-  test('ac3_1 ac3_5 pages without a session', async ({ page }) => {
-    await page.goto('/public/achievements');
-    expect(await sweep(page, PUBLIC_ROUTES)).toEqual([]);
-  });
+  for (const language of LANGUAGES) {
+    test(`ac3_1 ac3_5 pages without a session, ${language}`, async ({ page }) => {
+      await page.goto('/public/achievements');
+      expect(await sweep(page, PUBLIC_ROUTES, language)).toEqual([]);
+    });
 
-  test('ac3_1 ac3_5 the pages of an employee', async ({ page }) => {
-    expect(await signedInSweep(page, employeeRoutes())).toEqual([]);
-  });
+    test(`ac3_1 ac3_5 the pages of an employee, ${language}`, async ({ page }) => {
+      expect(await signedInSweep(page, employeeRoutes(), language)).toEqual([]);
+    });
 
-  test('ac3_1 ac3_5 the pages of a dean', async ({ page }) => {
-    expect(await signedInSweep(page, deanRoutes())).toEqual([]);
-  });
+    test(`ac3_1 ac3_5 the pages of a dean, ${language}`, async ({ page }) => {
+      expect(await signedInSweep(page, deanRoutes(), language)).toEqual([]);
+    });
 
-  test('ac3_1 ac3_5 the pages of the rector and the GDPR officer', async ({ browser }) => {
-    const problems: string[] = [];
-    for (const role of [RECTOR_ROUTES, GDPR_ROUTES]) {
-      const context = await browser.newContext();
-      try {
-        problems.push(...(await signedInSweep(await context.newPage(), role)));
-      } finally {
-        await context.close();
+    test(`ac3_1 ac3_5 the pages of the rector and the GDPR officer, ${language}`, async ({
+      browser,
+    }) => {
+      const problems: string[] = [];
+      for (const role of [RECTOR_ROUTES, GDPR_ROUTES]) {
+        const context = await browser.newContext();
+        try {
+          problems.push(...(await signedInSweep(await context.newPage(), role, language)));
+        } finally {
+          await context.close();
+        }
       }
-    }
-    expect(problems).toEqual([]);
-  });
+      expect(problems).toEqual([]);
+    });
+  }
 
   test('ac3_2 open states pass the same scan', async ({ browser, page, context }) => {
     test.setTimeout(OPEN_STATES_MS);
