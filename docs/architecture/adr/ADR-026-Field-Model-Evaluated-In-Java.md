@@ -107,6 +107,17 @@ differs is recomputed once and logged with the count.
   evaluates and refits it in Java, `DuplicateModelJob` stores each weekly fit in `duplicate_model_fits` (EM on the
   database's candidate pairs once there are 2000, the shipped parameters before), and `DuplicateFinder` keeps the
   pairs whose probability reaches 0.5. No Python runs in production.
+- Addendum 3.4.10: the kind word classifier follows the same split, but is evaluated in the OCR engine, which has the
+  image. `ml/kind_pages.py` renders synthetic certificate pages (pinned OFL fonts, `ml/kind-fonts.txt`); the ocr
+  test `KindFeatureDump` applies the engine's own band finder and features to them and to the real pages, so Python
+  never reimplements the features; `ml/kind.py` fits a multinomial logistic model over the kind words and "other"
+  on the synthetic bands plus the other persons' weakly labelled real bands, calibrates the page's highest kind
+  probability with Platt scaling on leave-one-person-out scores, picks the threshold at 95 % precision and writes
+  `ocr/src/main/resources/kind/kind-model.json` with fixed rows for the Java check (`KindModel`, no JSON or ML
+  library in the engine: `JsonReader`). The file is refused at start on another version, family, calibration
+  method, feature layout or parameter length; the engine then answers without kinds and reports `kindModel: off`.
+  The backend takes the kind as the title only when the text has no kind line (`FieldExtractor`, rule `IMAGE`, the
+  calibrated probability as its confidence); the field model gains the `IMAGE` category of the rule one-hot.
 
 ## Compliance & Quality
 
@@ -133,3 +144,4 @@ differs is recomputed once and logged with the count.
 | 2026-12-04 | Stefan Kostyk | Initial decision | Story 3.4.4 (SCRUM-221) |
 | 2026-12-04 | Stefan Kostyk | Addendum: shipped calibration counts and the threshold in force | Story 3.4.5 (SCRUM-217) |
 | 2026-12-04 | Stefan Kostyk | Addendum: duplicate model fitted in Python, evaluated and refitted in Java | Story 3.4.6 (SCRUM-222) |
+| 2026-12-04 | Stefan Kostyk | Addendum: kind word classifier fitted in Python, evaluated in the OCR engine | Story 3.4.10 (SCRUM-229) |

@@ -28,14 +28,18 @@ public final class OcrApplication {
         Path work = Path.of(System.getProperty("java.io.tmpdir"));
         CommandRunner runner = new ProcessCommandRunner();
         EngineInfo engine;
+        KindRecognizer kinds;
         try {
-            engine = new EngineProbe(runner, work, Path.of("/opt/ocr/versions.properties")).probe(limits.languages());
+            engine = new EngineProbe(runner, work, Path.of("/opt/ocr/versions.properties"))
+                    .probe(limits.languages());
+            kinds = KindRecognizer.fromClasspath(limits.kind());
+            engine = engine.withKindModel(kinds.version());
         } catch (ReadFailure failure) {
             LOG.log(Level.SEVERE, "The engine is not usable: {0}", failure.getMessage());
             System.exit(1);
             return;
         }
-        CertificateReader reader = new CertificateReader(limits, runner, engine, work);
+        CertificateReader reader = new CertificateReader(limits, runner, engine, work, kinds);
         OcrServer server = new OcrServer(limits.port(), reader, engine, limits.maxBytes());
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         int port = server.start();

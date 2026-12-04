@@ -73,7 +73,9 @@ Errors are `{status, code, detail}`. A 200 answer:
   "confidence": 0.8612,
   "millis": 6400,
   "engine": {"name": "tesseract", "version": "5.3.4", "languages": "ukr+eng",
-             "languageData": "ukr 1:4.1.0-2, eng 1:4.1.0-2"},
+             "languageData": "ukr 1:4.1.0-2, eng 1:4.1.0-2", "kindModel": "1ff204b0e525f199"},
+  "kind": {"value": "диплом", "probability": 0.94, "page": 1,
+           "box": {"left": 610, "top": 280, "width": 1900, "height": 310}},
   "pages": [{"number": 1, "width": 3508, "height": 2480, "confidence": 0.8612, "angle": -2.14,
              "grayRange": 0.6196, "text": "…",
              "words": [{"text": "ПОЧЕСНА", "confidence": 0.965,
@@ -88,6 +90,15 @@ Errors are `{status, code, detail}`. A 200 answer:
 - A raster page that preprocessing decoded carries `angle` (the applied deskew in degrees, 0 when the page was not
   rotated) and `grayRange` ((p99 − p1) / 255 before the contrast stretch); a text-layer page, or a page read as it
   came (preprocessing off, format not decoded, deadline), carries neither (3.4.1). No image data is returned.
+- `kind` (3.4.10): the kind word recognised from the image of the first page by the shipped classifier (text bands
+  found from the image, HOG features, multinomial logistic model, Platt calibration; ADR-026 addendum 3.4.10), with
+  its calibrated `probability`, `page` and the `box` of the band. Absent for a text layer, a page read as it came
+  (no preprocessing), a model that is off (`OCR_KIND=false`, file missing or refused) and an answer below the
+  model's threshold. `engine.kindModel` is the first 16 hex digits of the SHA-256 of the model file, `off` without
+  one; `/health` reports the same.
+- The best-quality LSTM data (`tessdata_best` 4.1.0) was measured in 3.4.10 and not adopted: on the synthetic bench
+  the median CER rose in every condition (scans 1.2 → 1.9 %, stamped scans 6.8 → 7.9 %) and two-page PDFs took
+  11.2 s at p95 instead of 3.6 s; on the real set issuers and dates did not improve.
 
 `GET /health`: 200 `{status: "UP", engine, jobs}` once the start-up probe found Tesseract and the configured
 languages; without them the process exits and Compose restarts it.
@@ -167,6 +178,14 @@ languages; without them the process exits and Compose restarts it.
   64 MB decoded, WEBP, a text layer, a passed deadline or any failure read the page as it came, logged without a
   file name. Pure Java (`java.desktop`), no new package in the image. On by default after the 3.3.1 bench
   (stamped scans 7.8 % → 6.8 % median CER, scans skewed 5-15° 29.4 % → 1.2 %, no condition worse; PRD 3.3 §10).
+- Kind word (story 3.4.10; switch `OCR_KIND`): on the straightened first page, before Tesseract runs, `TextBands`
+  finds the lines of the largest lettering in the upper 70 % from the image alone (adaptive threshold on a copy
+  downscaled to 1000 px, connected components of letter size chained into lines), so a decorative heading that the
+  layout analysis drops as a picture is still a candidate; `KindFeatures` describes the three tallest (HOG on a
+  32 × 128 canvas plus aspect, height and position) and `KindModel` evaluates `kind/kind-model.json`
+  (`KindRecognizer`, `JsonReader`; no ML runtime). Bands and features take 7 ms per page at the median and
+  19 ms at p95 on the real certificates; the scoring is about 54 000 multiplications. A refused or missing file logs once and the
+  engine answers without kinds.
 
 ---
 
@@ -200,6 +219,7 @@ languages; without them the process exits and Compose restarts it.
 |----------|------------|-------------|------------|
 | 2026-11-30 | Stefan Kostyk | Initial version | Story 3.2.1 (SCRUM-205) |
 | 2026-11-30 | Stefan Kostyk | Second pass for images read as empty | Story 3.2.6 (SCRUM-210) |
+| 2026-12-04 | Stefan Kostyk | Kind word from the image in the answer; best-quality language data measured, not adopted | Story 3.4.10 (SCRUM-229) |
 
 ---
 

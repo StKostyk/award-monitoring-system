@@ -11,9 +11,10 @@ import java.util.List;
  * @param pages the pages
  * @param millis the time taken
  * @param engine the engine
+ * @param kind the kind word recognised from the image of the first page, or null
  */
 public record ReadResult(String source, String text, double confidence, List<OcrPage> pages, long millis,
-                         EngineInfo engine) {
+                         EngineInfo engine, KindFinding kind) {
 
     public static final String SOURCE_OCR = "OCR";
     public static final String SOURCE_TEXT_LAYER = "TEXT_LAYER";
@@ -23,6 +24,21 @@ public record ReadResult(String source, String text, double confidence, List<Ocr
      */
     public ReadResult {
         pages = List.copyOf(pages);
+    }
+
+    /**
+     * A result without a kind.
+     *
+     * @param source the source
+     * @param text the text
+     * @param confidence the confidence
+     * @param pages the pages
+     * @param millis the time taken
+     * @param engine the engine
+     */
+    public ReadResult(String source, String text, double confidence, List<OcrPage> pages, long millis,
+                      EngineInfo engine) {
+        this(source, text, confidence, pages, millis, engine, null);
     }
 
     /**
@@ -38,5 +54,15 @@ public record ReadResult(String source, String text, double confidence, List<Ocr
         String text = String.join("\f", pages.stream().map(OcrPage::text).toList());
         double confidence = pages.stream().mapToDouble(OcrPage::confidence).average().orElse(0);
         return new ReadResult(source, text, confidence, pages, millis, engine);
+    }
+
+    /**
+     * Copies this result with a kind.
+     *
+     * @param found the kind, or null
+     * @return the result
+     */
+    public ReadResult withKind(KindFinding found) {
+        return new ReadResult(source, text, confidence, pages, millis, engine, found);
     }
 }

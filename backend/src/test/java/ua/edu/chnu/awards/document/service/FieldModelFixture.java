@@ -39,7 +39,7 @@ public final class FieldModelFixture {
 
     /**
      * The features of a title found next to its anchor on a clean single-page scan; the shipped model gives a
-     * title read at 0.91 the probability 0.8973.
+     * title read at 0.91 the probability 0.9013.
      *
      * @return the features as a reading stores them
      */

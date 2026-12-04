@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -97,9 +98,27 @@ public class HttpOcrEngine implements OcrEngine {
         double confidence = json.path("confidence").asDouble();
         return new OcrReading(json.path("source").asText(), text, confidence, json.path("pages").size(),
             json.path("millis").asLong(),
-            Map.of("name", engine.path("name").asText(), "version", engine.path("version").asText(),
-                "languages", engine.path("languages").asText()),
-            lines(text, confidence, json.path("pages")), pageFeatures(json.path("pages")));
+            engine(engine), lines(text, confidence, json.path("pages")), pageFeatures(json.path("pages")),
+            kind(json.path("kind")));
+    }
+
+    private static Map<String, String> engine(JsonNode engine) {
+        Map<String, String> described = new LinkedHashMap<>();
+        described.put("name", engine.path("name").asText());
+        described.put("version", engine.path("version").asText());
+        described.put("languages", engine.path("languages").asText());
+        for (String optional : List.of("languageData", "kindModel")) {
+            if (engine.path(optional).isTextual()) {
+                described.put(optional, engine.path(optional).asText());
+            }
+        }
+        return described;
+    }
+
+    private static OcrReading.Kind kind(JsonNode kind) {
+        double probability = kind.path("probability").asDouble(-1);
+        return kind.path("value").isTextual() && probability >= 0 && probability <= 1
+            ? new OcrReading.Kind(kind.path("value").asText(), probability) : null;
     }
 
     private static List<OcrReading.PageFeatures> pageFeatures(JsonNode pages) {

@@ -78,7 +78,7 @@ public class ReadingRecorder {
             metadata.put("pages", reading.pages());
             metadata.put("millis", reading.millis());
             metadata.put("text", truncate(reading.text()));
-            Map<String, FieldExtractor.Field> fields = extractor.extract(reading.lines(),
+            Map<String, FieldExtractor.Field> fields = extractor.extract(reading.lines(), reading.kind(),
                 document.getAward().getOwner().getId());
             Map<String, Object> numbers = ReadingFeaturesUtils.document(reading);
             Map<String, Map<String, Object>> stored = new LinkedHashMap<>();

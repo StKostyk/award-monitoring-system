@@ -100,6 +100,42 @@ class FieldExtractorRulesTest {
         return extractor.extract(lines).get(FieldExtractor.TITLE).value();
     }
 
+    @Test
+    void ac4_the_kind_from_the_image_is_the_title_only_when_the_text_has_no_kind_line() {
+        OcrReading.Kind diploma = new OcrReading.Kind("диплом", 0.96);
+
+        FieldExtractor.Field image = extract(reading(diploma, "ОСІШЬ", "НАГОРОДЖУЄТЬСЯ", "Олена Коваль"))
+            .get(FieldExtractor.TITLE);
+        FieldExtractor.Field text = extract(reading(diploma, "ГРАМОТА", "НАГОРОДЖУЄТЬСЯ", "Олена Коваль"))
+            .get(FieldExtractor.TITLE);
+        FieldExtractor.Field honorary = extract(reading(new OcrReading.Kind("грамота", 0.9), "Почесна",
+            "ОСІШЬ", "НАГОРОДЖУЄТЬСЯ")).get(FieldExtractor.TITLE);
+        FieldExtractor.Field withoutImage = extract(reading(null, "ОСІШЬ ПРАННЯ", "Олена Коваль"))
+            .get(FieldExtractor.TITLE);
+
+        assertThat(image.value()).isEqualTo("Диплом");
+        assertThat(image.confidence()).isEqualTo(0.96);
+        assertThat(image.evidence().rule()).isEqualTo(FieldExtractor.Rule.IMAGE);
+        assertThat(text.value()).isEqualTo("Грамота");
+        assertThat(text.evidence().rule()).isEqualTo(FieldExtractor.Rule.ANCHORED);
+        assertThat(honorary.value()).isEqualTo("Почесна грамота");
+        assertThat(withoutImage == null || withoutImage.evidence().rule() != FieldExtractor.Rule.IMAGE).isTrue();
+        assertThat(extract(reading(diploma, "ОСІШЬ"), 7L).get(FieldExtractor.TITLE).value())
+            .isEqualTo("Диплом");
+    }
+
+    private Map<String, FieldExtractor.Field> extract(OcrReading reading) {
+        return extractor.extract(reading.lines(), reading.kind());
+    }
+
+    private Map<String, FieldExtractor.Field> extract(OcrReading reading, long owner) {
+        return extractor.extract(reading.lines(), reading.kind(), owner);
+    }
+
+    private static OcrReading reading(OcrReading.Kind kind, String... texts) {
+        return new OcrReading("OCR", String.join("\n", texts), 0.9, 1, 1, Map.of(), lines(texts), List.of(), kind);
+    }
+
     private static List<OcrReading.Line> lines(String... texts) {
         return Arrays.stream(texts).map(text -> new OcrReading.Line(text, 0.9)).toList();
     }

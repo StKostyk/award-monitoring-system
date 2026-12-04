@@ -117,8 +117,8 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body("fields.field", contains("titleUk", "awardingOrganization", "awardDate"))
             .body("fields.result", contains("MATCH", "DIFFERS", "LOW"))
             .body("fields.confidence", contains(0.93f, 0.81f, 0.5f))
-            .body("fields.probability", contains(0.9839f, 0.8247f, 0.4348f))
-            .body("confidence", equalTo(0.4348f))
+            .body("fields.probability", contains(0.9704f, 0.9306f, 0.5f))
+            .body("confidence", equalTo(0.5f))
             .body("fields[1].awardValue", equalTo(ISSUER))
             .body("fields[1].readValue", equalTo("Чернівецька міська рада"))
             .body("fields[0].documentId", equalTo((int) document))
@@ -140,7 +140,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
 
         assertThat(jdbc.queryForMap("select document_check, document_confidence::text as confidence,"
             + " document_check_model from awards where award_id = ?", award))
-            .isEqualTo(Map.of("document_check", "CHECK", "confidence", "0.4348", "document_check_model",
+            .isEqualTo(Map.of("document_check", "CHECK", "confidence", "0.5000", "document_check_model",
                 model.version()));
         assertThat(model.version()).isNotEqualTo(FieldModel.OFF);
         assertThat(backfill.backfill()).isZero();
@@ -172,7 +172,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
 
         assertThat(jdbc.queryForList("select field, confidence::text as confidence, flagged,"
             + " reviewer_id is not null as reviewer from ocr_field_reviews where document_id = ?", document))
-            .containsExactly(Map.of("field", "awardingOrganization", "confidence", "0.8247", "flagged", true,
+            .containsExactly(Map.of("field", "awardingOrganization", "confidence", "0.9306", "flagged", true,
                 "reviewer", true));
         as(secretary).get(AwardApi.AWARDS + "/" + award + "/document-check").then()
             .body("fields.flagged", contains(false, true, false));
@@ -221,7 +221,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
         assertThat(status(document)).isEqualTo("VERIFIED");
         assertThat(jdbc.queryForList("select field || ':' || flagged || ':' || confidence from ocr_field_reviews"
             + " where document_id = ? order by field", String.class, document))
-            .containsExactly("awardDate:false:0.4348", "awardingOrganization:true:0.8247", "titleUk:false:0.9839");
+            .containsExactly("awardDate:false:0.5000", "awardingOrganization:true:0.9306", "titleUk:false:0.9704");
     }
 
     @Test

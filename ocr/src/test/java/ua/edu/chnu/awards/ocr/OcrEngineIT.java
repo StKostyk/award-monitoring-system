@@ -140,6 +140,25 @@ class OcrEngineIT {
         assertThat(health.path("status").asText()).isEqualTo("UP");
     }
 
+    @Test
+    void ac3_the_answer_names_the_shipped_kind_model() throws Exception {
+        CertificateFixture.Rendered page = CertificateFixture.render(CertificateFixture.certificate(0, 1));
+
+        HttpResponse<String> response = OcrContainerFixture.read(engine, "image/png",
+                ConditionFixture.png(ConditionFixture.scan(page.image(), 1)));
+
+        JsonNode body = JSON.readTree(response.body());
+        assertThat(body.path("engine").path("kindModel").asText()).matches("[0-9a-f]{16}");
+        assertThat(JSON.readTree(health().body()).path("engine").path("kindModel").asText())
+                .isEqualTo(body.path("engine").path("kindModel").asText());
+        JsonNode kind = body.path("kind");
+        if (!kind.isMissingNode()) {
+            assertThat(kind.path("probability").asDouble()).isBetween(0.0, 1.0);
+            assertThat(kind.path("page").asInt()).isEqualTo(1);
+            assertThat(kind.path("box").path("height").asInt()).isPositive();
+        }
+    }
+
     private static HttpResponse<String> health() throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(HttpRequest.newBuilder(OcrContainerFixture.uri(engine, "/health")).GET().build(),

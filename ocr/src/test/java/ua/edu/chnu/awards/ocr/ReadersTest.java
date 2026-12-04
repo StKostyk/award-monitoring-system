@@ -246,7 +246,8 @@ class ReadersTest {
     @Test
     void limits_have_the_adr_defaults_and_read_the_environment() {
         assertThat(limits).isEqualTo(new EngineLimits(8090, 10L * 1024 * 1024, 40_000_000L, 2,
-                Duration.ofSeconds(25), 8, "ukr+eng", true));
+                Duration.ofSeconds(25), 8, "ukr+eng", true, true));
+        assertThat(EngineLimits.fromEnvironment(Map.of("OCR_KIND", "false")).kind()).isFalse();
         assertThat(EngineLimits.fromEnvironment(Map.of("OCR_PREPROCESS", "false")).preprocess()).isFalse();
         assertThat(EngineLimits.fromEnvironment(Map.of("OCR_QUEUE", "3", "OCR_LANGUAGES", "eng")))
                 .extracting(EngineLimits::waiting, EngineLimits::languages).containsExactly(3, "eng");

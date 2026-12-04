@@ -68,7 +68,32 @@ public class FieldExtractor {
      * @return the fields found, keyed by {@link #TITLE}, {@link #DESCRIPTION}, {@link #ISSUER} and {@link #DATE}
      */
     public Map<String, Field> extract(List<OcrReading.Line> lines) {
-        return extract(lines, Optional.empty());
+        return extract(lines, null, Optional.empty());
+    }
+
+    /**
+     * Extracts the fields of one document, using the kind the engine recognised from the image when the text has no
+     * kind line (story 3.4.10).
+     *
+     * @param lines the recognised lines in reading order
+     * @param kind  the kind recognised from the image, or null
+     * @return the fields found
+     */
+    public Map<String, Field> extract(List<OcrReading.Line> lines, OcrReading.Kind kind) {
+        return extract(lines, kind, Optional.empty());
+    }
+
+    /**
+     * Extracts the fields of one document of an owner, with the issuer names learned from corrections and the kind
+     * recognised from the image.
+     *
+     * @param lines   the recognised lines in reading order
+     * @param kind    the kind recognised from the image, or null
+     * @param ownerId the owner of the award
+     * @return the fields found
+     */
+    public Map<String, Field> extract(List<OcrReading.Line> lines, OcrReading.Kind kind, long ownerId) {
+        return extract(lines, kind, Optional.of(ownerId));
     }
 
     /**
@@ -80,14 +105,14 @@ public class FieldExtractor {
      * @return the fields found, keyed by {@link #TITLE}, {@link #DESCRIPTION}, {@link #ISSUER} and {@link #DATE}
      */
     public Map<String, Field> extract(List<OcrReading.Line> lines, long ownerId) {
-        return extract(lines, Optional.of(ownerId));
+        return extract(lines, null, Optional.of(ownerId));
     }
 
-    private Map<String, Field> extract(List<OcrReading.Line> lines, Optional<Long> owner) {
+    private Map<String, Field> extract(List<OcrReading.Line> lines, OcrReading.Kind kind, Optional<Long> owner) {
         Map<String, Field> fields = new LinkedHashMap<>();
         int kindLine = kindLine(lines);
         Optional<IssuerFinder.Found> issuer = issuers.find(lines, kindLine, owner);
-        title(lines, kindLine).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
+        title(lines, kindLine, kind).ifPresent(field -> fields.put(TITLE, field.cappedAt(MAX_TITLE)));
         description(lines).ifPresent(field -> fields.put(DESCRIPTION, field));
         issuer.map(IssuerFinder.Found::field).ifPresent(field -> fields.put(ISSUER, field.cappedAt(MAX_ISSUER)));
         date(lines).ifPresent(field -> fields.put(DATE, field));
@@ -123,9 +148,9 @@ public class FieldExtractor {
         return -1;
     }
 
-    private Optional<Field> title(List<OcrReading.Line> lines, int kindLine) {
+    private Optional<Field> title(List<OcrReading.Line> lines, int kindLine, OcrReading.Kind image) {
         if (kindLine < 0) {
-            return positionalTitle(lines);
+            return image == null ? positionalTitle(lines) : Optional.of(imageTitle(lines, image));
         }
         OcrReading.Line line = kindPhrase(lines, kindLine);
         Optional<String> exact = CertificateKindUtils.kind(line.text());
@@ -145,6 +170,23 @@ public class FieldExtractor {
             rule = Rule.GUESSED;
         }
         return Optional.of(Field.of(kind, confidence, new Evidence(rule, line.confidence(), null)));
+    }
+
+    private static Field imageTitle(List<OcrReading.Line> lines, OcrReading.Kind image) {
+        String kind = CertificateKindUtils.sentenceCase(image.value());
+        long firstPage = lines.stream().filter(line -> line.page() == 1).count();
+        long topThird = (firstPage + TOP_PARTS - 1) / TOP_PARTS;
+        for (int i = 0; i < topThird; i++) {
+            String line = lines.get(i).text();
+            Optional<String> joined = CertificateKindUtils.isModifier(line)
+                ? CertificateKindUtils.kind(line.strip() + " " + image.value()).filter(found -> found.contains(" "))
+                : Optional.empty();
+            if (joined.isPresent()) {
+                kind = joined.get();
+                break;
+            }
+        }
+        return Field.of(kind, image.probability(), new Evidence(Rule.IMAGE, image.probability(), null));
     }
 
     private Optional<Field> positionalTitle(List<OcrReading.Line> lines) {
@@ -289,7 +331,9 @@ public class FieldExtractor {
         /** The header kept as read, or a date found anywhere else. */
         FALLBACK(0.6),
         /** A misread kind word taken with a capped confidence. */
-        GUESSED(1.0);
+        GUESSED(1.0),
+        /** The kind word recognised from the image when the text has none (3.4.10). */
+        IMAGE(1.0);
 
         private final double certainty;
 

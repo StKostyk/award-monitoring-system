@@ -39,6 +39,26 @@ class JsonUtilsTest {
     }
 
     @Test
+    void ac3_the_kind_and_the_model_version_are_written_and_no_kind_writes_nothing() throws Exception {
+        OcrPage page = OcrPage.recognised(1, new PixelSize(10, 20), "один", List.of());
+        ReadResult plain = ReadResult.of(ReadResult.SOURCE_OCR, List.of(page), 1,
+                new EngineInfo("tesseract", "5.3.4", "ukr+eng", "best 4.1.0").withKindModel("0123456789abcdef"));
+        ReadResult kind = plain.withKind(new KindFinding("диплом", 0.97125, 1, new TextBands.Box(10, 20, 300, 60)));
+
+        JsonNode withKind = JSON.readTree(JsonUtils.result(kind));
+        JsonNode without = JSON.readTree(JsonUtils.result(plain));
+
+        assertThat(withKind.path("engine").path("kindModel").asText()).isEqualTo("0123456789abcdef");
+        assertThat(withKind.path("kind").path("value").asText()).isEqualTo("диплом");
+        assertThat(withKind.path("kind").path("probability").asDouble()).isEqualTo(0.9713);
+        assertThat(withKind.path("kind").path("page").asInt()).isEqualTo(1);
+        assertThat(withKind.path("kind").path("box").path("width").asInt()).isEqualTo(300);
+        assertThat(without.has("kind")).isFalse();
+        assertThat(JSON.readTree(JsonUtils.engine(new EngineInfo("t", "5", "ukr", "d"))).path("kindModel").asText())
+                .isEqualTo(KindRecognizer.OFF);
+    }
+
+    @Test
     void ac1_1_a_preprocessed_page_carries_angle_and_gray_range_and_a_text_layer_page_neither() throws Exception {
         OcrPage scanned = OcrPage.recognised(1, new PixelSize(10, 20), "один", List.of())
                 .withFeatures(new PageFeatures(-9.25, 0.3137));

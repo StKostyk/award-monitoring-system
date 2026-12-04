@@ -97,6 +97,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.7 | Review labels: final approval, shown fields, marks reset, alias votes | 3 | ✅ Done | SCRUM-225 | [#623](https://github.com/StKostyk/award-monitoring-system/issues/623) |
 | 3.4.8 | Real-set field model and report | 3 | ✅ Done | SCRUM-226 | [#625](https://github.com/StKostyk/award-monitoring-system/issues/625) |
 | 3.4.9 | Extractor fixes and field model retrain | 5 | 👀 In review (13) | SCRUM-228 | [#631](https://github.com/StKostyk/award-monitoring-system/issues/631) |
+| 3.4.10 | Kind word recognition from the image | 8 | 👀 In review (13) | SCRUM-229 | [#634](https://github.com/StKostyk/award-monitoring-system/issues/634) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).

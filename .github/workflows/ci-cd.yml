@@ -418,10 +418,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           npm ci
-          browsers=chromium
-          if [ "$SHARD" = a11y-phone ]; then browsers='chromium webkit'; fi
+          browsers=(chromium)
+          if [ "$SHARD" = a11y-phone ]; then browsers=(chromium webkit); fi
           for attempt in 1 2 3; do
-            timeout 420 npx playwright install --with-deps $browsers && exit 0
+            timeout 420 npx playwright install --with-deps "${browsers[@]}" && exit 0
             echo "Browser install attempt $attempt failed"
           done
           exit 1
