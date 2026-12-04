@@ -53,6 +53,12 @@
   font: 500 0.8125rem / 1.4 var(--app-font-body);
 }
 
+.highlight__stat {
+  font: 600 0.75rem / 1.2 var(--app-font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--app-muted);
+}
+
 .highlights__more {
   justify-self: start;
   min-height: 40px;
@@ -87,7 +93,8 @@
     color: var(--app-gold-soft);
   }
 
-  .highlight__previous {
+  .highlight__previous,
+  .highlight__stat {
     color: var(--app-on-ink-muted);
   }
 

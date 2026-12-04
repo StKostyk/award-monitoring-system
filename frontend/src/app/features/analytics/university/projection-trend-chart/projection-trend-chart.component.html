@@ -24,6 +24,14 @@
       >
         <b class="years__count">{{ column.total ?? '—' }}</b>
         <span class="years__stack" aria-hidden="true">
+          @if (column.interval; as interval) {
+            <span
+              class="years__interval"
+              [style.bottom.%]="interval.bottom"
+              [style.height.%]="interval.height"
+              data-testid="projection-interval"
+            ></span>
+          }
           @if (column.restShare > 0) {
             <span class="years__rest" [style.height.%]="column.restShare">
               <span class="years__running">{{
@@ -56,6 +64,10 @@
       <span class="years__swatch"></span>{{ 'universityAnalytics.projection.approved' | transloco }}
       <span class="years__swatch years__swatch--rest"></span
       >{{ 'universityAnalytics.projection.projected' | transloco }}
+      @if (projection().lower !== null) {
+        <span class="years__swatch years__swatch--interval"></span
+        >{{ 'universityAnalytics.projection.interval' | transloco }}
+      }
     </p>
   }
 }

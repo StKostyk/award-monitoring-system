@@ -61,15 +61,39 @@ describe('ProjectionTrendChartComponent', () => {
     expect(element.querySelectorAll('[data-testid="projection-column-running"]')).toHaveLength(1);
     const running = drawn[4];
     expect(running.dataset['testid']).toBe('projection-column-running');
-    expect(height(running, 'bar')).toBe('75%');
-    expect(height(running, 'rest')).toBe('25%');
+    expect(height(running, 'bar')).toBe('60%');
+    expect(height(running, 'rest')).toBe('20%');
     expect(running.querySelector('.years__running')!.textContent!.trim()).toBe('рік триває');
     expect(height(drawn[0], 'rest')).toBeNull();
     expect(element.querySelector('.years__key')).not.toBeNull();
     expect(element.querySelector('[data-testid="projection-table"]')).toBeNull();
     expect(element.querySelector('[data-testid="university-projection"]')!.textContent).toContain(
-      'Прогноз на 2026: близько 40 нагород, за даними 2022–2025.',
+      'Прогноз на 2026: близько 40 нагород (90-відсотковий інтервал 30–50; лінійний тренд), за даними 2022–2025.',
     );
+  });
+
+  it('5_3_4_draws_the_90_percent_interval_on_the_projected_column_and_names_the_model', () => {
+    const element = render(universityAnalytics());
+    const intervals = element.querySelectorAll('[data-testid="projection-interval"]');
+
+    expect(intervals).toHaveLength(1);
+    const whisker = intervals[0] as HTMLElement;
+    expect(whisker.closest('[data-testid="projection-column-running"]')).not.toBeNull();
+    expect(whisker.style.bottom).toBe('60%');
+    expect(whisker.style.height).toBe('40%');
+    expect(element.querySelector('.years__key')!.textContent).toContain('90 % interval');
+    expect(element.querySelector('[data-testid="university-projection"]')!.textContent).toContain(
+      'about 40 awards (90 % interval 30–50; linear trend), based on 2022–2025.',
+    );
+  });
+
+  it('5_3_4_draws_no_interval_without_one', () => {
+    const analytics = universityAnalytics();
+    analytics.projection = { ...analytics.projection, lower: null, upper: null };
+    const element = render(analytics);
+
+    expect(element.querySelector('[data-testid="projection-interval"]')).toBeNull();
+    expect(element.querySelector('.years__key')!.textContent).not.toContain('interval');
   });
 
   it('ac2_8_marks_the_projected_point_in_the_table', () => {
@@ -93,7 +117,7 @@ describe('ProjectionTrendChartComponent', () => {
     expect(last.querySelector('.years__year')!.textContent).toBe('2026');
     expect(last.querySelector('.years__count')!.textContent).toBe('—');
     expect(height(last, 'bar')).toBe('0%');
-    expect(height(last, 'rest')).toBe('100%');
+    expect(height(last, 'rest')).toBe('80%');
   });
 
   it('ac4_3_shows_no_key_when_nothing_is_hatched', () => {
@@ -114,6 +138,9 @@ describe('ProjectionTrendChartComponent', () => {
       slope: null,
       year: null,
       estimate: null,
+      model: null,
+      lower: null,
+      upper: null,
     };
     const element = render(analytics);
 

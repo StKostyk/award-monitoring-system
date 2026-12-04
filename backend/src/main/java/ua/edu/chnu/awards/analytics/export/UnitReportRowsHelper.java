@@ -7,7 +7,9 @@ import static ua.edu.chnu.awards.analytics.export.ReportLabels.PER_HUNDRED;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.VERIFIED;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import ua.edu.chnu.awards.analytics.dto.TopPerformers;
 import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
@@ -18,6 +20,11 @@ import ua.edu.chnu.awards.organization.dto.OrganizationRef;
  * The rows of the sections that compare departments and name people.
  */
 final class UnitReportRowsHelper {
+
+    private static final double SMALLEST_P = 0.001;
+    private static final double LARGEST_POSTERIOR = 0.995;
+    private static final Set<UnitHighlight.Type> STRENGTHS = EnumSet.of(UnitHighlight.Type.GROWTH,
+        UnitHighlight.Type.ABOVE_AVERAGE);
 
     private UnitReportRowsHelper() {
     }
@@ -70,12 +77,31 @@ final class UnitReportRowsHelper {
         return highlights.stream().map(highlight -> {
             String type = highlight.type() == UnitHighlight.Type.NO_AWARDS && highlight.previous() == 0
                 ? "NO_AWARDS_EVER" : highlight.type().name();
-            String kind = labels.text(highlight.type() == UnitHighlight.Type.GROWTH
-                ? "highlights.strength" : "highlights.gap");
+            String kind = labels.text(STRENGTHS.contains(highlight.type()) ? "highlights.strength" : "highlights.gap");
             String text = labels.text("highlights." + type, labels.name(highlight.unit()),
-                String.valueOf(highlight.current()), String.valueOf(highlight.previous()));
+                String.valueOf(highlight.current()), String.valueOf(highlight.previous()),
+                evidence(highlight, labels));
             return UnitReport.Row.counts(type, kind + ": " + text, highlight.current(), highlight.previous());
         }).toList();
+    }
+
+    /**
+     * The figure a highlight rests on, for the {3} argument of its sentence.
+     *
+     * @param highlight the highlight
+     * @param labels    the labels of the report language
+     * @return its p-value, its posterior probability, or an empty text
+     */
+    static String evidence(UnitHighlight highlight, ReportLabels labels) {
+        if (highlight.pValue() != null) {
+            return highlight.pValue() < SMALLEST_P ? labels.text("evidence.pBelow")
+                : labels.text("evidence.p", highlight.pValue());
+        }
+        if (highlight.posterior() == null) {
+            return "";
+        }
+        return highlight.posterior() >= LARGEST_POSTERIOR ? labels.text("evidence.posteriorAbove")
+            : labels.text("evidence.posterior", highlight.posterior());
     }
 
     private static String row(ReportLabels labels, String unit, String figure) {

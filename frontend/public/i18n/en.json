@@ -2254,7 +2254,9 @@
       "verifiedShort": "Verified",
       "awardedShort": "Awarded",
       "perHundredGroup": "Per 100 staff",
-      "facultyTotal": "Whole faculty"
+      "facultyTotal": "Whole faculty",
+      "estimated": "est. {{value}}",
+      "estimatedHint": "Estimated rate per 100 members, pulled towards the faculty's rate when the unit is small; orders the ranking"
     },
     "bars": {
       "current": "This period",
@@ -2284,7 +2286,17 @@
       "DECLINE": "{{unit}}: fewer awards than in the previous period",
       "NO_AWARDS": "{{unit}}: no awards in this period",
       "NO_AWARDS_EVER": "{{unit}}: no awards in this period or the previous one",
-      "BELOW_AVERAGE": "{{unit}}: under half of the faculty's average per member",
+      "BELOW_AVERAGE": "{{unit}}: likely under three quarters of the faculty's rate per member",
+      "ABOVE_AVERAGE": "{{unit}}: above the faculty's rate per member beyond the usual spread",
+      "stat": {
+        "p": "p = {{value}}",
+        "pBelow": "p < 0.001",
+        "pHint": "Chance of a difference at least this large if nothing had changed",
+        "funnelHint": "Chance of at least this many awards at the level's rate per member",
+        "posterior": "P = {{value}}",
+        "posteriorAbove": "P > 0.99",
+        "posteriorHint": "Probability that the rate is under three quarters of the level's"
+      },
       "was": "was {{count}}",
       "showAll": "All {{count}}",
       "showLess": "Show less"
@@ -2310,7 +2322,13 @@
       "approved": "Approved awards",
       "projected": "Projected",
       "projectedValue": "about {{count}} (projected)",
-      "sentence": "Projected for {{year}}: about {{estimate}} awards, based on {{from}}–{{to}}.",
+      "sentence": "Projected for {{year}}: about {{estimate}} awards (90 % interval {{lower}}–{{upper}}; {{model}}), based on {{from}}–{{to}}.",
+      "interval": "90 % interval",
+      "models": {
+        "MEAN": "mean of the years",
+        "DRIFT": "average yearly change",
+        "LINEAR": "linear trend"
+      },
       "tooFewYears": "Too few complete years for a projection.",
       "inProgress": "year in progress"
     },
@@ -2319,8 +2337,8 @@
       "DECLINE": "{{unit}}: fewer awards than in the previous period",
       "NO_AWARDS": "{{unit}}: no awards in this period",
       "NO_AWARDS_EVER": "{{unit}}: no awards in this period or the previous one",
-      "BELOW_AVERAGE": "{{unit}}: under half of the university's average per member",
-      "ABOVE_AVERAGE": "{{unit}}: at least one and a half times the university's average per member"
+      "BELOW_AVERAGE": "{{unit}}: likely under three quarters of the university's rate per member",
+      "ABOVE_AVERAGE": "{{unit}}: above the university's rate per member beyond the usual spread"
     },
     "noFaculties": "No faculty has approved awards in this period."
   },

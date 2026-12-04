@@ -134,10 +134,18 @@ function compare(a: NamedRow, b: NamedRow, column: ComparisonColumn): number {
     case 'awardedPeople':
       return a.row.awardedPeople - b.row.awardedPeople;
     case 'perHundred':
-      return (a.row.perHundredMembers ?? -1) - (b.row.perHundredMembers ?? -1);
+      return (
+        rank(a.row) - rank(b.row) ||
+        (a.row.perHundredMembers ?? -1) - (b.row.perHundredMembers ?? -1)
+      );
     case 'verified':
       return a.row.verified - b.row.verified;
   }
+}
+
+/** The empirical-Bayes estimate orders the rate column; the raw rate only where there is none. */
+function rank(row: UnitComparisonRow): number {
+  return row.estimatedPerHundred ?? row.perHundredMembers ?? -1;
 }
 
 function width(value: number, max: number): number {

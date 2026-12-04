@@ -51,5 +51,10 @@
       </span>
     </span>
     <span class="highlight__text">{{ entry.text }}</span>
+    @if (entry.stat; as stat) {
+      <span class="highlight__stat" [attr.title]="stat.hint" data-testid="highlight-stat">{{
+        stat.text
+      }}</span>
+    }
   </li>
 </ng-template>

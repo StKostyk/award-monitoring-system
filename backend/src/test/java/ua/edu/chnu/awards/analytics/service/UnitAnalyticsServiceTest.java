@@ -152,6 +152,8 @@ class UnitAnalyticsServiceTest {
         assertThat(rows.getFirst().perHundredMembers()).isEqualByComparingTo("80.0");
         assertThat(rows.getFirst().verified()).isEqualTo(1);
         assertThat(rows.get(2).perHundredMembers()).isEqualByComparingTo("0.0");
+        assertThat(rows).extracting(row -> String.valueOf(row.estimatedPerHundred()))
+            .containsExactly("68.9", "null", "40.2", "null");
     }
 
     @Test
@@ -177,7 +179,7 @@ class UnitAnalyticsServiceTest {
 
     @Test
     void ac1_8_theFacultyHighlightsComeFromItsDepartmentRows() {
-        UnitFigures figures = figures(List.of(count(DAI, 2024, MINISTRY, false, 8, 0),
+        UnitFigures figures = figures(List.of(count(DAI, 2024, MINISTRY, false, 20, 0),
             count(DAI, 2019, MINISTRY, false, 4, 0)), List.of(), List.of(), List.of(members(DAI, 4), members(DMA, 2)));
 
         List<UnitHighlight> highlights = read(FACULTY, figures).highlights();

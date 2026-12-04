@@ -55,6 +55,8 @@ export interface UnitComparisonRow {
   approved: Figure;
   awardedPeople: number;
   perHundredMembers: number | null;
+  /** The empirical-Bayes estimate per 100 members that orders the ranking; null without members or at level. */
+  estimatedPerHundred: number | null;
   verified: number;
   byYear: number[];
   /** The last department reminder within the server's interval; null when none or at faculty level. */
@@ -75,6 +77,10 @@ export interface UnitHighlight {
   unit: OrganizationRef;
   current: number;
   previous: number;
+  /** The p-value of a growth, a decline or above average; null otherwise. */
+  pValue: number | null;
+  /** The posterior probability of a rate below 0.75 of the level's, for below average; null otherwise. */
+  posterior: number | null;
 }
 
 export interface UnitAnalytics {

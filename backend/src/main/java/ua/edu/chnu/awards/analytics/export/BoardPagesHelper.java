@@ -128,7 +128,7 @@ final class BoardPagesHelper {
             ? "NO_AWARDS_EVER" : highlight.type().name();
         String key = UNIVERSITY_WORDING.contains(highlight.type()) ? "board.highlights." : "highlights.";
         return labels.text(key + type, labels.name(highlight.unit()), String.valueOf(highlight.current()),
-            String.valueOf(highlight.previous()));
+            String.valueOf(highlight.previous()), UnitReportRowsHelper.evidence(highlight, labels));
     }
 
     private static String retention(ComplianceFigures.RetentionRun run, ReportLabels labels, ZoneId zone) {

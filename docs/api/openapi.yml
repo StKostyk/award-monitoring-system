@@ -4033,8 +4033,8 @@ paths:
         Approved awards (personal and unit) of the whole university whose award year lies in `from`..`to` (Kyiv
         calendar years, defaults as for `/analytics/units/{id}`), compared with the previous period of the same
         length: totals, counts by year, the faculties and colleges with a university-level row, by category, by
-        level and by awarding organisation, rising and falling categories and sources, a least-squares projection
-        over the complete years and rule-based highlights. Nobody is named. Aggregates share the `unit-analytics`
+        level and by awarding organisation, rising and falling categories and sources, a forecast with a 90 % interval
+        over the complete years and statistical highlights. Nobody is named. Aggregates share the `unit-analytics`
         cache. Needs `analytics:read:university` (5.3.1).
       security:
         - bearerAuth: []
@@ -6281,6 +6281,12 @@ components:
           type: integer
         perHundredMembers:
           type: [number, 'null']
+        estimatedPerHundred:
+          type: [number, 'null']
+          description: >
+            Empirical-Bayes posterior mean of the rate per 100 members, one decimal (gamma-Poisson model, prior by the
+            method of moments over the child rows with members); orders the ranking; null without members and for
+            the faculty level (5.3.4)
         verified:
           type: integer
         byYear:
@@ -6329,11 +6335,15 @@ components:
     UnitHighlight:
       type: object
       description: >
-        `NO_AWARDS`: no counted award; `DECLINE`: previous at least 4 and current at most half of it; `GROWTH`:
-        previous at least 4 and current at least 1.5 times it; `BELOW_AVERAGE`: awards per member under half of the
-        faculty's, for departments with at least the minimum group of members; `ABOVE_AVERAGE` (university only,
-        planned for 5.3.1): awards per member at least 1.5 times the university's, for faculties and colleges with at
-        least the minimum group of members
+        `NO_AWARDS`: no counted award; `GROWTH` / `DECLINE`: the exact conditional test of the two periods
+        (binomial, two-sided, theta0 = the period's share of the elapsed time of both, 1/2 for a past period; the
+        current year counts up to today) rejects after the Benjamini-Hochberg procedure at q = 0.10 across the
+        units of the level and the raw counts move the same way as the rate;
+        `BELOW_AVERAGE`: posterior probability of at least 0.9 that the unit's rate is below
+        0.75 of the level's (empirical-Bayes gamma-Poisson), for units with at least the minimum group of members;
+        `ABOVE_AVERAGE` (both levels): the count is beyond the upper 99.8 % funnel limit of the level, a
+        negative-binomial quantile with mean members x rate and variance phi x mean (Pearson dispersion floored at
+        1), for units with at least the minimum group of members (5.3.4)
       properties:
         type:
           type: string
@@ -6344,6 +6354,12 @@ components:
           type: integer
         previous:
           type: integer
+        pValue:
+          type: [number, 'null']
+          description: The p-value of a growth, a decline or above average; null otherwise
+        posterior:
+          type: [number, 'null']
+          description: The posterior probability of a rate below 0.75 of the level's, for below average; null otherwise
 
     UnitAnalytics:
       type: object
@@ -6523,8 +6539,10 @@ components:
     AnalyticsTrends:
       type: object
       description: >
-        Up to 5 rising and 5 falling entries each, among those with at least 3 counted awards over both periods;
-        rising by largest positive delta, falling by largest negative delta, ties by name (5.3.1)
+        Up to 5 rising and 5 falling entries each, among those with at least 3 counted awards over both periods
+        whose change the exact conditional test of `UnitHighlight` keeps after the Benjamini-Hochberg procedure at
+        q = 0.10 across the categories (and separately the awarding organisations); rising by largest positive
+        delta, falling by largest negative delta, ties by name (5.3.1, 5.3.4)
       properties:
         categories:
           type: object
@@ -6583,8 +6601,11 @@ components:
     TrendProjection:
       type: object
       description: >
-        Least-squares line over the yearly totals of the complete years of the period (years before the current Kyiv
-        year), at least 3; otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1)
+        Forecast of the yearly total from the complete years of the period (years before the current Kyiv year), at
+        least 4; the mean, drift and least-squares models are compared by rolling-origin one-step mean absolute
+        error and the best is extended by one year; the 90 % interval is the union of the forecast +- 1.645 x
+        max(RMSE of those errors, sqrt(forecast)) and the least-squares prediction interval (Student t, n - 2
+        degrees of freedom), clamped at 0. Otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1, 5.3.4)
       properties:
         status:
           type: string
@@ -6595,13 +6616,22 @@ components:
             - type: 'null'
         slope:
           type: [number, 'null']
-          description: Awards per year, one decimal
+          description: Awards per year of the chosen model, one decimal (0 for the mean)
         year:
           type: [integer, 'null']
           description: The year after `basis.to`
         estimate:
           type: [integer, 'null']
-          description: The line's value for `year`, rounded, never below 0
+          description: The forecast for `year`, rounded, never below 0
+        model:
+          type: [string, 'null']
+          enum: [MEAN, DRIFT, LINEAR, null]
+        lower:
+          type: [integer, 'null']
+          description: Lower end of the 90 % interval, rounded, never below 0
+        upper:
+          type: [integer, 'null']
+          description: Upper end of the 90 % interval, rounded
 
     ComplianceSummary:
       type: object
