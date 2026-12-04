@@ -175,8 +175,12 @@ export function signedInShell(page: Page): Locator {
 
 /** Closes the drawer opened on a phone, from inside it as a keyboard user would. */
 export async function closeDrawer(page: Page): Promise<void> {
-  await page.getByTestId('side-nav').press('Escape');
+  const drawer = page.getByTestId('side-nav');
+  const moving = () => drawer.evaluate((element) => element.getAnimations().length);
+  await expect.poll(moving).toBe(0);
+  await drawer.press('Escape');
   await expect(page.locator('.mat-drawer-backdrop.mat-drawer-shown')).toHaveCount(0);
+  await expect.poll(moving).toBe(0);
 }
 
 /**

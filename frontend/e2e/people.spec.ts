@@ -25,6 +25,7 @@ function surname(): string {
 
 async function addPerson(page: Page, lastName: string, email: string): Promise<void> {
   await page.getByTestId('person-add-open').click();
+  await expect(page.getByTestId('person-last-name')).toBeFocused();
   await page.getByTestId('person-last-name').fill(lastName);
   await page.getByTestId('person-first-name').fill('Petro');
   await page.getByTestId('person-department').click();
