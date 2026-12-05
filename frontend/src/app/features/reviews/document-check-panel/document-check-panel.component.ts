@@ -23,9 +23,18 @@ import {
   DocumentCheckResult,
   ReviewsService,
 } from '../reviews.service';
+import { reviewerOf } from '../review-problems';
 
 /** Problems of a mark with a message of their own under `reviews.queue.documentCheck.problems`. */
-const MARK_PROBLEMS: readonly string[] = ['request-closed', 'validation-failed', 'network'];
+const MARK_PROBLEMS: readonly string[] = [
+  'request-closed',
+  'request-claimed',
+  'validation-failed',
+  'network',
+];
+
+/** Mark problems after which the pane is read again. */
+const RELOADING: readonly string[] = ['denied', 'request-closed', 'request-claimed'];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -128,15 +137,30 @@ export class DocumentCheckPanelComponent {
           problemStatus(error) === HttpStatusCode.Forbidden
             ? 'denied'
             : knownProblem(problemType(error), MARK_PROBLEMS);
-        this.snackBar.open(
-          this.transloco.translate(`reviews.queue.documentCheck.problems.${key}`),
-          undefined,
-          { duration: 5000 },
-        );
-        if (key === 'denied' || key === 'request-closed') {
+        this.snackBar.open(markProblem(this.transloco, key, error), undefined, { duration: 5000 });
+        if (RELOADING.includes(key)) {
           this.stale.emit();
         }
       },
     });
   }
+}
+
+/**
+ * The message of a failed mark; a `request-claimed` answer names the reviewer who holds the request.
+ *
+ * @param transloco the translation service
+ * @param key the problem key under `reviews.queue.documentCheck.problems`
+ * @param error the failure
+ * @returns the translated message
+ */
+function markProblem(transloco: TranslocoService, key: string, error: unknown): string {
+  const prefix = 'reviews.queue.documentCheck.problems';
+  if (key !== 'request-claimed') {
+    return transloco.translate(`${prefix}.${key}`);
+  }
+  const holder = reviewerOf(error);
+  return holder
+    ? transloco.translate(`${prefix}.request-claimed`, { name: holder.name })
+    : transloco.translate(`${prefix}.request-claimed-unnamed`);
 }

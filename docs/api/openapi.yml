@@ -1893,7 +1893,7 @@ paths:
         '409':
           description: >
             `urn:awards:problem:request-closed`: no request of the award is open at the caller's level;
-            `urn:awards:problem:request-claimed`: a colleague holds the request
+            `urn:awards:problem:request-claimed`: a colleague holds the request, with the holder in `reviewer`
           content:
             application/problem+json:
               schema:

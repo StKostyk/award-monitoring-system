@@ -347,6 +347,9 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
 - D5 Two reviewers (`secretary.fmi`, `secretary2.fmi`) on B: the first approves, the second then marks a field
   from the stale pane. Expected: 409 «Розгляд уже завершено», pane reloads; the snackbar keeps «Розгляд цієї
   нагороди вже завершено; позначку не збережено» for its 5 s and «Цього запиту більше немає в черзі.» does not replace it (3.3.6, SCRUM-224).
+  Variant: the first takes B in work (claim) instead of approving, the second then marks a field. Expected: 409
+  `request-claimed`, the mark goes back, the snackbar «<ім’я першого> вже розглядає цю нагороду; позначку не
+  збережено», the pane reloads and B stays in the queue (3.4.15, SCRUM-234).
 - D6 Back after a batch approval and approve again. Expected: Back leaves the queue for the previous route; the same
   batch sent again with the loaded request versions (`POST /reviews/decisions`) gives items `FAILED`
   `request-closed`, documents unchanged.

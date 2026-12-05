@@ -77,6 +77,8 @@ const translations = {
           flagged: 'Позначено',
           problems: {
             'request-closed': 'Розгляд завершено',
+            'request-claimed': '{{name}} вже розглядає нагороду',
+            'request-claimed-unnamed': 'Нагороду розглядає інший рецензент',
             denied: 'Немає доступу',
             unknown: 'Помилка',
           },
@@ -248,4 +250,43 @@ describe('DocumentCheckPanelComponent', () => {
     expect(snackBar.open).toHaveBeenCalledWith('Немає доступу', undefined, { duration: 5000 });
     expect(stale).toHaveBeenCalled();
   });
+
+  it('ac1_ac2_a_claimed_request_names_the_holder_puts_the_mark_back_and_asks_for_a_reload', async () => {
+    await render(result());
+    const stale = vi.fn();
+    fixture.componentInstance.stale.subscribe(stale);
+    reviews.flagFields.mockReturnValue(throwError(() => claimed({ id: 7, name: 'Олена Коваль' })));
+
+    const title = rows()[0];
+    markOf(title).click();
+    fixture.detectChanges();
+
+    expect(markOf(title).checked).toBe(false);
+    expect(snackBar.open).toHaveBeenCalledWith('Олена Коваль вже розглядає нагороду', undefined, {
+      duration: 5000,
+    });
+    expect(stale).toHaveBeenCalled();
+  });
+
+  it('ac3_a_claimed_answer_without_a_holder_falls_back_to_a_message_without_a_name', async () => {
+    await render(result());
+    const stale = vi.fn();
+    fixture.componentInstance.stale.subscribe(stale);
+    reviews.flagFields.mockReturnValue(throwError(() => claimed(undefined)));
+
+    markOf(rows()[0]).click();
+    fixture.detectChanges();
+
+    expect(snackBar.open).toHaveBeenCalledWith('Нагороду розглядає інший рецензент', undefined, {
+      duration: 5000,
+    });
+    expect(stale).toHaveBeenCalled();
+  });
+
+  function claimed(reviewer: { id: number; name: string } | undefined): HttpErrorResponse {
+    return new HttpErrorResponse({
+      status: HttpStatusCode.Conflict,
+      error: { type: 'urn:awards:problem:request-claimed', reviewer },
+    });
+  }
 });

@@ -1359,6 +1359,8 @@
         "flagged": "Marked as recognised wrongly",
         "problems": {
           "request-closed": "The review of this award has already finished; the mark was not saved",
+          "request-claimed": "{{name}} is already reviewing this award; the mark was not saved",
+          "request-claimed-unnamed": "Another reviewer is already reviewing this award; the mark was not saved",
           "validation-failed": "The document did not read this field",
           "denied": "You may no longer mark this award",
           "network": "The server is unreachable. Try again.",
