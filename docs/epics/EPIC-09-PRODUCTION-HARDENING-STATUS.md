@@ -120,6 +120,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6i | 9.2.12 Award form in steps on phones | 9.2 | 5 | SCRUM-136 | #381 | no | Done |
 | 6j | 9.2.13 Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 9.2 | 2 | SCRUM-203 | #563 | no | Done |
 | 6k | 9.4.9 Preferences saved per field and rolled back on failure | 9.4 | 2 | SCRUM-204 | #567 | no | Done |
+| 6l | 9.7.15 Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 9.7 | 3 | SCRUM-236 | #655 | no | In review |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.

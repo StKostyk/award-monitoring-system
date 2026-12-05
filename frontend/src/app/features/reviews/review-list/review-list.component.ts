@@ -209,7 +209,12 @@ export class ReviewListComponent implements OnInit {
   private explainedOnLoad: number | null = null;
 
   constructor() {
-    this.heldDecisions.returned.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+    this.heldDecisions.returned.pipe(takeUntilDestroyed()).subscribe(({ problem }) => {
+      if (problem) {
+        this.explainedId = this.selectedId();
+      }
+      this.refresh();
+    });
     this.heldDecisions.sent.pipe(takeUntilDestroyed()).subscribe(() => this.readReworkCount());
     let wasLoading = untracked(this.loading);
     effect(() => {

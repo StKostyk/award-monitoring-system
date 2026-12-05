@@ -652,6 +652,48 @@ describe('ReviewListComponent', () => {
     );
   });
 
+  it('ac6_6_a_refused_decision_keeps_its_message_when_the_shown_request_left_meanwhile', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+
+    held.returned.next({ awardId: 5, problem: 'reviews.problems.request-stale', params: {} });
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { request: null } }),
+    );
+    expect(snack).not.toHaveBeenCalled();
+  });
+
+  it('ac6_6_an_undone_decision_still_announces_a_shown_request_that_left', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+
+    held.returned.next({ awardId: 5, problem: null, params: {} });
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(snack).toHaveBeenCalledWith('Цього запиту більше немає в черзі.', undefined, {
+      duration: 5000,
+    });
+  });
+
   it('9_2_13_ac1_a_sent_decision_reads_the_rework_count_again', async () => {
     await create();
     expect(text('review-tab-rework-count')).toBe('3');
