@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.Callable;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +25,7 @@ import ua.edu.chnu.awards.award.service.DuplicateModelJob;
 import ua.edu.chnu.awards.award.service.DuplicateModelStore;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
+import ua.edu.chnu.awards.support.AdvisoryLockHelper;
 import ua.edu.chnu.awards.support.AwardRows;
 import ua.edu.chnu.awards.support.TestUsers;
 import ua.edu.chnu.awards.user.entity.User;
@@ -61,6 +65,9 @@ class DuplicateModelFT extends AbstractFunctionalTest {
 
     @Autowired
     private TransactionTemplate transactions;
+
+    @Autowired
+    private DataSource dataSource;
 
     private User owner;
 
@@ -116,6 +123,19 @@ class DuplicateModelFT extends AbstractFunctionalTest {
             .containsExactly(DuplicateFit.SHIPPED, DuplicateFit.SHIPPED);
         assertThat(jdbc.queryForObject("select parameters -> 'classes' ->> 0 from duplicate_model_fits limit 1",
             String.class)).isEqualTo("D");
+    }
+
+    @Test
+    void d2_two_instances_at_once_fit_one_after_the_other() throws Exception {
+        award(TITLE, DATE);
+        award(TITLE, DATE.plusYears(1));
+        Callable<DuplicateFit> run = job::run;
+
+        List<DuplicateFit> fits = AdvisoryLockHelper.behindLock(dataSource, "duplicate-fit", List.of(run, run));
+
+        assertThat(fits).extracting(DuplicateFit::source).containsOnly(DuplicateFit.SHIPPED);
+        assertThat(jdbc.queryForList("select source from duplicate_model_fits", String.class))
+            .containsExactly(DuplicateFit.SHIPPED, DuplicateFit.SHIPPED);
     }
 
     private void award(String title, LocalDate date) {

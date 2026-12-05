@@ -70,6 +70,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10x | 3.4.10 Kind word recognition from the image | 3.4 | 8 | SCRUM-229 | #634 | no | Done |
 | 10y | 3.4.11 Validation fixes: threshold with the model off, NFC duplicates, missing issuer | 3.4 | 3 | SCRUM-230 | #637 | no | Done |
 | 10z | 3.4.12 Name the skipped files in the dataset run | 3.4 | 1 | SCRUM-231 | #639 | no | Done |
+| 10za | 3.4.13 Concurrency tests for the model job locks | 3.4 | 1 | SCRUM-232 | #643 | no | In review |
 
 Total: 34 points, sprints 3–4.
 

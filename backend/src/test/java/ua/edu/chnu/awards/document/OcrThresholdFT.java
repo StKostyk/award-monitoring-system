@@ -7,7 +7,11 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -25,6 +29,7 @@ import ua.edu.chnu.awards.document.service.RiskThresholdJob;
 import ua.edu.chnu.awards.organization.entity.Organization;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
+import ua.edu.chnu.awards.support.AdvisoryLockHelper;
 import ua.edu.chnu.awards.support.AwardApi;
 import ua.edu.chnu.awards.user.repository.UserRepository;
 
@@ -60,6 +65,9 @@ class OcrThresholdFT extends AbstractFunctionalTest {
 
     @Autowired
     private RiskThresholdJob job;
+
+    @Autowired
+    private DataSource dataSource;
 
     private final LocalDate date = LocalDate.now(AwardApi.KYIV).minusMonths(2);
 
@@ -161,6 +169,18 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(result.threshold()).isEqualByComparingTo("0.96");
         assertThat(jdbc.queryForObject("select source from ocr_risk_thresholds", String.class))
             .isEqualTo(OcrRiskThreshold.SHIPPED);
+    }
+
+    @Test
+    void d2_two_instances_at_once_store_the_same_threshold_and_audit_it_once() throws Exception {
+        long audited = count(COMPUTED);
+        Callable<OcrRiskThreshold> run = () -> job.run().orElseThrow();
+
+        List<OcrRiskThreshold> results = AdvisoryLockHelper.behindLock(dataSource, "ocr-risk", List.of(run, run));
+
+        assertThat(results).extracting(OcrRiskThreshold::threshold).containsOnly(results.get(0).threshold());
+        assertThat(count("select count(*) from ocr_risk_thresholds")).isEqualTo(2);
+        assertThat(count(COMPUTED)).isEqualTo(audited + 1);
     }
 
     private long submitted() {
