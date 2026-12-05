@@ -51,18 +51,23 @@ public class RiskThresholdJob {
 
     /**
      * Computes and stores the threshold, then rechecks the pending awards; the recheck writes only checks that
-     * differ, so it also repairs a recheck that failed on an earlier run.
+     * differ, so it also repairs a recheck that failed on an earlier run. While the field model is off or not
+     * loaded the run is skipped and the last threshold stays in force.
      *
-     * @return the stored threshold
+     * @return the stored threshold, empty when the run was skipped
      */
-    public OcrRiskThreshold run() {
+    public Optional<OcrRiskThreshold> run() {
+        if (!model.active()) {
+            log.warn("Document check threshold not computed: the field model is off or not loaded");
+            return Optional.empty();
+        }
         Outcome outcome = Objects.requireNonNull(transactions.execute(status -> compute()));
         int rechecked = backfill.refreshPending();
         if (outcome.changed()) {
             log.info("Document check threshold {} ({}), {} pending awards rechecked",
                 outcome.threshold().threshold(), outcome.threshold().source(), rechecked);
         }
-        return outcome.threshold();
+        return Optional.of(outcome.threshold());
     }
 
     private Outcome compute() {

@@ -2,7 +2,7 @@
 
 > **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
 > **Sprint**: 12 to 13 (2026-12-02 to 2026-12-13) · **Points**: 30
-> **Status**: Approved 2026-12-02
+> **Status**: Validated 2026-12-05, pending the manual run of §10
 > **Author**: Stefan Kostyk
 > **Governing docs**: US-006 (suggestions, learning), US-007 (confidence per field, bulk approval, thresholds from
 > flagged errors), Feature 3.2 PRD (§7 D4 threshold 0.7, D5 aliases, D9 text never in an answer, §8.3
@@ -396,8 +396,9 @@ Preconditions: `docker compose up -d --build` from `develop` with the feature me
 accounts `lecturer.fmi` (owner), `secretary.fmi` and `secretary2.fmi` (level 1 reviewers of ФМІ), `admin@chnu.edu.ua`
 with the seed password; samples from `.\tools\ocr-bench.ps1 -Export build\ocr-samples`; the private directory with
 `truth.json` labelled; Python with `ml/requirements.txt`; Chrome at `http://localhost`. For steps 8-9
-`APP_OCR_CALIBRATION_CRON` a minute ahead and `app.ocr.risk.min-units` = 100; for step 11 `APP_DUPLICATE_FIT_CRON` a
-minute ahead and `app.duplicates.min-pairs` = 10.
+`APP_OCR_CALIBRATION_CRON` a minute ahead and `APP_OCR_RISK_MINUNITS=100`; for step 11 `APP_DUPLICATE_FIT_CRON` a
+minute ahead and `APP_DUPLICATES_MINPAIRS=10`; for step 13 `OCR_KIND=false`. Each is set in the shell or `.env`
+before `docker compose up -d app ocr` (the Compose file passes them through, defaults as in §9).
 
 1. Upload `stamped-scan.jpg` and `skewed-10.jpg` as `lecturer.fmi`; psql `select parsed_metadata->'fields' from
    documents where …`. Expected: `features` per field with the AC-1.2 keys, `angle` near ±10 (sign of the skew) for the skewed one, the document numbers in every field, no
@@ -428,7 +429,9 @@ minute ahead and `app.duplicates.min-pairs` = 10.
 7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result, `probability`
    null, `document_check_model` = `off` after the start recompute; the health component `fieldModel` is UP with
    `state: OFF`. With the switch on and a broken copy of `field-model.json` (e.g. `"featuresVersion": 2`): the
-   application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. (AC-4.5)
+   application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. With the
+   switch off and `APP_OCR_CALIBRATION_CRON` a minute ahead: no new `ocr_risk_thresholds` row, no
+   `OCR_THRESHOLD_COMPUTED` audit row, the log line «Document check threshold not computed». (AC-4.5, 3.4.11)
 8. Seed 152 verified units with psql (`VERIFIED` documents with marks on title, issuer and date: 150 at 0.995, 2
    with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99), wait for the job.
    Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ = 0.98, errors 0 and a curve of 3 points (0.97
@@ -440,7 +443,9 @@ minute ahead and `app.duplicates.min-pairs` = 10.
     збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %». (AC-5.5)
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
     Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
-    later: no dialog. After the weekly job: a `duplicate_model_fits` row with source `EM`. (AC-6.1-6.4)
+    later: no dialog. The same award sent through `POST /awards` with the title and issuer in NFD (Python
+    `unicodedata.normalize('NFD', …)`): stored in NFC, the dialog as above. After the weekly job: a
+    `duplicate_model_fits` row with source `EM`. (AC-6.1-6.4, 3.4.11)
 12. `python ml/duplicates.py --out build\ml\dup` (with `--private <dir>` also on the real labelled awards).
     Expected: `duplicates.md` with precision, recall and F1 of the rule, EM with three and with two classes and the
     supervised parameters, each with a bootstrap interval over persons; only aggregates in `build\ml\dup`. (AC-6.5)
@@ -469,8 +474,8 @@ minute ahead and `app.duplicates.min-pairs` = 10.
   without «Документи перевірено».
 - D7 Revoked mid-flow: with the batch dialog open, `admin` removes `secretary.fmi`'s faculty secretary role.
   Expected: approval 403 per item, the queue reloads to the denied state; `secretary2.fmi` approves the same awards.
-- D8 Revoked mid-flow (admin): `admin` loses `SYSTEM_ADMIN` while `/ocr/thresholds` is open in a tab; reload gives
-  403.
+- D8 Revoked mid-flow (admin): `GET /api/v1/ocr/thresholds` with the administrator's token answers 200; a second
+  administrator removes its `SYSTEM_ADMIN` role; the same call after a token refresh answers 403.
 - D9 Back after acknowledging a duplicate and save again. Expected: the dialog again with the same probability; no
   second award created.
 - D10 Labelling tool killed mid-save. Expected: `truth.json` is the previous or the new version, never cut.
@@ -500,3 +505,94 @@ minute ahead and `app.duplicates.min-pairs` = 10.
   (`parsed_metadata` features, the two tables, audit action), ADR-026, the accuracy and threshold section of
   `docs/user/ADMIN_GUIDE.md` (guarantee and its condition), the reviewer section of `docs/user/USER_GUIDE.md`,
   `CHANGELOG.md [Unreleased]`, the epic tracker and `BACKLOG.md`.
+
+## Validation
+
+2026-12-05 on `develop` 0c63461 (3.4.1 to 3.4.10 merged: SCRUM-218 to SCRUM-222, SCRUM-217, SCRUM-225, SCRUM-226,
+SCRUM-228, SCRUM-229). Result: **PASSED WITH NOTES**, pending the manual run of §10 and the fix story for findings 1, 4 and 5 below.
+
+Suite: CI pipeline on 0c63461 (run 47443422907), all jobs green: backend 1 709 unit and 698 IT/FT, the coverage gate met; `ocr` 108 unit and 11 IT; Checkstyle 0, PMD, SpotBugs 0; frontend lint, 1 755 tests and the production build; Playwright 307 passed (4 shards and the phone accessibility run), none flaky. `OpenApiContractTest` compares `/v3/api-docs` with `openapi.yml`; the migrations V061 to V063 apply on the empty Testcontainers database of every IT. `docker compose up --build` from 0c63461: all services healthy, the engine answers `kindModel` 1ff204b0e525f199, the backend loads field model 1bb09cabb73db057 and recomputes 144 pending checks at start (AC-4.3).
+
+| AC | Evidence | Result |
+|----|----------|--------|
+| 1.1 | `PreprocessorTest#ac1_1_*` (4: angle, gray range before the stretch, none unprocessed, per PDF page), `PreprocessIT#ac1_1_the_answer_names_the_applied_angle_and_gray_range_per_raster_page_only`, `HttpOcrEngineTest#ac1_1_*` | pass |
+| 1.2 | `ReadingRecorderTest#ac1_2_*` (2, incl. text layer without angle), `FieldExtractorTest#ac1_2_*` (2: rule and line confidence, issuer similarity only for the issuer) | pass |
+| 1.3 | `ReadingRecorderTest#ac1_3_theFeaturesLeaveTheValuesConfidencesAndStatusAsBefore`, `FieldExtractorTest#ac1_3_keeps_the_rule_evidence_when_a_value_is_capped` | pass |
+| 1.4 | `DocumentCheckReviewFT#ac1_4_neither_the_owner_nor_a_reviewer_gets_the_features_and_the_owner_export_keeps_them` | pass |
+| 2.1, 2.2 | pytest `test_dataset.py` `test_ac21_*`, `test_ac22_not_found_field_gives_no_row`; `test_compare.py` `test_ac22_*` (4, against the Java comparison) | pass |
+| 2.3 | pytest `test_label.py` `test_ac23_*` (loopback, random port, token, host header, prefill, atomic save and resume, refusals) | pass |
+| 2.4 | pytest `test_dataset.py` `test_ac24_*` (private dir only, counts-only summary, repository dir refused, `sameAs`) | pass |
+| 2.5 | `test_label.py#test_ac25_refuses_to_bind_to_anything_but_loopback`, `test_dataset.py#test_ac25_*`; gate runs `ml/tests` when `ml/` changed | pass |
+| 3.1-3.5 | pytest `test_study_models.py` (M0-M5, random intercept, tuning inside folds, calibrator choice), `test_study_metrics.py` (Brier and decomposition, ECE 15 equal-mass bins, cluster bootstrap, Bayes threshold and cost), `test_study.py#test_ac32_*`, `#test_ac33_*`, `#test_ac34_*`, `#test_ac35_*` | pass |
+| 3.6, 3.7 | `test_study.py#test_ac36_*` (contract, no identifiers, simplest model on overlap, refit on the main scheme), `#test_ac32_ac37_*` (determinism); `ml/requirements.txt` pinned; `docs/ml/MODEL_REPORT.md` | pass |
+| 4.1 | `FieldModelTest#ac4_1_*` (6: title, issuer, date against the Python evaluation, fallback, other features version, Platt), `DocumentCheckReviewFT#ac41_ac42_ac4_4_*` | pass |
+| 4.2 | `DocumentCheckTest` (lowest probability against the threshold), `DocumentCheckReviewFT#ac41_ac42_ac4_4_the_check_lists_each_field_with_its_probability_and_names_the_recipient` | pass |
+| 4.3 | `DocumentCheckReviewFT#ac4_3_a_check_stored_with_another_model_version_is_recomputed_once_at_start` | pass |
+| 4.4 | `DocumentCheckReviewFT#ac44_ac4_4_*`, `#ac45_ac4_4_*` (marks store the probability shown); `document-check-panel.component.spec#ac4_4_shows_the_probability_and_falls_back_to_the_confidence_when_the_model_is_off`; E2E `review-queue` `ac4_3 ac4_4 the pane compares the fields with the document and keeps the reviewer marks` (wording) | pass |
+| 4.5 | `FieldModelTest#ac4_5_*` (6 refusals, switch off), `FieldModelHealthIndicatorTest#ac4_5_*` (2), `RiskThresholdsTest#ac4_5_*` | pass |
+| 5.1 | `LearnThenTestUtilsTest#ac5_1_*` (5: exact binomial CDF, stop at the first failure, λ̂ = 1, no units, clean units) | pass |
+| 5.2 | `LearnThenTestUtilsTest#ac5_2_the_joint_risk_stays_within_epsilon_with_probability_one_minus_delta` (10 000 runs); `ADMIN_GUIDE.md` condition | pass |
+| 5.3 | `OcrThresholdFT#ac5_3_too_few_marks_keep_the_shipped_counts`, `RiskThresholdsTest#ac5_3_*` (3) | pass |
+| 5.4 | `OcrThresholdFT#ac5_3_ac5_4_the_job_uses_enough_marks_audits_a_change_once_and_rechecks_open_requests_every_run`; `ModelJobScheduleTest` (added) | pass |
+| 5.5 | `OcrThresholdFT#ac5_5_the_administrator_reads_the_threshold_and_a_reviewer_only_the_bound`, `RiskThresholdsTest#ac5_5_*`; `decision-dialog.component.spec#ac5_5_*` (2); E2E `review-queue` `ac5_1 ac5_2 ac5_3 3.4 ac5_5 matching awards are approved together with their documents verified` | pass |
+| 5.6 | no `ocr_field_thresholds` (V062 is `ocr_risk_thresholds`); the 3.3 PRD points here | pass |
+| 6.1, 6.2 | `DuplicateModelUtilsTest#ac6_2_*` (2: EM recovers the classes, yearly event below and date typo above), `DuplicateFinderIT#ac6_1_ac6_2_*`, `#ac6_2_*`, `#ac2_4_ac6_2_*`; pytest `test_duplicates.py#test_ac6_1_*` (pg_trgm parity), `#test_ac6_2_*` | pass |
+| 6.3 | `DuplicateModelJobTest#ac6_3_*` (2), `DuplicateModelUtilsTest#ac6_3_*` (2), `DuplicateModelFT#ac6_3_*` (2); `ModelJobScheduleTest` (added) | pass |
+| 6.4 | `AwardFT#ac2_4_ac2_5_ac6_4_aPossibleDuplicateIsSubmittedOnlyWhenAcknowledged`; `duplicate-dialog.component.spec#ac2_6_ac6_4_*`; E2E `awards` `ac2_4 ac2_5 ac2_6 3.4 ac6_4 a possible duplicate is submitted only after confirmation` | pass |
+| 6.5 | pytest `test_duplicates.py#test_ac6_5_*` (2); `MODEL_REPORT.md` duplicate section | pass |
+| 10.1 | measured and not kept (bench and p95 above, ADR-025); the decision rule held | pass |
+| 10.2 | `KindRecognitionTest#ac2_*` (7: bands, features, threshold, refused file, off without a model or a preprocessed page) | pass |
+| 10.3 | `HttpOcrEngineTest#ac3_theKindFromTheImageAndTheModelVersionAreKept`, `OcrEngineIT#ac3_the_answer_names_the_shipped_kind_model`, `KindRecognitionTest#ac2_the_preprocessor_answers_the_kind_of_a_straightened_page_and_none_when_off` | pass |
+| 10.4 | `FieldExtractorRulesTest#ac4_the_kind_from_the_image_is_the_title_only_when_the_text_has_no_kind_line`, `#ac2_reads_the_kind_phrase_in_full_without_the_issuer` | pass |
+| 10.5 | `KindRecognitionTest#ac5_the_shipped_model_loads_and_gives_the_probabilities_of_the_python_study`; pytest `test_kind.py` (8); precision 0.962 [0.914, 0.988] (`MODEL_REPORT.md`) | pass |
+| 10.6 | `FieldModelTest#ac4_1_*` pinned to the refit; title errors 42 of 138 → 10 of 207, bench field share 75 % → 75 %, λ̂ 0.96 (`MODEL_REPORT.md`) | pass |
+
+Edge cases (§5): text layer (`ReadingRecorderTest#ac1_2_aTextLayerReadingHasNoAngleOrGrayRange`), reading before
+3.4.1 and newer feature version (`FieldModelTest#ac4_1_*`, `#ac4_5_newer_feature_version_is_refused`), field not
+found (`test_dataset.py#test_ac22_not_found_field_gives_no_row`), unseen issuer
+(`test_study_models.py#test_ac31_random_intercept_gives_an_unseen_issuer_zero`), fewer than 200 units
+(`OcrThresholdFT#ac5_3_too_few_marks_keep_the_shipped_counts`), no λ passes
+(`LearnThenTestUtilsTest#ac5_1_threshold_is_one_when_the_first_test_fails`, `decision-dialog` spec), job twice
+(`OcrThresholdFT#ac5_3_ac5_4_*`; two instances by the advisory lock in `RiskThresholdStore`, not run concurrently),
+yearly event and date typo (`DuplicateModelUtilsTest#ac6_2_*`, `DuplicateFinderIT#ac6_1_ac6_2_*`), swapped classes
+(`DuplicateModelUtilsTest#ac6_2_em_recovers_the_simulated_classes_with_the_duplicate_class_first`), loopback tool
+(`test_label.py#test_ac23_*`), real data in `build/` (`test_dataset.py#test_ac24_*`, gate grep). One person above
+40 % is reported by the summary (§7 D2 as built).
+
+Security: A01 `GET /ocr/thresholds` for `SYSTEM_ADMIN` only and `GET /ocr/thresholds/bound` for
+`award:approve:level1` (`OcrThresholdFT#ac5_5_*`, 403 otherwise); the document check and marks keep the 3.3 rules;
+`features` never in an answer to the owner or a reviewer (`DocumentCheckReviewFT#ac1_4_*`). A03 the model files are
+parsed into fixed shapes and refused on any mismatch (`FieldModelTest#ac4_5_*`, `KindRecognitionTest#ac2_a_model_file_that_does_not_match_the_code_is_refused`);
+SQL through bound parameters. A02 and A07 unchanged. Privacy: the labelling tool binds to `127.0.0.1` with a token;
+the real set stays in the private directory and only aggregates reach the repository (no ids or text in
+`field-model.json`, `duplicate-model.json` or the kind model; `test_study.py#test_ac36_*`).
+
+Scenario review findings (each confirmed by reading the code path; 1, 3, 4 and 5 fixed in 3.4.11, SCRUM-230):
+1. A threshold run while the field model is off or DOWN computes over the empty shipped counts, stores λ̂ = 1 with
+   an audit row, and that row stays in force after the model is fixed until the next run: every open award becomes
+   «Перевірте поля» (`RiskThresholdJob.compute` does not check that the model is active).
+2. The latest threshold row and the marks are not tied to a model version: after a refit the old λ̂ applies to the
+   new probabilities until the next run, and marks of an earlier model calibrate the new one. Design question for
+   the epic review (a model column on `ocr_risk_thresholds` and `ocr_field_reviews`, or a run at start when the
+   version changes).
+3. `docker-compose.yaml` passes neither `APP_OCR_CALIBRATION_CRON`, `APP_DUPLICATE_FIT_CRON`, the two minimums nor
+   `OCR_KIND` to the containers, so steps 8, 11 and 13 cannot set them as written.
+4. Duplicate check with NFD input: the titles and the issuer are compared as stored, so an NFD copy of an NFC award
+   gets title similarity 0.837 instead of 1 (measured on PostgreSQL 17) and an issuer level of «similar» or
+   «different» instead of «same»; the award form and the API store what they receive.
+5. A missing issuer (a draft) gets the issuer level «different» in SQL (`btrim(NULL) = ''` is null) and «missing» in
+   `ml/duplicates.py`, so the fitted parameters and the probabilities in production disagree for those pairs.
+6. Suspected, low impact: a start recompute and a decision of the same award at once can leave a recomputed check on
+   a decided award (the store has no `PENDING` predicate); nothing is lost.
+7. By design: the bound line is read when the batch dialog opens; a recompute while it is open shows the old line
+   (each approval still answers the check it found, `DocumentCheckReviewFT#ac52_*`).
+8. D8 has no page: `/ocr/thresholds` is an API, rewritten below as an API call.
+
+Added by the validation: `ModelJobScheduleTest` (D11, both crons over 2027-03-28 and 2027-10-31, 4 of 4 locally).
+
+Refactor sweep (to a `refactor(document)` PR after the fix story; behaviour unchanged): the refit-pinned
+probabilities in `FieldModelTest`, `DocumentCheckTest` and `DocumentCheckReviewFT` as named constants of
+`FieldModelFixture` (or a frozen test copy of `field-model.json`); one clamp-and-round helper for `FieldModel`,
+`ReadingRecorder` and `DocumentReadingUtils`; the duplicate level columns and the share rounding written once;
+`DuplicateFinder.THRESHOLD` moved to `ImportDuplicates`; shared FT document helpers; in `ml/`, one report-section
+writer, a common `FIELDS`/`PERSON`, and the equal-width ECE of `kind.py` named apart from the 15-bin ECE of the study.

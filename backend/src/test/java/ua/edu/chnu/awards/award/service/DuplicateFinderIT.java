@@ -5,8 +5,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static ua.edu.chnu.awards.support.AwardRows.award;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +21,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ua.edu.chnu.awards.award.config.DuplicateProperties;
 import ua.edu.chnu.awards.award.dto.DuplicateMatch;
+import ua.edu.chnu.awards.award.entity.Award;
 import ua.edu.chnu.awards.award.entity.AwardStatus;
+import ua.edu.chnu.awards.award.repository.AwardRepository;
 import ua.edu.chnu.awards.organization.entity.Organization;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractJpaSliceTest;
@@ -42,6 +46,9 @@ class DuplicateFinderIT extends AbstractJpaSliceTest {
 
     @Autowired
     private OrganizationRepository organizationRepository;
+
+    @Autowired
+    private AwardRepository awardRepository;
 
     private DuplicateFinder finder;
     private User owner;
@@ -127,6 +134,43 @@ class DuplicateFinderIT extends AbstractJpaSliceTest {
         long unit = award(jdbc, owner.getId()).unit(TestUsers.DAI_DEPARTMENT_ID).titleUk(TITLE).insert();
 
         assertThat(finder.matches(List.of(personal, unit))).isEmpty();
+    }
+
+    @Test
+    void ac6_1_a_decomposed_copy_is_stored_composed_and_found_with_the_same_title_and_issuer() {
+        String title = "Подяка Київського університету";
+        String issuer = "Київський університет";
+        final long first = award(jdbc, owner.getId()).titleUk(title).awardingOrganization(issuer).status("PENDING")
+            .awardDate(DATE).insert();
+        Award copy = awardRepository.saveAndFlush(Award.builder().owner(owner).organization(owner.getOrganization())
+            .titleUk(Normalizer.normalize(title, Normalizer.Form.NFD))
+            .awardingOrganization(Normalizer.normalize(issuer, Normalizer.Form.NFD)).awardDate(DATE).build());
+        copy.setTitle(Normalizer.normalize("Kyïv letter", Normalizer.Form.NFD));
+        awardRepository.saveAndFlush(copy);
+
+        assertThat(jdbc.queryForMap("select title, title_uk, awarding_organization from awards where award_id = ?",
+            copy.getId())).containsValues("Kyïv letter", title, issuer);
+        assertThat(levels(copy.getId(), first)).containsEntry("title_level", 0).containsEntry("issuer_level", 0);
+        assertThat(finder.matches(List.of(copy.getId())).get(copy.getId())).extracting(DuplicateMatch::id)
+            .containsExactly(first);
+    }
+
+    @Test
+    void ac6_1_a_missing_or_blank_issuer_has_the_missing_level() {
+        long first = award(jdbc, owner.getId()).titleUk(TITLE).awardingOrganization("МОН").status("PENDING").insert();
+        long missing = award(jdbc, owner.getId()).titleUk(TITLE).awardingOrganization(null).insert();
+        long blank = award(jdbc, owner.getId()).titleUk(TITLE).awardingOrganization("  ").insert();
+        long same = award(jdbc, owner.getId()).titleUk(TITLE).awardingOrganization(" мон ").insert();
+
+        assertThat(levels(missing, first)).containsEntry("issuer_level", 3);
+        assertThat(levels(first, missing)).containsEntry("issuer_level", 3);
+        assertThat(levels(blank, first)).containsEntry("issuer_level", 3);
+        assertThat(levels(same, first)).containsEntry("issuer_level", 0);
+    }
+
+    private Map<String, Object> levels(long checked, long other) {
+        return jdbc.queryForMap(DuplicateSqlUtils.pairs("b.award_id as match_id",
+            "a.award_id = " + checked + " and b.award_id = " + other));
     }
 
     private long insert(User user, String title, String titleUk, String status, LocalDate date) {

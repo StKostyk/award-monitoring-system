@@ -125,7 +125,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         stale(open);
         long audited = count(COMPUTED);
 
-        OcrRiskThreshold first = job.run();
+        OcrRiskThreshold first = job.run().orElseThrow();
 
         assertThat(first.source()).isEqualTo(OcrRiskThreshold.MARKS);
         assertThat(first.threshold()).isEqualByComparingTo("0.98");
@@ -142,7 +142,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
             .body("computedAt", org.hamcrest.Matchers.notNullValue());
 
         stale(open);
-        OcrRiskThreshold second = job.run();
+        OcrRiskThreshold second = job.run().orElseThrow();
 
         assertThat(second.threshold()).isEqualByComparingTo("0.98");
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
@@ -155,7 +155,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         long marked = submitted();
         units(marked, MIN_UNITS - 1, "0.995", false);
 
-        OcrRiskThreshold result = job.run();
+        OcrRiskThreshold result = job.run().orElseThrow();
 
         assertThat(result.source()).isEqualTo(OcrRiskThreshold.SHIPPED);
         assertThat(result.threshold()).isEqualByComparingTo("0.96");

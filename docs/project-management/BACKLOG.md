@@ -90,14 +90,15 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.3.6 | Stale field mark shows why it was refused | 1 | ✅ Done | SCRUM-224 | [#615](https://github.com/StKostyk/award-monitoring-system/issues/615) |
 | 3.4.5 | Document check threshold with an error guarantee | 5 | ✅ Done | SCRUM-217 | [#596](https://github.com/StKostyk/award-monitoring-system/issues/596) |
 | 3.4.1 | Reading features in the engine answer and the stored reading | 5 | ✅ Done | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
-| 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | 👀 In review (13) | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |
+| 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | ✅ Done | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |
 | 3.4.3 | Model study: wrong-field prediction and calibration | 5 | ✅ Done | SCRUM-220 | [#603](https://github.com/StKostyk/award-monitoring-system/issues/603) |
 | 3.4.4 | Calibrated field probability in the document check | 5 | ✅ Done | SCRUM-221 | [#604](https://github.com/StKostyk/award-monitoring-system/issues/604) |
 | 3.4.6 | Probabilistic duplicate detection | 5 | ✅ Done | SCRUM-222 | [#605](https://github.com/StKostyk/award-monitoring-system/issues/605) |
 | 3.4.7 | Review labels: final approval, shown fields, marks reset, alias votes | 3 | ✅ Done | SCRUM-225 | [#623](https://github.com/StKostyk/award-monitoring-system/issues/623) |
 | 3.4.8 | Real-set field model and report | 3 | ✅ Done | SCRUM-226 | [#625](https://github.com/StKostyk/award-monitoring-system/issues/625) |
-| 3.4.9 | Extractor fixes and field model retrain | 5 | 👀 In review (13) | SCRUM-228 | [#631](https://github.com/StKostyk/award-monitoring-system/issues/631) |
-| 3.4.10 | Kind word recognition from the image | 8 | 👀 In review (13) | SCRUM-229 | [#634](https://github.com/StKostyk/award-monitoring-system/issues/634) |
+| 3.4.9 | Extractor fixes and field model retrain | 5 | ✅ Done | SCRUM-228 | [#631](https://github.com/StKostyk/award-monitoring-system/issues/631) |
+| 3.4.10 | Kind word recognition from the image | 8 | ✅ Done | SCRUM-229 | [#634](https://github.com/StKostyk/award-monitoring-system/issues/634) |
+| 3.4.11 | Validation fixes: threshold with the model off, NFC duplicates, missing issuer | 3 | 👀 In review (13) | SCRUM-230 | [#637](https://github.com/StKostyk/award-monitoring-system/issues/637) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
@@ -181,7 +182,7 @@ Tracker: [EPIC-05-ANALYTICS-REPORTING-STATUS.md](../epics/EPIC-05-ANALYTICS-REPO
 | 5.3.2 | Executive dashboard | 5 | ✅ Done | SCRUM-105 | [#292](https://github.com/StKostyk/award-monitoring-system/issues/292) |
 | 5.3.3 | Presentation-ready board report | 3 | ✅ Done | SCRUM-106 | [#293](https://github.com/StKostyk/award-monitoring-system/issues/293) |
 | 5.3.4 | Analytics pages show translation keys after the language switch | 2 | ✅ Done | SCRUM-112 | [#319](https://github.com/StKostyk/award-monitoring-system/issues/319) |
-| 5.3.4 | Statistical highlights and forecast interval | 8 | 👀 In review (13) | SCRUM-227 | [#630](https://github.com/StKostyk/award-monitoring-system/issues/630) |
+| 5.3.4 | Statistical highlights and forecast interval | 8 | ✅ Done | SCRUM-227 | [#630](https://github.com/StKostyk/award-monitoring-system/issues/630) |
 | 5.4.1 | Full-text award search on PostgreSQL | 5 | ✅ Done | SCRUM-107 | [#294](https://github.com/StKostyk/award-monitoring-system/issues/294) |
 | 5.4.2 | Search words and names in every typed form | 3 | ✅ Done | SCRUM-113 | [#325](https://github.com/StKostyk/award-monitoring-system/issues/325) |
 

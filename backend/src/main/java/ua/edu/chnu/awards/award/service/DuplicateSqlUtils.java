@@ -12,7 +12,8 @@ final class DuplicateSqlUtils {
                     when t.similarity >= 0.5 then 2 else 3 end as title_level,
                case when a.award_date = b.award_date then 0 when abs(a.award_date - b.award_date) <= 7 then 1
                     when abs(a.award_date - b.award_date) <= 366 then 2 else 3 end as date_level,
-               case when btrim(a.awarding_organization) = '' or btrim(b.awarding_organization) = '' then 3
+               case when coalesce(btrim(a.awarding_organization), '') = ''
+                         or coalesce(btrim(b.awarding_organization), '') = '' then 3
                     when lower(regexp_replace(btrim(a.awarding_organization), '\\s+', ' ', 'g'))
                        = lower(regexp_replace(btrim(b.awarding_organization), '\\s+', ' ', 'g')) then 0
                     when similarity(lower(a.awarding_organization), lower(b.awarding_organization)) >= 0.8 then 1
