@@ -16,10 +16,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
-import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.MinIOContainer;
 
 import io.restassured.response.Response;
@@ -29,14 +30,15 @@ import ua.edu.chnu.awards.organization.entity.Organization;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
 import ua.edu.chnu.awards.support.AwardApi;
+import ua.edu.chnu.awards.support.TcpRelay;
 import ua.edu.chnu.awards.support.TestUsers;
 import ua.edu.chnu.awards.user.repository.UserRepository;
 
 import software.amazon.awssdk.services.s3.S3Client;
 
 /**
- * The document endpoints while the object storage does not answer: the storage container is paused, so that
- * calls run into the call timeout, and resumed after each test.
+ * The document endpoints while the object storage does not answer: the storage is reached through a relay whose line
+ * is cut, so that calls run into the call timeout and nothing they sent reaches the storage after it is restored.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestPropertySource(properties = "app.documents.storage.call-timeout=2s")
@@ -46,9 +48,10 @@ class DocumentStorageDownFT extends AbstractFunctionalTest {
     private static final String BUCKET = "award-documents";
     private static final String UNAVAILABLE = TYPE_PREFIX + "storage-unavailable";
     private static final String TYPE = "type";
+    private static final int MINIO_PORT = 9000;
 
     @Autowired
-    private MinIOContainer minioContainer;
+    private TcpRelay relay;
 
     @Autowired
     private S3Client s3;
@@ -66,6 +69,8 @@ class DocumentStorageDownFT extends AbstractFunctionalTest {
 
     @BeforeAll
     void createOwner() {
+        assertThat(s3.serviceClientConfiguration().endpointOverride()).hasValueSatisfying(
+            endpoint -> assertThat(endpoint.toString()).isEqualTo(relay.url()));
         Organization department = organizationRepository.findById(TestUsers.DAI_DEPARTMENT_ID).orElseThrow();
         withRole(OWNER, department, RoleType.EMPLOYEE, department);
     }
@@ -126,12 +131,20 @@ class DocumentStorageDownFT extends AbstractFunctionalTest {
     }
 
     private Response whileStorageIsDown(Supplier<Response> call) {
-        String container = minioContainer.getContainerId();
-        DockerClientFactory.instance().client().pauseContainerCmd(container).exec();
+        relay.cut();
         try {
             return call.get();
         } finally {
-            DockerClientFactory.instance().client().unpauseContainerCmd(container).exec();
+            relay.restore();
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class StorageRelay {
+
+        @Bean(destroyMethod = "close")
+        TcpRelay storageRelay(MinIOContainer minioContainer) {
+            return new TcpRelay(minioContainer.getHost(), minioContainer.getMappedPort(MINIO_PORT));
         }
     }
 }

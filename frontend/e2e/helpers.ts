@@ -244,9 +244,18 @@ export async function freshEmployee(browser: Browser, name: string): Promise<str
 export async function freshContextPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  page.on('close', () => void context.close());
+  page.on('close', () => {
+    const closing = context.close().finally(() => contextsClosing.delete(closing));
+    contextsClosing.add(closing);
+  });
   return page;
 }
+
+/**
+ * Context closes started by closing a page of {@link freshContextPage}; the `closeOpenedContexts` fixture awaits
+ * them, so that no context is still closing when the next test starts its trace.
+ */
+export const contextsClosing = new Set<Promise<void>>();
 
 /** A page in a new browser context with the account signed in; native dialogs are accepted. */
 export async function signedInAs(browser: Browser, email: string, password: string): Promise<Page> {

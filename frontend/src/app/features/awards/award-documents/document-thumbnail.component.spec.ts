@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { PdfFile, PdfRenderer } from '../../../shared/pdf/pdf-renderer';
@@ -108,6 +108,34 @@ describe('DocumentThumbnailComponent', () => {
       }),
     );
     expect(service.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('ac2_click_while_loading_opens_the_viewer_when_the_file_arrives', async () => {
+    const arriving = new Subject<Blob>();
+    service.download.mockReturnValue(arriving);
+    await render('фото.png', 'image/png');
+
+    byTestId('document-thumbnail')?.click();
+    expect(dialog.open).not.toHaveBeenCalled();
+    arriving.next(new Blob(['x'], { type: 'image/png' }));
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(dialog.open).toHaveBeenCalledWith(
+      DocumentViewerDialogComponent,
+      expect.objectContaining({
+        data: { fileName: 'фото.png', mimeType: 'image/png', blob: expect.any(Blob) },
+      }),
+    );
+  });
+
+  it('ac2_loaded_file_without_a_click_opens_no_viewer', async () => {
+    const arriving = new Subject<Blob>();
+    service.download.mockReturnValue(arriving);
+    await render('фото.png', 'image/png');
+
+    arriving.next(new Blob(['x'], { type: 'image/png' }));
+
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('ac3_refused_file_shows_a_tile_with_the_reason', async () => {
