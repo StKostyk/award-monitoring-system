@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.support;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -62,9 +63,10 @@ public class ContainersConfiguration {
     }
 
     @Bean
-    DynamicPropertyRegistrar storageProperties(MinIOContainer minioContainer) {
+    DynamicPropertyRegistrar storageProperties(MinIOContainer minioContainer, ObjectProvider<TcpRelay> storageRelay) {
         return registry -> {
-            registry.add("app.documents.storage.endpoint", minioContainer::getS3URL);
+            registry.add("app.documents.storage.endpoint",
+                () -> storageRelay.stream().findFirst().map(TcpRelay::url).orElseGet(minioContainer::getS3URL));
             registry.add("app.documents.storage.access-key", minioContainer::getUserName);
             registry.add("app.documents.storage.secret-key", minioContainer::getPassword);
         };

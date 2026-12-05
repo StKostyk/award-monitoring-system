@@ -60,6 +60,7 @@ export class DocumentThumbnailComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('page');
   private blob: Blob | null = null;
+  private openOnArrival = false;
 
   readonly state = signal<ThumbnailState>('loading');
   readonly imageUrl = signal<string | null>(null);
@@ -76,7 +77,10 @@ export class DocumentThumbnailComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (blob) => this.show(blob),
-        error: () => this.state.set('failed'),
+        error: () => {
+          this.openOnArrival = false;
+          this.state.set('failed');
+        },
       });
   }
 
@@ -87,11 +91,13 @@ export class DocumentThumbnailComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Opens the viewer with the file already read. */
+  /** Opens the viewer with the file already read; a click while the file is still loading opens it on arrival. */
   open(): void {
     if (!this.blob) {
+      this.openOnArrival = this.state() === 'loading';
       return;
     }
+    this.openOnArrival = false;
     const data: DocumentViewerData = {
       fileName: this.fileName(),
       mimeType: this.mimeType(),
@@ -106,6 +112,9 @@ export class DocumentThumbnailComponent implements OnInit, OnDestroy {
 
   private show(blob: Blob): void {
     this.blob = blob;
+    if (this.openOnArrival) {
+      this.open();
+    }
     if (this.mimeType().startsWith('image/')) {
       this.imageUrl.set(URL.createObjectURL(blob));
       this.state.set('image');
