@@ -52,8 +52,12 @@ docker info --format '{{.ServerVersion}}' *> $null
 if ($LASTEXITCODE -ne 0) { throw 'Docker is not running; the dataset run starts the engine containers.' }
 
 if ($Private) {
-    $dir = (Resolve-Path $Private).Path
-    if ($dir.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+    if (-not (Test-Path -LiteralPath $Private -PathType Container)) {
+        throw "The private directory $Private does not exist or is not a directory."
+    }
+    $dir = (Resolve-Path -LiteralPath $Private).Path
+    $inside = $dir.TrimEnd('\') + '\'
+    if ($inside.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
         throw 'The private directory must stay outside the repository.'
     }
     $out = Join-Path $dir 'ml'
@@ -76,8 +80,12 @@ $properties = @('-Pbench', '-Dtest=NoUnit', '-Dsurefire.failIfNoSpecifiedTests=f
     '-Dfailsafe.includes=**/MlDataset.java', "-Dml.workers=$Workers") + $engine
 & $mvnw -o -f (Join-Path $root 'ocr\pom.xml') @properties verify *> $ocrLog
 if ($LASTEXITCODE -ne 0) {
-    Select-String -Path $ocrLog -Pattern '^\[ERROR\]|^Dataset:' | Select-Object -First 10 | ForEach-Object { $_.Line }
+    Select-String -Path $ocrLog -Pattern '^\[ERROR\]|^Dataset: (?!skipped )' | Select-Object -First 10 |
+        ForEach-Object { $_.Line }
     exit 1
+}
+if ($Private) {
+    Get-Content -LiteralPath (Join-Path $out 'skipped.txt') -Encoding utf8
 }
 Select-String -Path $ocrLog -Pattern '^Dataset: \d+ read' | Select-Object -Last 1 | ForEach-Object { $_.Line }
 
@@ -91,7 +99,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($Private) {
-    if (-not (Test-Path (Join-Path $dir 'truth.json'))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $dir 'truth.json'))) {
         Write-Host "Fields read. Label the documents with: python ml\label.py `"$dir`", then run this again."
         exit 0
     }

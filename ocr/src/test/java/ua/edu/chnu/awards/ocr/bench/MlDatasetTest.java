@@ -2,6 +2,8 @@ package ua.edu.chnu.awards.ocr.bench;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class MlDatasetTest {
@@ -29,5 +31,15 @@ class MlDatasetTest {
             .isFalse();
         assertThat(MlDataset.settled(MlDataset.parsed("{\"document\": \"7\", \"status\": 0, \"answer\": null}")))
             .isFalse();
+    }
+
+    @Test
+    void ac24_the_files_skipped_for_their_format_are_named() {
+        assertThat(MlDataset.skippedReport(List.of("P2/IMG_0412.HEIC", "P2/scan.tiff"))).containsExactly(
+            "Dataset: 2 files skipped, format not read by the engine",
+            "Dataset: skipped P2/IMG_0412.HEIC",
+            "Dataset: skipped P2/scan.tiff");
+        assertThat(MlDataset.skippedReport(List.of()))
+            .containsExactly("Dataset: 0 files skipped, format not read by the engine");
     }
 }

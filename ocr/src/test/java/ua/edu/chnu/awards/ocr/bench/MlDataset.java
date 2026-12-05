@@ -233,7 +233,7 @@ class MlDataset {
 
     private static List<Job> personal(Path dir) throws IOException {
         List<Job> jobs = new ArrayList<>();
-        int skipped = 0;
+        List<String> skipped = new ArrayList<>();
         try (Stream<Path> people = Files.list(dir)) {
             for (Path person : people.filter(Files::isDirectory).sorted().toList()) {
                 if (!person.getFileName().toString().matches("P\\d+")) {
@@ -241,17 +241,35 @@ class MlDataset {
                 }
                 try (Stream<Path> files = Files.walk(person)) {
                     for (Path path : files.filter(Files::isRegularFile).sorted().toList()) {
+                        String name = dir.relativize(path).toString().replace('\\', '/');
                         if (PrivateJob.typeOf(path) == null) {
-                            skipped++;
+                            skipped.add(name);
                         } else {
-                            jobs.add(new PrivateJob(dir.relativize(path).toString().replace('\\', '/'), path));
+                            jobs.add(new PrivateJob(name, path));
                         }
                     }
                 }
             }
         }
-        System.out.printf(Locale.ROOT, "Dataset: %d files skipped, format not read by the engine%n", skipped);
+        List<String> report = skippedReport(skipped);
+        report.forEach(System.out::println);
+        Path out = Files.createDirectories(dir.resolve("ml"));
+        Files.write(out.resolve("skipped.txt"), report, StandardCharsets.UTF_8);
         return jobs;
+    }
+
+    /**
+     * Lines naming the files of the private directory the engine does not read, for the log and the console.
+     *
+     * @param skipped the skipped files, relative to the private directory
+     * @return the count line, then one line per file
+     */
+    static List<String> skippedReport(List<String> skipped) {
+        List<String> lines = new ArrayList<>();
+        lines.add(String.format(Locale.ROOT, "Dataset: %d files skipped, format not read by the engine",
+            skipped.size()));
+        skipped.forEach(name -> lines.add("Dataset: skipped " + name));
+        return lines;
     }
 
     /**
