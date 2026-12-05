@@ -14,13 +14,13 @@
 | 3.1 Document Upload & Storage | Validated 2026-10-05, passed with notes; fixes merged in 3.1.5, manual run pending ([feature-3.1](../features/epic-03/feature-3.1-document-upload-storage.md) §12) | 2026-10-02 | 2026-10-05 |
 | 3.2 OCR & Intelligent Parsing | Done 2026-11-30, passed with notes: 7 stories (2 fixes from the validation), 27 points; AC-3.5 no-go (64 % against 70 %) carried into 3.3 ([feature-3.2](../features/epic-03/feature-3.2-ocr-parsing.md)) | 2026-11-30 | 2026-11-30 |
 | 3.3 Confidence Scoring & Manual Review | Done 2026-12-03, passed with notes: 5 stories and 1 fix (SCRUM-224), 21 points; bench go for deskew (AC-1.4) and the field share 76 % (3.2 AC-3.5); 3.3.6 moved to 3.4.5 ([feature-3.3](../features/epic-03/feature-3.3-confidence-review.md)) | 2026-11-30 | 2026-12-03 |
-| 3.4 Recognition Decision Models | Validated 2026-12-05, pending the manual run of §10 and a fix story for findings 1, 4, 5: 10 stories (3.4.1 to 3.4.10), 54 points; field model M1 with Platt calibration, λ̂ 0.96, duplicate model with three classes, kind words from the image ([feature-3.4](../features/epic-03/feature-3.4-recognition-decision-models.md)) | 2026-12-02 | |
+| 3.4 Recognition Decision Models | Done 2026-12-05, passed with notes: 12 stories (3.4.1 to 3.4.10 and the fixes 3.4.11, 3.4.12), 58 points; manual run of §10 24 pass, D2 by the concurrency test of 3.4.13; field model M1 with Platt calibration, λ̂ 0.96, duplicate model with three classes, kind words from the image ([feature-3.4](../features/epic-03/feature-3.4-recognition-decision-models.md)) | 2026-12-02 | 2026-12-05 |
 
 ## Current focus
 
 Epic kickoff 2026-10-02. Story 3.0.1 (production configuration, ADR-021) is done. Feature 3.1 (stories 3.1.1–3.1.5) is merged and validated; the documentation was synced with the code on 2026-10-05.
 
-OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Feature 3.3 is done (2026-12-03): deskew and contrast in the engine, the extraction rules, the document check in the review queue and pane with reviewer marks, and bulk approval of matching awards. Feature 3.4 is merged and validated (2026-12-05): reading features, the labelled set, the field model with a calibrated probability, the threshold with an error guarantee, probabilistic duplicates and kind words from the image; a fix story for the scenario review findings 1, 4 and 5 and the manual run of §10 remain. The epic closes after the manual run of PRD §9 on 2026-10-11.
+OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Feature 3.3 is done (2026-12-03): deskew and contrast in the engine, the extraction rules, the document check in the review queue and pane with reviewer marks, and bulk approval of matching awards. Feature 3.4 is done (2026-12-05): reading features, the labelled set, the field model with a calibrated probability, the threshold with an error guarantee, probabilistic duplicates and kind words from the image; the scenario review findings were fixed in 3.4.11 and the manual run's one failure (step 4) in 3.4.12. The epic closes after the manual run of PRD §9 on 2026-10-11.
 
 ## Scope
 
@@ -69,7 +69,7 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10w | 3.4.9 Extractor fixes and field model retrain | 3.4 | 5 | SCRUM-228 | #631 | no | Done |
 | 10x | 3.4.10 Kind word recognition from the image | 3.4 | 8 | SCRUM-229 | #634 | no | Done |
 | 10y | 3.4.11 Validation fixes: threshold with the model off, NFC duplicates, missing issuer | 3.4 | 3 | SCRUM-230 | #637 | no | Done |
-| 10z | 3.4.12 Name the skipped files in the dataset run | 3.4 | 1 | SCRUM-231 | #639 | no | In review |
+| 10z | 3.4.12 Name the skipped files in the dataset run | 3.4 | 1 | SCRUM-231 | #639 | no | Done |
 
 Total: 34 points, sprints 3–4.
 
@@ -98,6 +98,7 @@ Total: 34 points, sprints 3–4.
 | 2026-10-05 | Feature 3.1 validated, passed with notes: findings F-1…F-5 and the refactor sweep in one story 3.1.5 (3 points); the Docker profile's per-start signing key is left for a Feature 1.x fix | The findings are UI and test gaps inside the feature; the signing key concerns every session, not uploads | PRD §12 |
 | 2026-10-05 | Documentation sync: diagrams, Postman, ADR addenda and Ukrainian copies follow the shipped code; no code drift needed a fix story | Thesis-cited documents must describe what was built | `docs/sync-epic-03` |
 | 2026-12-05 | Feature 3.4 validated: CI on `develop` is the full suite (decision of 2026-12-04); scenario review findings 1 (threshold run with the model off stores λ̂ = 1), 4 (NFD titles and issuers in the duplicate check) and 5 (missing issuer level differs between SQL and the study) go to one fix story; finding 2 (threshold and marks not tied to a model version) waits for a design decision | Bugs inside the feature are fixed before the manual run; the version question changes the schema | `docs/3.4-verified` |
+| 2026-12-05 | Feature 3.4 done, passed with notes: manual run of §10 23 pass, step 4 failed and passed again after 3.4.12 (SCRUM-231); D2 (two backend instances) gets a concurrency test of the advisory locks in 3.4.13 (SCRUM-232) | Every AC has a test and every step of §10 a result; the existing test runs the job twice in sequence only, two transactions at once stand in for two instances because the lock lives in the database | `docs/3.4-done` |
 
 ## Documentation deviations to resolve
 

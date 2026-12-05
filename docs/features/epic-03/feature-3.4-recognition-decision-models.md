@@ -2,7 +2,7 @@
 
 > **Epic**: 3 Document Processing & Parsing (SCRUM-34) · **Tracker**: `docs/epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md`
 > **Sprint**: 12 to 13 (2026-12-02 to 2026-12-13) · **Points**: 30
-> **Status**: Validated 2026-12-05, pending the manual run of §10
+> **Status**: Done 2026-12-05 (validated and manual run of §10 on 2026-12-05; fixes 3.4.11 and 3.4.12)
 > **Author**: Stefan Kostyk
 > **Governing docs**: US-006 (suggestions, learning), US-007 (confidence per field, bulk approval, thresholds from
 > flagged errors), Feature 3.2 PRD (§7 D4 threshold 0.7, D5 aliases, D9 text never in an answer, §8.3
@@ -514,6 +514,12 @@ Compose stack rebuilt from develop 733a670 (V064 applied), dev seed; per step AP
 | D9 | PASS | step text corrected: after «Це інша нагорода — подати» (3809 submitted) Back opens an empty /awards/new form, nothing is saved again; draft 3808 submitted twice (Cancel, Back, Forward) shows «Імовірність дубліката 99 %» both times; Kyiv awards stay 3807, 3808, 3809 |
 | D10 | PASS | tool killed right after an Enter on document 4: truth.json parses with 4 entries (the new version); save writes truth.json.tmp then os.replace (ml/label.py:160-165), no .tmp left |
 | D11 | PASS | ModelJobScheduleTest (both crons over 2027-03-28 and 2027-10-31) run locally: exit 0 |
+
+Step 4 again after SCRUM-231 (#641), 2026-12-05: PASS. `ml-dataset.ps1 -Private` on a directory with
+`P1/notes.tiff`, `P2/IMG_0412.HEIC` and `P2/Грамота.heic` prints «Dataset: 3 files skipped, format not read by the
+engine» and one «Dataset: skipped …» line per file, the Cyrillic name intact (read from `ml\skipped.txt`); a missing
+directory stops at once. D2, two instances at once: `OcrThresholdFT#ac5_3_ac5_4_*` runs the job twice in sequence
+only, so the advisory lock in `RiskThresholdStore.lock` gets its concurrency test in 3.4.13 (SCRUM-232).
 
 ## 11. Risks
 
