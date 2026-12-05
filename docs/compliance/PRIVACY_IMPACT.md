@@ -78,7 +78,7 @@ processing_activities:
 | **Database** | PostgreSQL with Redis caching | Persistent data storage | Database encryption, access controls |
 | **Cloud Infrastructure** | AWS/Azure (EU regions) | Cross-border data transfer | Standard contractual clauses, data residency |
 | **Document Storage** | Encrypted file storage | Sensitive document handling | End-to-end encryption, access logging |
-| **OCR Engine** (Feature 3.2, ADR-025) | Tesseract in its own container on the university's server reads uploaded certificates and diplomas | The text of a certificate (names, issuers, dates) is read automatically; no new processor and no transfer, the file never leaves the server | Only certificates and diplomas, after the malware scan; engine on an internal network with no route out, no storage credentials, logs without content; the text is stored with the document (at most 20 000 characters), returned only in the owner's export, left out of the audit trail and erased with the document; the result is a suggestion the owner confirms, never a decision |
+| **OCR Engine** (Feature 3.2, ADR-025) | Tesseract in its own container on the university's server reads uploaded certificates and diplomas | The text of a certificate (names, issuers, dates) is read automatically; no new processor and no transfer, the file never leaves the server | Only certificates and diplomas, after the malware scan; engine on an internal network with no route out, no storage credentials, logs without content; the text is stored with the document (at most 20 000 characters), returned only in the owner's export, left out of the audit trail and erased with the document; the result is a suggestion the owner confirms, never a decision. Since 3.3 reviewers who may read the award also see the read values and their probability next to the submitted ones (document check); their marks and the owners' issuer corrections are stored (see Appendix B) |
 
 ---
 
@@ -733,6 +733,20 @@ This Privacy Impact Assessment concludes that the Award Monitoring & Tracking Sy
 - **Ukrainian Laws**: Law on Personal Data Protection, Law on Information
 - **International Standards**: ISO 27001, ISO 27002, NIST Privacy Framework
 - **Industry Guidelines**: EDPB Guidelines 4/2019 on Article 25
+
+### **Appendix B: Addendum 2026-12-05, Document Reading As Built (Features 3.2 to 3.4)**
+
+The processing record of §1.2 (`document_processing`: explicit consent, user-defined retention), the `scanned_documents` line of §2.2 and the "AI-powered document parsing" of §3.1 describe the design of August 2025. As built:
+
+| **Aspect** | **As built** |
+|------------|--------------|
+| Technology | Tesseract 5 in a container on the university's server (ADR-025); a logistic field model with Platt calibration, a threshold chosen by Learn-then-Test and a three-class duplicate model, fitted offline and evaluated in Java (ADR-026); no cloud service, no ML runtime in production |
+| Legal basis | The basis of the award record (legitimate interest): reading serves the purpose for which the owner uploads the certificate, adds no recipient and makes no decision; no consent type (PRIVACY_BY_DESIGN §4.2, addendum 2026-12-05) |
+| Data | Certificates and diplomas only: the recognised text (at most 20 000 characters), the fields with their probability and reading features, the outcome of each suggestion; issuer corrections as votes (`ocr_alias_votes`); reviewer marks of misread fields (`ocr_field_reviews`, key, confidence and flag only) |
+| Recipients | The owner (form, export); readers of the award (document check in the review pane) |
+| Retention | The reading and the marks live and die with their document; votes until the owner's erasure; a reviewer's marks lose the reviewer on erasure and stay as labels; threshold runs and duplicate fits hold aggregates only |
+| Automated decisions (Art. 22) | None: the owner confirms every suggestion; the reviewer decides every award, also in a batch of awards that match their documents, and each decision is audited; the threshold bounds the share of wrong `MATCHES` at 2 % with 90 % confidence |
+| Residual risks | Careless marks by a reviewer shift the threshold (audited, needs 200 documents of marks); the real set behind the models is small (206 documents of 8 persons) and the guarantee holds only for documents like the marked ones (THREAT_MODEL §2.2.5.2) |
 
  ---
 

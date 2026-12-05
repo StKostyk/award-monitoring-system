@@ -29,6 +29,7 @@ This matrix defines granular permissions for each role within the Award Monitori
 | Upload Scanned Document (own draft)⁶ | ✓ | ✓ | ✓ | ✓ | ✓ | ❌ | ❌ | ❌ | ❌ |
 | Delete Own Document (own draft)⁶ | ✓ | ✓ | ✓ | ✓ | ✓ | ❌ | ❌ | ❌ | ❌ |
 | Download Award Documents⁶ | Own | Own + Department | Own + Faculty | ✓ | ✓ | ❌⁷ | ✓ | ❌ | ❌ |
+| View Document Reading and Document Check²¹ | Own | Own + Department | Own + Faculty | ✓ | ✓ | ❌⁷ | ✓ | ❌ | ❌ |
 | View Submitted Awards of Others⁵ | ❌ | Department | Faculty | ✓ | ✓ | ❌⁷ | ✓ | ❌ | ❌ |
 | Choose Who Sees Own Approved Award¹⁶ | ✓ | ✓ | ✓ | ✓ | ✓ | ❌ | ❌ | ❌ | ❌ |
 | Show Own Documents to Colleagues (shared approved award)¹⁶ | ✓ | ✓ | ✓ | ✓ | ✓ | ❌ | ❌ | ❌ | ❌ |
@@ -71,6 +72,9 @@ This matrix defines granular permissions for each role within the Award Monitori
 
 ¹⁶ Feature 4.3.1 (`AwardSharing`, `PUT /awards/{id}/visibility`; `Achievements`, `GET /achievements`): the owner (`award:update:own`) of an approved personal award chooses «Лише мені та рецензентам» (`PRIVATE`), «Показувати колегам» (`UNIVERSITY`) or «Показувати публічно» (`PUBLIC`); anyone else, scoped readers included, gets 404, an award that is not approved or a unit award 409 `visibility-fixed`. Every signed-in user reads the achievements page: shared personal awards of accounts that are not deleted and approved unit awards, without e-mail, documents, reviewers or comments. Each effective change is audited as `AWARD_VISIBILITY_CHANGED`. Feature 4.3.2 (`PublicAchievementController`, `GET /public/achievements`): anyone, signed in or not, reads the public set (personal awards marked «Показувати публічно» and approved unit awards) with the same projection, on `/public/achievements` and `/public/units/:id/achievements`; signed-in users also open `/units/:id/achievements`, the achievements page of one faculty or department. Feature 4.3.8 (`DocumentSharing`, `PUT /documents/{id}/sharing`; `GET /achievements/{id}`): while a personal award is approved and shared at `UNIVERSITY` or `PUBLIC`, its owner (`award:update:own`) shows chosen documents to colleagues (409 `sharing-fixed` otherwise, 404 for anyone else); every signed-in user opens the read-only achievement with those documents and downloads them through `GET /documents/{id}`, audited with `via: colleague`. Anonymous and public-page visitors never get a document, and returning the award to `PRIVATE` clears every choice.
 
+²¹ Features 3.2–3.4 (`DocumentController`, `DocumentCheckController`, `OcrThresholdController`): the reading of a certificate or diploma (`GET /documents/{id}/extraction`) and the document check of an award (`GET /awards/{id}/document-check`) follow the award read rule of note 5 (`award:read:own`, 404 otherwise). Marking misread fields (`PUT /documents/{id}/field-flags`) is gated on `award:read:own`, and the service then applies the reviewer rule of note 10 to the award's open request: 403 for a reader who may not decide it, 409 `request-closed` or `request-claimed`. The bound shown in the batch dialog (`GET /ocr/thresholds/bound`) needs `award:approve:level1`; the threshold in force with its tested values (`GET /ocr/thresholds`) needs `system:configure`. No new permission.
+
+
 | Permission / Role | Employee | Faculty Secretary | Dean | Rector's Secretary | Rector | System Ops | GDPR Officer | InfoSec Team | Dev Team |
 |-------------------|:--------:|:----------------:|:----:|:-----------------:|:------:|:----------:|:------------:|:------------:|:--------:|
 | **Approval Workflow** |
@@ -83,6 +87,7 @@ This matrix defines granular permissions for each role within the Award Monitori
 | Decide at a Level (Own or Lower)¹¹ | ❌ | Own level | Own or lower | Own or lower | Own or lower | ❌ | ❌ | ❌ | ❌ |
 | Decide Several Requests at Once¹³ | ❌ | Own level | Own or lower | Own or lower | Own or lower | ❌ | ❌ | ❌ | ❌ |
 | Correct a Pending Award¹⁵ | ❌ | Own level | Own or lower | Own or lower | Own or lower | ❌ | ❌ | ❌ | ❌ |
+| Mark Misread Fields, See the Batch Error Bound²¹ | ❌ | Own level | Own or lower | Own or lower | Own or lower | ❌ | ❌ | ❌ | ❌ |
 | Read the Faculty Review Period¹⁴ | ❌ | Own faculty | Own faculty | ❌ | ❌ | ✓ | ❌ | ❌ | ❌ |
 | Set the Faculty Review Period¹⁴ | ❌ | ❌ | Own faculty | ❌ | ❌ | ✓ | ❌ | ❌ | ❌ |
 | Final Approval of National and International Awards | ❌ | ❌ | ❌ | ✓ | ✓ | ❌ | ❌ | ❌ | ❌ |
@@ -141,6 +146,7 @@ No level requires the rector. The review period of each level is counted in work
 | **System Operations** |
 | View System Health | ❌ | ❌ | ❌ | ❌ | ❌ | ✓ | ❌ | ✓ | ✓ |
 | Monitor Performance | ❌ | ❌ | ❌ | ❌ | ❌ | ✓ | ❌ | ❌ | ✓ |
+| View the Document Check Threshold²¹ | ❌ | ❌ | ❌ | ❌ | ❌ | ✓ | ❌ | ❌ | ❌ |
 | System Maintenance | ❌ | ❌ | ❌ | ❌ | ❌ | ✓ | ❌ | ❌ | ✓ |
 | Database Administration | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✓ |
 | Backup Management | ❌ | ❌ | ❌ | ❌ | ❌ | ✓ | ❌ | ❌ | ✓ |

@@ -1,6 +1,6 @@
 # ADR-022: Modular Monolith and Multi-University Deployment
 
-**Status**: Accepted (2026-10-15; steps 1 and 2 done, steps 3 and 4 wait for their trigger)  
+**Status**: Accepted (2026-10-15; steps 1 and 2 done; step 3 done 2026-11-30 with the OCR engine, ADR-025; step 4 waits for its trigger)  
 **Date**: 2026-10-05  
 **Author**: Stefan Kostyk  
 **Stakeholders**: Project Architect, Thesis Supervisor, IT departments of interested universities
@@ -25,7 +25,8 @@ documents also expect a later move to microservices (ADR-006, ADR-008, ADR-018) 
 ### Assumptions
 - A university has at most a few hundred concurrent users; one 8 GB server carries one university (ADR-021).
 - Fewer than ten universities in the foreseeable future.
-- Document parsing with OCR (Epic 3, deferred) is the first workload with a different runtime profile.
+- Document parsing with OCR (Epic 3, deferred) is the first workload with a different runtime profile (delivered
+  2026-11-30, see the addendum of that date).
 
 ---
 
@@ -239,6 +240,7 @@ when a module meets the extraction criteria below.**
 | 2026-10-18 | Stefan Kostyk | Retention policy contract in `common.retention` | Story 6.2.1 (SCRUM-91) |
 | 2026-10-18 | Stefan Kostyk | Named interfaces are whole packages (addendum) | Documentation sync, Epic 6 |
 | 2026-11-30 | Stefan Kostyk | Step 3 done: the OCR engine as the first extracted service (addendum, ADR-025) | Story 3.2.1 (SCRUM-205) |
+| 2026-12-05 | Stefan Kostyk | Status line: step 3 done | Documentation sync after Epic 3 |
 
 ---
 

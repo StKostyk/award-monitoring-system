@@ -34,6 +34,7 @@ node "AWS eu-central-1" <<cloud>> as region {
                     database "Redis 7 (пароль)\n64 МБ" <<database>> as redis
                     database "MinIO (SSE-S3)\n512 МБ" <<database>> as minio
                     component [ClamAV clamd\n+ freshclam\n2,9 ГБ] as clamav
+                    component [ocr\nTesseract 5, лише читання, без root\n768 МБ, 1 CPU, лише ocr-net] <<security>> as ocr
                     component [backup\ncron, pg_dump + age, rclone\n1,1 ГБ, з tmpfs 768 МБ] as backup
                 }
             }
@@ -52,7 +53,7 @@ node "GitHub" <<external>> as github {
 }
 
 node "Зовнішні сервіси" <<external>> as external {
-    component [SMTP-ретранслятор Brevo] as smtp
+    component [Gmail SMTP\n(пароль застосунку, з 2026-11-26)] as smtp
 }
 
 users --> eip : HTTPS (443)
@@ -63,6 +64,7 @@ app --> postgres : JDBC (5432)
 app --> redis : RESP (6379)
 app --> minio : S3 API (9000)
 app --> clamav : INSTREAM (3310)
+app --> ocr : POST /v1/read (8090, внутрішня ocr-net)
 app --> smtp : SMTP + STARTTLS (587)
 postgres --> ebs
 minio --> ebs

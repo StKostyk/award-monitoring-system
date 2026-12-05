@@ -222,6 +222,8 @@ This document contains detailed user stories for the Award Monitoring & Tracking
 - [ ] Documentation updated (technical guide, AI model documentation)
 - [ ] Stakeholder acceptance obtained from Anastasia persona
 
+**As built (2026-12-05, Features 3.2 and 3.4)**: Tesseract 5 in an isolated container on the university's server instead of a cloud AI service (ADR-025); the form suggests title, issuer and date of certificates and diplomas with a calibrated probability per field (ADR-026). Measured: two-page PDFs read in 4.1 s at p95, field share 76 % on the synthetic bench, field model AUC 0.946 on the real set (`docs/ml/MODEL_REPORT.md`). Not built: reading of handwriting.
+
 ---
 
 ### US-007: Document Confidence Scoring and Review
@@ -255,6 +257,8 @@ This document contains detailed user stories for the Award Monitoring & Tracking
 - [ ] Feedback mechanism implemented for AI improvement
 - [ ] Documentation updated (reviewer guide, AI accuracy guide)
 - [ ] Stakeholder acceptance obtained from Alina persona
+
+**As built (2026-12-05, Features 3.3 and 3.4)**: the review queue shows a document check per award (`MATCHES`, `CHECK`, `PENDING`) with a filter and an order, the review pane compares read and submitted values with their probability, reviewers mark misread fields (the labels of the model), matching awards can be approved in one batch, and the threshold is chosen nightly with an error bound of 2 % at 90 % confidence. Issuer corrections of owners are learned as aliases (the feedback mechanism).
 
 ---
 

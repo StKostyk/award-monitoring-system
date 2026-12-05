@@ -1,7 +1,7 @@
 # Epic 3: Document Processing & Parsing — Status
 
 > **Started**: 2026-10-02
-> **Done**: —
+> **Done**: 2026-12-05 (Features 3.0 to 3.4; documentation synced the same day)
 > **Author**: Stefan Kostyk
 > **Jira epic**: SCRUM-34
 > **Roadmap**: [DEVELOPMENT_ROADMAP.md § Epic 3](../../DEVELOPMENT_ROADMAP.md#epic-3-document-processing--parsing)
@@ -20,9 +20,11 @@
 
 Epic kickoff 2026-10-02. Story 3.0.1 (production configuration, ADR-021) is done. Feature 3.1 (stories 3.1.1–3.1.5) is merged and validated; the documentation was synced with the code on 2026-10-05.
 
-OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Feature 3.3 is done (2026-12-03): deskew and contrast in the engine, the extraction rules, the document check in the review queue and pane with reviewer marks, and bulk approval of matching awards. Feature 3.4 is done (2026-12-05): reading features, the labelled set, the field model with a calibrated probability, the threshold with an error guarantee, probabilistic duplicates and kind words from the image; the scenario review findings were fixed in 3.4.11 and the manual run's one failure (step 4) in 3.4.12. The epic closes after the manual run of PRD §9 on 2026-10-11.
+OCR returned 2026-11-30 after Epic 9: Feature 3.2 (SCRUM-205 to SCRUM-211) is done; the benchmark is a go for text accuracy and speed and a no-go for the field share (AC-3.5). Feature 3.3 is done (2026-12-03): deskew and contrast in the engine, the extraction rules, the document check in the review queue and pane with reviewer marks, and bulk approval of matching awards. Feature 3.4 is done (2026-12-05): reading features, the labelled set, the field model with a calibrated probability, the threshold with an error guarantee, probabilistic duplicates and kind words from the image; the scenario review findings were fixed in 3.4.11 and the manual run's one failure (step 4) in 3.4.12. The documentation was synced with the code again on 2026-12-05 (OCR features, PR `docs/sync-epic-03-ocr`).
 
 ## Scope
+
+Addendum 2026-12-05: the paragraphs below are the scope of the first delivery (2026-10). OCR, field extraction and confidence scoring were delivered later by Features 3.2 to 3.4 (106 points): reading in an isolated Tesseract container (ADR-025), suggestions in the form, the document check in the review queue, reviewer marks, bulk approval of matching awards, a calibrated field model with a threshold chosen under an error bound, a probabilistic duplicate check and the kind word from the image (ADR-026). Since V056 a certificate or diploma is uploaded `PENDING` and read; other documents, and those uploaded earlier, are `SKIPPED`.
 
 Epic 3 in this delivery is upload only: an award owner attaches the scanned certificate and supporting files to an award, readers of the award download them, the files live in S3-compatible object storage (MinIO in every environment, ADR-021) and only metadata is kept in `documents`. OCR, field extraction and confidence scoring (Features 3.2 and 3.3, US-006 and US-007, 29 points) are deferred until Epics 4, 7, 6, 5 and 8 are delivered; uploaded documents keep `processing_status = 'PENDING'` so a later parser can pick them up without a migration of existing rows.
 
@@ -100,6 +102,7 @@ Total: 34 points, sprints 3–4.
 | 2026-10-05 | Documentation sync: diagrams, Postman, ADR addenda and Ukrainian copies follow the shipped code; no code drift needed a fix story | Thesis-cited documents must describe what was built | `docs/sync-epic-03` |
 | 2026-12-05 | Feature 3.4 validated: CI on `develop` is the full suite (decision of 2026-12-04); scenario review findings 1 (threshold run with the model off stores λ̂ = 1), 4 (NFD titles and issuers in the duplicate check) and 5 (missing issuer level differs between SQL and the study) go to one fix story; finding 2 (threshold and marks not tied to a model version) waits for a design decision | Bugs inside the feature are fixed before the manual run; the version question changes the schema | `docs/3.4-verified` |
 | 2026-12-05 | Feature 3.4 done, passed with notes: manual run of §10 23 pass, step 4 failed and passed again after 3.4.12 (SCRUM-231); D2 (two backend instances) gets a concurrency test of the advisory locks in 3.4.13 (SCRUM-232) | Every AC has a test and every step of §10 a result; the existing test runs the job twice in sequence only, two transactions at once stand in for two instances because the lock lives in the database | `docs/3.4-done` |
+| 2026-12-05 | Documentation sync for Features 3.2 to 3.4: data dictionary, ERD, data architecture, OpenAPI, Postman, RBAC matrix, ADR-021, ADR-022, ADR-025 addenda, ADR-025 and ADR-026 added to the thesis-cited list with Ukrainian copies, threat model, privacy documents, diagrams and Ukrainian copies follow the shipped code; reading without a consent type recorded as deliberate (PRIVACY_BY_DESIGN §4.2 addendum); no code drift needed a fix story | Thesis-cited documents must describe what was built | `docs/sync-epic-03-ocr` |
 
 ## Documentation deviations to resolve
 
@@ -109,7 +112,7 @@ Each item is settled in the Feature 3.1 PRD (§7, deviations 1–8) and applied 
 2. `openapi.yml` `Document` has `type` (`CERTIFICATE`, `DIPLOMA`, `SUPPORTING_DOCUMENT`, `PHOTO`), `description` and `status` (`PENDING`, `VERIFIED`, `REJECTED`); `documents` has no type or description column and its `processing_status` has six other values. Applied in 3.1.1.
 3. Allowed formats: the dictionary and `ck_documents_file_type` allow PDF, JPG, JPEG, PNG, WEBP; `openapi.yml` and the document state machine name PDF, JPG, PNG; the download response lists no `image/webp`. Applied in 3.1.1.
 4. The roadmap cites `THREAT_MODEL.md T-12` for virus scanning; the threat model has no T-numbered threats and no upload threat. A file-upload scenario (STRIDE: tampering, DoS, malicious content) is added to the threat model with 3.1.1. Applied in 3.1.1.
-5. The document state machine uses `UPLOADING`, `UPLOADED`, `PROCESSED` and an 80 % threshold; the dictionary uses `processing_status` values and 0.7. Upload uses the dictionary values; the diagram is redrawn when OCR is planned. Applied in 3.1.1.
+5. The document state machine uses `UPLOADING`, `UPLOADED`, `PROCESSED` and an 80 % threshold; the dictionary uses `processing_status` values and 0.7. Upload uses the dictionary values; the diagram is redrawn when OCR is planned. Applied in 3.1.1; the diagram was redrawn from `DocumentProcessingStatus` in the documentation sync of 2026-12-05.
 6. `documents.storage_url` holds a pre-signed URL; downloads go through the API so every read is authorised and audited, and the column stays empty. Applied in 3.1.1.
 7. The roadmap cites ADR-020 for the storage backend; ADR-021 supersedes it for the defense (MinIO in Compose). Applied in 3.1.1.
 
@@ -146,9 +149,13 @@ Each item is settled in the Feature 3.1 PRD (§7, deviations 1–8) and applied 
 
 ## Risks
 
-1. Malware scanning with ClamAV adds a container of about 1 GB of memory; on a small demo server this competes with Elasticsearch (Epic 5). The PRD weighs ClamAV against content-type sniffing alone.
-2. Without OCR, the US-003 target "under 5 minutes on a phone" still depends on manual entry; the camera capture of 3.1.2 shortens it only by the attachment step.
-3. Thesis claims on AI parsing (BRD success metric ≥ 90 % confidence on ≥ 70 % of documents) stay unproven until Features 3.2 and 3.3 are delivered; the thesis text must describe them as planned.
+Risks of 2026-10-02 (kept for the record): 1. ClamAV memory on a small server; 2. the US-003 phone target without OCR; 3. AI parsing claims unproven until 3.2 and 3.3.
+
+Current risks (2026-12-05):
+
+1. Memory: ClamAV (2.9 GB limit) and the OCR engine (768 MB) together with the rest of the stack fill about 6.8 GB of the 8 GB demo instance (ADR-021 addendum 2026-12-05); Elasticsearch was not deployed (ADR-007).
+2. Small real set: the field model, the shipped threshold counts and the kind classifier rest on 206 real documents of 8 persons, two of them holding 81 % of the rows (`docs/ml/MODEL_REPORT.md`); the threshold guarantee holds only for documents like the marked ones, so the shipped counts are replaced by reviewer marks once 200 documents are marked.
+3. Open findings: the reading is not audited (downloads are); the threshold and the marks are not tied to a model version (design question of 3.4); concurrent marks and a badge on a document still being read (PRD 3.3 §Validation).
 
 ## Quick links
 

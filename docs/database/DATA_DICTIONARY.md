@@ -2,10 +2,10 @@
 ## Award Monitoring & Tracking System
 
 > **Phase 9 Deliverable**: Data Architecture & Database Design  
-> **Document Version**: 1.1  
-> **Last Updated**: October 2026  
+> **Document Version**: 1.2  
+> **Last Updated**: December 2026  
 > **Author**: Stefan Kostyk  
-> **Total Entities**: 17, plus 3 authorization-server tables  
+> **Total Entities**: 26, plus 3 authorization-server tables  
 > **Classification**: Internal
 
 ---
@@ -388,7 +388,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 - `ck_awards_date` - recreated as `award_date <= (now() AT TIME ZONE 'Europe/Kyiv')::date`; the V005 version compared with the session date (UTC) and refused awards dated today between 00:00 and 03:00 Kyiv time
 - `fk_awards_organizations` - `organization_id` → `organizations(org_id)`
 
-**Submission** (`POST /awards/{id}/submit`): under a row lock on the draft, `status` becomes `PENDING`, `impact_score` the level base score, `organization_id` the owner's current department, one `award_requests` row is created (`SUBMITTED`, `FACULTY_SECRETARY`) and an `AWARD_SUBMITTED` row is written to `audit_logs` (`entity_type = 'awards'`, `entity_id` = the award). A draft with a possible duplicate (another award of the same block, owner or recipient unit, with a `pg_trgm` similarity of at least 0.3 on the lower-cased `title` or `title_uk` a title similarity of at least 0.5 and a duplicate probability of at least `app.duplicates.probability`, 0.5, by the model of `duplicate_model_fits`, §2.8) is submitted only when the owner confirms it; the audit row then carries `duplicateAcknowledged: true`. A returned or withdrawn draft keeps its `award_requests` row: the submission locks it before the draft and reuses it (`SUBMITTED` at the returning level after a return, at the start level after a withdrawal; reviewer cleared, new `submitted_at` and `deadline`), so its `review_decisions` stay on the timeline; the audit row carries `resubmittedFrom`. Such a draft cannot be deleted (409 `award-has-request`).
+**Submission** (`POST /awards/{id}/submit`): under a row lock on the draft, `status` becomes `PENDING`, `impact_score` the level base score, `organization_id` the owner's current department, one `award_requests` row is created (`SUBMITTED`, `FACULTY_SECRETARY`) and an `AWARD_SUBMITTED` row is written to `audit_logs` (`entity_type = 'awards'`, `entity_id` = the award). A draft with a possible duplicate (another award of the same block, owner or recipient unit, with a `pg_trgm` similarity of at least 0.3 on the lower-cased `title` or `title_uk` as candidates, then a title similarity of at least 0.5 and a duplicate probability of at least `app.duplicates.probability`, 0.5, by the model of `duplicate_model_fits`, §2.8) is submitted only when the owner confirms it; the audit row then carries `duplicateAcknowledged: true`. A returned or withdrawn draft keeps its `award_requests` row: the submission locks it before the draft and reuses it (`SUBMITTED` at the returning level after a return, at the start level after a withdrawal; reviewer cleared, new `submitted_at` and `deadline`), so its `review_decisions` stay on the timeline; the audit row carries `resubmittedFrom`. Such a draft cannot be deleted (409 `award-has-request`).
 
 **Document check** (V059, 3.3.3): computed in the application, never while the award is a draft: at submission and resubmission, after a reviewer correction, when a reading of one of its documents finishes while the award is `PENDING`, and once at start for pending awards with a certificate or diploma and no check. Per field (`title_uk`, `awarding_organization`, `award_date`) the best reading of the certificates and diplomas is `MATCH` when equal after NFC, case, quotes, apostrophes, dashes and spaces (an issuer alias counts as equal) and read at or above `app.ocr.threshold`, `LOW` when equal below it, `DIFFERS` or `NOT_FOUND`. The award is `MATCHES` when all three match, `PENDING` while a certificate or diploma is `PENDING` or `PROCESSING`, `CHECK` otherwise (also when every one `FAILED`). Written with a plain `UPDATE` that leaves `version` unchanged and only when the value changes; the `awards` audit trigger records it.
 
@@ -410,6 +410,7 @@ This Data Dictionary provides comprehensive documentation for all database entit
 - `idx_awards_search` - Full-text GIN on `search_vector` (V047; replaces V005's `ftidx_awards_title` and `ftidx_awards_title_uk`, dropped)
 - `trgm_awards_search` - Trigram GIN on `search_text` (V047)
 - `trgm_awards_title` - Trigram GIN on `title` (V012)
+- `idx_awards_title_lower_trgm`, `idx_awards_title_uk_lower_trgm` - Trigram GIN on `lower(title)` and `lower(title_uk)`, the candidate prefilter of the duplicate check (similarity at least 0.3, V063)
 - `ix_awards_document_check` - B-tree on `(document_check, document_confidence)` for the reviewer queue's check filter and order (V059)
 - `ux_awards_creation_key` - Partial unique B-tree on `(user_id, creation_key)` where `creation_key IS NOT NULL` (V049): two creations of one owner under one key store one draft, also when they arrive at once
 
@@ -922,7 +923,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 | `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | Log entry timestamp |
 
 **Action Types** (common values):
-- `INSERT`, `UPDATE`, `DELETE` - row changes written by the audit triggers (`entity_type` = table name); since V022 the snapshots of `users` rows leave out `password_hash` (rows written earlier keep it)
+- `INSERT`, `UPDATE`, `DELETE` - row changes written by the audit triggers (`entity_type` = table name); since V022 the snapshots of `users` rows leave out `password_hash` (rows written earlier keep it), and since V056 those of `documents` rows leave out `parsed_metadata` (the recognised text)
 - `PROFILE_UPDATED`, `EMAIL_CHANGE_REQUESTED`, `EMAIL_CHANGED` - the user's own account changes written by the application (`entity_type` = `USER`, `entity_id` = the user); a name change stores the old and new values of the changed fields only in `old_values`/`new_values` with their names in `changed_fields`; the address events carry the requested address, or the old and new address
 - `LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `LOGOUT`, `EMAIL_VERIFIED`, `PASSWORD_RESET_REQUESTED`, `PASSWORD_RESET` - authentication events written by the application (`entity_type` = `AUTHENTICATION`, `entity_id` = user id, facts such as the failure reason in `new_values`)
 - `REGISTRATION_REPLACED`, `ACCOUNT_CLAIMED` - a registration took over an abandoned `PENDING` row, or the row of a person added without an account (`new_values` = `organizationId`, plus `claim: true` for a claim), and the verification of a claimed account (`new_values` = `awards`, the awards waiting for the person); `entity_type` = `AUTHENTICATION`, `entity_id` = the account
