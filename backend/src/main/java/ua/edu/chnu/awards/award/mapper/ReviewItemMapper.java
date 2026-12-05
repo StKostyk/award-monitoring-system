@@ -77,7 +77,6 @@ public class ReviewItemMapper {
             AwardMapper.organizationRef(award.getOrganization()), AwardMapper.categoryRef(award.getCategory()),
             request.getCurrentLevel(), request.getStatus(), UserRef.of(request.getCurrentReviewer()),
             request.getSubmittedAt(), timeline.deadline(), timeline.overdue(), request.getOverdueNoticedAt(),
-            documentCount,
-            UserRef.of(delegator), null, null);
+            documentCount, award.getDocumentCheck(), award.getDocumentConfidence(), UserRef.of(delegator), null, null);
     }
 }

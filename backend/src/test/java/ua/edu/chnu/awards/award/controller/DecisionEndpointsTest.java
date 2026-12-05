@@ -44,7 +44,7 @@ class DecisionEndpointsTest extends AbstractAwardEndpointsTest {
     void ac2_1_aDecisionAnswersTheOutcome() throws Exception {
         when(decisions.decide(5L, new ReviewDecisionRequest(ReviewDecisionRequest.Decision.APPROVE, 3L, null, true)))
             .thenReturn(new DecisionOutcome(5L, AwardStatus.APPROVED, RequestStatus.APPROVED,
-                ApprovalLevel.FACULTY_SECRETARY, 4L));
+                ApprovalLevel.FACULTY_SECRETARY, 4L, null));
 
         mockMvc.perform(post(DECISIONS).with(secretary()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"decision\":\"APPROVE\",\"requestVersion\":3,\"verified\":true}"))

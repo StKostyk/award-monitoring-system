@@ -838,7 +838,8 @@ paths:
         '409':
           description: >
             `urn:awards:problem:award-stale`, `award-not-editable`, or `award-possible-duplicate` listing the
-            similar own awards in `matches` when the submission was not acknowledged; nothing is changed
+            possible duplicates in `matches`, each with its `matchProbability`, when the submission was not
+            acknowledged; nothing is changed
           content:
             application/problem+json:
               schema:
@@ -1063,8 +1064,8 @@ paths:
         role, own or delegated, whose approval level is the request's level or above and whose scope covers the
         award's organisation; awards the caller owns or submitted, and awards of the delegator for a delegated
         role, are left out. Without `level` the queue holds the levels of the caller's roles; with `level` any
-        level up to the caller's highest. Ordered by deadline (so overdue first), then request id
-        (`award:approve:level1`, 4.1.1).
+        level up to the caller's highest. Ordered by deadline (so overdue first), then request id, unless
+        `order=check` (`award:approve:level1`, 4.1.1).
       security:
         - bearerAuth: []
       operationId: listReviews
@@ -1098,6 +1099,22 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: check
+          in: query
+          schema:
+            type: string
+            enum: [MATCHES, CHECK, PENDING, NONE]
+          description: >
+            The award's document check; `NONE` for awards without a certificate or diploma
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [deadline, check]
+            default: deadline
+          description: >
+            `check` puts `CHECK` first by `documentConfidence` ascending, then `PENDING`, none and
+            `MATCHES`, each by deadline
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
       responses:
@@ -1110,7 +1127,7 @@ paths:
         '400':
           description: >
             `urn:awards:problem:invalid-parameter` naming `assigned`, `level` (unknown or above the caller's
-            roles) or `organizationId` (outside the caller's scopes)
+            roles), `organizationId` (outside the caller's scopes), `check` or `order` (unknown value)
           content:
             application/problem+json:
               schema:
@@ -1127,7 +1144,7 @@ paths:
       description: >
         Runs the single decision of `POST /awards/{id}/decisions` for every item, each in its own transaction, so a
         failed item never undoes the others. The answer holds one result per item in the order sent: `DONE` with
-        the award's `status` and `level`, or `FAILED` with the problem type slug of that item (`request-claimed`,
+        the award's `status`, `level` and `documentCheck` as found when deciding, or `FAILED` with the problem type slug of that item (`request-claimed`,
         `request-stale`, `request-closed`, `no-higher-level`, `escalation-not-upward`, `validation-failed`,
         `not-found`, or `try-again` when
         the database refused the item, e.g. a lock timeout) and a `detail`.
@@ -1432,7 +1449,10 @@ paths:
         way (comment optional; 409 `no-higher-level` at the rector, 409 `escalation-not-upward` when the caller
         already reviews at the next level, e.g. a dean on a secretary-level request). `RETURN` gives the award back as a draft
         (request `RETURNED`, no reviewer, no deadline); `REJECT` ends it (`rejectionReason`); both need a comment.
-        `verified: true` on an approval sets the award's verification badge and needs at least one document. A
+        `verified: true` needs at least one document; on an approval that completes the award it sets the award's
+        verification badge, the award's read certificates and diplomas (`COMPLETED`, `MANUAL_REVIEW`) become
+        `VERIFIED` and every field the document check shows without a reviewer mark gets an unflagged
+        `ocr_field_reviews` row (3.3.4, 3.4.7); an approval that passes the request on ignores it. A
         decision on an unclaimed request claims it in the same transaction. Every decision writes a
         `review_decisions` row at the deciding level (with `delegator_id` under a delegated role), an award version
         `DECIDED` when the award's status changes, an audit row `REVIEW_DECISION`, and after the commit one e-mail
@@ -1769,6 +1789,172 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+
+  /documents/{id}/extraction:
+    get:
+      tags: [Documents]
+      summary: Read what OCR found in a document
+      description: >
+        The processing state and the fields read from a certificate
+        or diploma of an award the caller may read (same rule as the list). While `PENDING` or `PROCESSING` the
+        answer has the status and no fields; the recognised text is never returned (it is in the owner's export
+        only). The award form polls it after an upload (3.2.4) (`award:read:own`).
+      security:
+        - bearerAuth: []
+      operationId: getDocumentExtraction
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: Processing state and extracted fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentExtraction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: "`urn:awards:problem:document-not-found`: unknown, or its award is not readable by the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /awards/{id}/document-check:
+    get:
+      tags: [Documents]
+      summary: Compare an award with what its documents say
+      description: >
+        Per field (`titleUk`, `awardingOrganization`, `awardDate`) the award's value, the read value with its
+        confidence and threshold, and the result; the award's check and whether the recipient's surname appears in
+        a read document. A draft answers `check` null and no fields. The recognised text is never returned. Same
+        reader rule as the documents of the award (`award:read:own`, story 3.3.4).
+      security:
+        - bearerAuth: []
+      operationId: getDocumentCheck
+      parameters:
+        - $ref: '#/components/parameters/AwardIdParam'
+      responses:
+        '200':
+          description: The document check
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentCheck'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: "`urn:awards:problem:not-found`: unknown, or not readable by the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /documents/{id}/field-flags:
+    put:
+      tags: [Documents]
+      summary: Mark fields the reading got wrong
+      description: >
+        A reviewer who may decide the award's open request at its level names the fields of this document that
+        were read wrong; the set replaces the flagged marks on the document (one row per document and field, the
+        last reviewer kept; unflagged rows of a verified approval stay unless named). An empty list removes every
+        flag. A new reading of the document removes all its marks. The marks are the labels of the field model and the threshold guarantee (Feature 3.4). Answers 403
+        to a reader who may not review the award (`award:read:own`, story 3.3.4).
+      security:
+        - bearerAuth: []
+      operationId: updateDocumentFieldFlags
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FieldFlags'
+      responses:
+        '200':
+          description: The document's marks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldFlags'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: "`urn:awards:problem:document-not-found`: unknown, or its award is not readable by the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: >
+            `urn:awards:problem:request-closed`: no request of the award is open at the caller's level;
+            `urn:awards:problem:request-claimed`: a colleague holds the request, with the holder in `reviewer`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: >
+            `validation-failed` with `fields` `required` (no body, or no `fields`) or `not-read` (a field this
+            document did not read, also an unknown field name)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /ocr/thresholds:
+    get:
+      tags: [Documents]
+      summary: Document check threshold with its error guarantee
+      description: >
+        The latest threshold the nightly job chose by Learn-then-Test: the share of checked awards that are
+        `MATCHES` and have a wrong field is at most `epsilon` with probability at least 1 − `delta`, computed from reviewer
+        marks (`MARKS`) or the counts shipped with the model (`SHIPPED`); the curve lists every tested threshold
+        (`system:configure`, so `SYSTEM_ADMIN` only; story 3.4.5). Before the first run of the job it answers the
+        computation over the shipped counts with `computedAt` null.
+      security:
+        - bearerAuth: []
+      operationId: getOcrThreshold
+      responses:
+        '200':
+          description: The threshold in force
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrRiskThreshold'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /ocr/thresholds/bound:
+    get:
+      tags: [Documents]
+      summary: Error bound shown before approving matching awards together
+      description: >
+        The bound of the threshold in force as the batch decision dialog shows it: at most `epsilon` of the checked
+        awards are `MATCHES` and have a wrong field, with probability 1 − `delta`; `guaranteed` is false while the
+        field model is off or no threshold below 1 passed, and the dialog then shows no bound (`award:approve:level1`,
+        story 3.4.5).
+      security:
+        - bearerAuth: []
+      operationId: getOcrRiskBound
+      responses:
+        '200':
+          description: The bound in force
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrRiskBound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /documents/{id}/sharing:
     put:
@@ -3067,6 +3253,46 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Analytics]
+      summary: Change the caller's colour scheme or some dashboard layouts
+      description: >
+        Changes only what the body names, in one statement, and keeps the rest (9.4.9): a `colorScheme` replaces
+        the stored scheme, a dashboard key with a layout replaces that dashboard's layout, a dashboard key with
+        `null` restores its default; a missing `colorScheme` or dashboard stays as stored (`SYSTEM` and the defaults
+        for a person without a saved choice). The app saves this way, so a scheme picked on a page loaded before
+        another device saved a layout keeps that layout. Not audited. Validation and 400 as for `PUT`.
+      security:
+        - bearerAuth: []
+      operationId: changeDashboardPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardPreferencesChange'
+            example:
+              layouts:
+                HALL_OF_FAME: null
+                MY_AWARDS:
+                  order: [RANK, KPI]
+                  hidden: []
+      responses:
+        '200':
+          description: The whole stored choice after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardPreferences'
+        '400':
+          description: >-
+            `urn:awards:problem:invalid-parameter`; `parameter` as for `PUT`
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /users/me/onboarding:
     get:
@@ -3809,8 +4035,8 @@ paths:
         Approved awards (personal and unit) of the whole university whose award year lies in `from`..`to` (Kyiv
         calendar years, defaults as for `/analytics/units/{id}`), compared with the previous period of the same
         length: totals, counts by year, the faculties and colleges with a university-level row, by category, by
-        level and by awarding organisation, rising and falling categories and sources, a least-squares projection
-        over the complete years and rule-based highlights. Nobody is named. Aggregates share the `unit-analytics`
+        level and by awarding organisation, rising and falling categories and sources, a forecast with a 90 % interval
+        over the complete years and statistical highlights. Nobody is named. Aggregates share the `unit-analytics`
         cache. Needs `analytics:read:university` (5.3.1).
       security:
         - bearerAuth: []
@@ -4018,6 +4244,10 @@ paths:
   /actuator/health:
     get:
       summary: Health check
+      description: >
+        Overall status only for anonymous callers (`show-details: when_authorized`). Components include `ocr`,
+        `DEGRADED` while the OCR engine is unreachable (ranked below `UP`, so the overall status stays `UP` and
+        uploads keep working, ADR-025), and `fieldModel` for the field model file (3.4.4).
       operationId: healthCheck
       responses:
         '200':
@@ -4437,14 +4667,15 @@ components:
 
     PersonalDataExport:
       type: object
-      description: GDPR Article 20 export, format version 1.9; every section is present, possibly empty
+      description: GDPR Article 20 export, format version 1.11; every section is present, possibly empty
       required: [export_metadata, personal_data, roles, delegations, awards, award_versions, documents,
                  review_decisions, decisions_made, consent_history, legal_holds, erasure_requests, devices, activity_log,
-                 notifications, notification_preferences, dashboard_preferences]
+                 notifications, notification_preferences, dashboard_preferences, ocr_alias_votes,
+                 ocr_field_reviews]
       properties:
         export_metadata:
           type: object
-          description: '`export_date` (instant), `user_id`, `format_version` (`1.9`), `gdpr_article`'
+          description: '`export_date` (instant), `user_id`, `format_version` (`1.11`), `gdpr_article`'
         personal_data:
           type: object
           description: |
@@ -4484,7 +4715,11 @@ components:
           type: array
           description: |
             Metadata of the documents of those awards: `document_id`, `award_id`, `file_name`, `file_type`,
-            `mime_type`, `file_size`, `uploaded_at`, `api_path`
+            `mime_type`, `file_size`, `uploaded_at`, `api_path`, `shown_to_colleagues`, and since 1.10
+            `processing_status`, `processed_at` and `parsed_metadata` (engine, source, attempts, pages, time,
+            recognised text, extracted fields with their reading `features` since 3.4.1, and `outcome` once the
+            award was submitted: `ACCEPTED`, `CORRECTED` or `CLEARED` per suggested field; null for a document
+            never read)
           items:
             type: object
         review_decisions:
@@ -4554,6 +4789,22 @@ components:
             `layouts` (as stored, `{}` when never saved), `onboarding` (since 1.9, 9.7.9: the stored
             getting-started progress `{"done": [...], "dismissed": bool, "tourSeen": bool}` as stored, `{}` when never
             saved), `updated_at` (null when never saved). Format 1.7 carried `hidden_widgets` instead
+        ocr_alias_votes:
+          type: array
+          description: |
+            Since 1.10 (3.2.5): the person's corrections of recognised awarding organisations, used for later
+            readings, newest first: `field` (`AWARDING_ORGANIZATION`), `recognised` (the suggestion as read,
+            normalised), `value` (the submitted name), `created_at`
+          items:
+            type: object
+        ocr_field_reviews:
+          type: array
+          description: |
+            Since 1.11 (3.3.4): the marks the person left as a reviewer on read certificate fields, newest first,
+            without the document or its content: `field`, `flagged` (false when confirmed by a verified approval),
+            `reviewed_at`
+          items:
+            type: object
 
     EmailChangeConfirmRequest:
       type: object
@@ -5150,9 +5401,10 @@ components:
           type: array
           description: >
             Hints that do not block saving, computed for the owner's drafts only (empty for a submitted award):
-            `RECENT_DATE` when the award date lies within the last 30 days, `POSSIBLE_DUPLICATE` when another
-            personal award of the owner (for a unit award: another award of the same unit) has the same date and a
-            title similarity of at least 0.6
+            `RECENT_DATE` when the award date lies within the last 30 days, `POSSIBLE_DUPLICATE` when the duplicate
+            model (story 3.4.6) gives another personal award of the owner (for a unit award: another award of the
+            same unit) a title similarity of at least 0.5 and a duplicate probability of at least
+            `app.duplicates.probability` (0.5)
           items:
             $ref: '#/components/schemas/AwardWarning'
         visibility:
@@ -5396,8 +5648,16 @@ components:
 
     DuplicateMatch:
       type: object
-      description: An award of the same owner with the same award date and a similar title
+      description: >
+        An award of the same block (owner or recipient unit) that the duplicate model rates a possible duplicate
+        (story 3.4.6): a candidate (title similarity of at least 0.3) with a title similarity of at least 0.5 whose
+        Fellegi-Sunter probability reaches `app.duplicates.probability`; the same award date is not required
       properties:
+        matchProbability:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Fellegi-Sunter probability that both awards are the same, rounded to three digits
         id:
           type: integer
           format: int64
@@ -5850,6 +6110,31 @@ components:
         layouts:
           $ref: '#/components/schemas/DashboardLayouts'
 
+    DashboardPreferencesChange:
+      type: object
+      description: >
+        A change of the scheme or of some dashboards (9.4.9); a property left out keeps its stored value
+      properties:
+        colorScheme:
+          $ref: '#/components/schemas/ColorScheme'
+        layouts:
+          type: object
+          description: A layout replaces the stored layout of its dashboard; `null` restores the default
+          additionalProperties: false
+          properties:
+            MY_AWARDS:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
+            HALL_OF_FAME:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
+            COMMAND_CENTRE:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
+
     ColorScheme:
       type: string
       description: The colour scheme stored on the account; `SYSTEM` follows the device (9.4.1)
@@ -6002,6 +6287,12 @@ components:
           type: integer
         perHundredMembers:
           type: [number, 'null']
+        estimatedPerHundred:
+          type: [number, 'null']
+          description: >
+            Empirical-Bayes posterior mean of the rate per 100 members, one decimal (gamma-Poisson model, prior by the
+            method of moments over the child rows with members); orders the ranking; null without members and for
+            the faculty level (5.3.4)
         verified:
           type: integer
         byYear:
@@ -6050,11 +6341,15 @@ components:
     UnitHighlight:
       type: object
       description: >
-        `NO_AWARDS`: no counted award; `DECLINE`: previous at least 4 and current at most half of it; `GROWTH`:
-        previous at least 4 and current at least 1.5 times it; `BELOW_AVERAGE`: awards per member under half of the
-        faculty's, for departments with at least the minimum group of members; `ABOVE_AVERAGE` (university only,
-        planned for 5.3.1): awards per member at least 1.5 times the university's, for faculties and colleges with at
-        least the minimum group of members
+        `NO_AWARDS`: no counted award; `GROWTH` / `DECLINE`: the exact conditional test of the two periods
+        (binomial, two-sided, theta0 = the period's share of the elapsed time of both, 1/2 for a past period; the
+        current year counts up to today) rejects after the Benjamini-Hochberg procedure at q = 0.10 across the
+        units of the level and the raw counts move the same way as the rate;
+        `BELOW_AVERAGE`: posterior probability of at least 0.9 that the unit's rate is below
+        0.75 of the level's (empirical-Bayes gamma-Poisson), for units with at least the minimum group of members;
+        `ABOVE_AVERAGE` (both levels): the count is beyond the upper 99.8 % funnel limit of the level, a
+        negative-binomial quantile with mean members x rate and variance phi x mean (Pearson dispersion floored at
+        1), for units with at least the minimum group of members (5.3.4)
       properties:
         type:
           type: string
@@ -6065,6 +6360,12 @@ components:
           type: integer
         previous:
           type: integer
+        pValue:
+          type: [number, 'null']
+          description: The p-value of a growth, a decline or above average; null otherwise
+        posterior:
+          type: [number, 'null']
+          description: The posterior probability of a rate below 0.75 of the level's, for below average; null otherwise
 
     UnitAnalytics:
       type: object
@@ -6244,8 +6545,10 @@ components:
     AnalyticsTrends:
       type: object
       description: >
-        Up to 5 rising and 5 falling entries each, among those with at least 3 counted awards over both periods;
-        rising by largest positive delta, falling by largest negative delta, ties by name (5.3.1)
+        Up to 5 rising and 5 falling entries each, among those with at least 3 counted awards over both periods
+        whose change the exact conditional test of `UnitHighlight` keeps after the Benjamini-Hochberg procedure at
+        q = 0.10 across the categories (and separately the awarding organisations); rising by largest positive
+        delta, falling by largest negative delta, ties by name (5.3.1, 5.3.4)
       properties:
         categories:
           type: object
@@ -6304,8 +6607,11 @@ components:
     TrendProjection:
       type: object
       description: >
-        Least-squares line over the yearly totals of the complete years of the period (years before the current Kyiv
-        year), at least 3; otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1)
+        Forecast of the yearly total from the complete years of the period (years before the current Kyiv year), at
+        least 4; the mean, drift and least-squares models are compared by rolling-origin one-step mean absolute
+        error and the best is extended by one year; the 90 % interval is the union of the forecast +- 1.645 x
+        max(RMSE of those errors, sqrt(forecast)) and the least-squares prediction interval (Student t, n - 2
+        degrees of freedom), clamped at 0. Otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1, 5.3.4)
       properties:
         status:
           type: string
@@ -6316,13 +6622,22 @@ components:
             - type: 'null'
         slope:
           type: [number, 'null']
-          description: Awards per year, one decimal
+          description: Awards per year of the chosen model, one decimal (0 for the mean)
         year:
           type: [integer, 'null']
           description: The year after `basis.to`
         estimate:
           type: [integer, 'null']
-          description: The line's value for `year`, rounded, never below 0
+          description: The forecast for `year`, rounded, never below 0
+        model:
+          type: [string, 'null']
+          enum: [MEAN, DRIFT, LINEAR, null]
+        lower:
+          type: [integer, 'null']
+          description: Lower end of the 90 % interval, rounded, never below 0
+        upper:
+          type: [integer, 'null']
+          description: Upper end of the 90 % interval, rounded
 
     ComplianceSummary:
       type: object
@@ -6468,6 +6783,16 @@ components:
         documentCount:
           type: integer
           format: int64
+        documentCheck:
+          description: The award's document check; null without a certificate or diploma
+          oneOf:
+            - $ref: '#/components/schemas/DocumentCheckStatus'
+            - type: 'null'
+        documentConfidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: The lowest confidence among the compared fields
         delegatedFrom:
           description: The delegator when only a delegation lets the caller review the request
           oneOf:
@@ -6485,6 +6810,149 @@ components:
             Whether the caller may escalate the request: false at the rector's level and when the caller already
             reviews at the next level; set on `GET /awards/{id}/reviewer`, null on queue pages and on `PUT`
             responses
+
+    DocumentCheckStatus:
+      type: string
+      enum: [MATCHES, CHECK, PENDING]
+      description: >
+        `MATCHES` all compared fields match at their thresholds; `CHECK` a field differs, is low or not found, or
+        every certificate failed; `PENDING` a certificate is still being read (3.3.3)
+
+    DocumentCheck:
+      type: object
+      required: [awardId, fields]
+      properties:
+        awardId:
+          type: integer
+          format: int64
+        check:
+          oneOf:
+            - $ref: '#/components/schemas/DocumentCheckStatus'
+            - type: 'null'
+        confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: >
+            Lowest `probability` among the compared fields (the lowest `confidence` while the field model is off);
+            null without a reading
+        recipientNamed:
+          type: [boolean, 'null']
+          description: The recipient's surname found in a read document; null without text; never part of `check`
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentCheckField'
+
+    DocumentCheckField:
+      type: object
+      required: [field, threshold, result, flagged]
+      properties:
+        field:
+          type: string
+          enum: [titleUk, awardingOrganization, awardDate]
+        awardValue:
+          type: [string, 'null']
+        readValue:
+          type: [string, 'null']
+        confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        probability:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: >
+            Calibrated probability that the read value is right (`field-model.json`; a reading stored without
+            features through the fallback calibration of its confidence); compared with the threshold instead of
+            `confidence` and stored with a reviewer's mark (story 3.4.4). Null when the field was not found or the
+            field model is off (`APP_OCR_MODEL_ENABLED=false` or a file that did not load); `confidence` is then
+            compared
+        threshold:
+          type: number
+          minimum: 0.5
+          maximum: 1
+          description: >
+            The threshold in force, the same for every field: with the field model on, the one the calibration job
+            chose with an error guarantee (`GET /ocr/thresholds`, story 3.4.5), so an award is `MATCHES` when its
+            lowest field probability reaches it; with the model off, the reading threshold (`app.ocr.threshold`, 0.7)
+        result:
+          type: string
+          enum: [MATCH, LOW, DIFFERS, NOT_FOUND]
+        documentId:
+          type: [integer, 'null']
+          format: int64
+          description: The document whose reading counts
+        flagged:
+          type: boolean
+          description: A reviewer marked this reading wrong
+
+    FieldFlags:
+      type: object
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            enum: [titleUk, descriptionUk, awardingOrganization, awardDate]
+
+    OcrRiskBound:
+      type: object
+      required: [guaranteed, epsilon, delta]
+      properties:
+        guaranteed:
+          type: boolean
+          description: True when the field model is on and a threshold below 1 is in force
+        epsilon:
+          type: number
+        delta:
+          type: number
+
+    OcrRiskThreshold:
+      type: object
+      required: [threshold, epsilon, delta, source, units, errors, curve]
+      properties:
+        threshold:
+          type: number
+          minimum: 0.5
+          maximum: 1
+          description: Lowest field probability an award needs for `MATCHES`; 1 when no threshold passed
+        epsilon:
+          type: number
+          description: Bound on the share of `MATCHES` awards with a wrong field
+        delta:
+          type: number
+          description: Allowed probability that the bound does not hold
+        source:
+          type: string
+          enum: [MARKS, SHIPPED]
+        units:
+          type: integer
+          description: Calibration documents (all of them; the bound is on the joint share)
+        errors:
+          type: integer
+          description: Documents at or above the threshold with a wrong field
+        computedAt:
+          type: [string, 'null']
+          format: date-time
+        curve:
+          type: array
+          items:
+            type: object
+            required: [threshold, units, errors, pValue]
+            properties:
+              threshold:
+                type: number
+              units:
+                type: integer
+              errors:
+                type: integer
+              pValue:
+                type: number
 
     ReturnedReviewItem:
       type: object
@@ -6905,6 +7373,11 @@ components:
         requestVersion:
           type: integer
           format: int64
+        documentCheck:
+          description: The award's document check when it was decided; null without a certificate or diploma (3.3.5)
+          oneOf:
+            - $ref: '#/components/schemas/DocumentCheckStatus'
+            - type: 'null'
 
     BatchDecision:
       type: object
@@ -6920,7 +7393,9 @@ components:
         verified:
           type: boolean
           default: false
-          description: On an approval, the reviewer checked the documents of every item
+          description: >
+            On an approval, the reviewer checked the documents of every item; each item's read certificates and
+            diplomas become `VERIFIED` as for a single decision (3.3.4)
         items:
           type: array
           minItems: 1
@@ -6958,6 +7433,11 @@ components:
           $ref: '#/components/schemas/AwardStatus'
         level:
           $ref: '#/components/schemas/ApprovalLevel'
+        documentCheck:
+          $ref: '#/components/schemas/DocumentCheckStatus'
+          description: >
+            The award's document check when a decided item was decided; absent without a certificate or diploma.
+            A client that differs from the check it listed tells the reviewer the check changed meanwhile (3.3.5)
 
     ReviewTemplate:
       type: object
@@ -6977,7 +7457,8 @@ components:
     # Document
     Document:
       type: object
-      required: [id, awardId, fileName, type, mimeType, size, uploadedAt, uploadedBy, shownToColleagues]
+      required: [id, awardId, fileName, type, mimeType, size, uploadedAt, uploadedBy, shownToColleagues,
+                 processing]
       properties:
         id:
           type: integer
@@ -7013,6 +7494,95 @@ components:
           description: >
             The owner's choice to show the document to signed-in colleagues while the approved personal award is
             shared (4.3.8); false by default and after the award returns to `PRIVATE`
+        processing:
+          $ref: '#/components/schemas/DocumentProcessing'
+
+    DocumentProcessing:
+      type: object
+      description: Where the reading of the document by the OCR engine stands (Feature 3.2)
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/DocumentProcessingStatus'
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    DocumentProcessingStatus:
+      type: string
+      enum: [PENDING, PROCESSING, COMPLETED, MANUAL_REVIEW, FAILED, SKIPPED, VERIFIED]
+      description: >
+        `PENDING` will be read, `PROCESSING` being read, `COMPLETED` every main field at confidence 0.7 or more,
+        `MANUAL_REVIEW` a main field below 0.7 or missing,
+        `FAILED` unreadable or the engine unavailable after
+        three attempts, `SKIPPED` not read (type other than `CERTIFICATE` or `DIPLOMA`, uploaded before 3.2, or
+        OCR switched off), `VERIFIED` checked by a reviewer (Feature 3.3)
+
+    DocumentExtraction:
+      type: object
+      description: The reading of a document without its text; a field is absent when it was not found
+      required: [documentId, status, fields]
+      properties:
+        documentId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/DocumentProcessingStatus'
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: >
+            The lowest confidence of `titleUk`, `awardingOrganization` and `awardDate` (0 when one is missing); null before the reading finished
+        source:
+          type: string
+          enum: [OCR, TEXT_LAYER]
+          nullable: true
+        fields:
+          $ref: '#/components/schemas/ExtractedFields'
+
+    ExtractedFields:
+      type: object
+      description: Each field is absent when it was not found or the document is not processed yet
+      properties:
+        titleUk:
+          $ref: '#/components/schemas/ExtractedField'
+        descriptionUk:
+          $ref: '#/components/schemas/ExtractedField'
+        awardingOrganization:
+          $ref: '#/components/schemas/ExtractedField'
+        awardDate:
+          $ref: '#/components/schemas/ExtractedField'
+
+    ExtractedField:
+      type: object
+      required: [value, confidence, needsReview]
+      properties:
+        value:
+          type: string
+          description: The suggested value; an ISO date (`YYYY-MM-DD`) for `awardDate`
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The confidence of the reading
+        probability:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: The calibrated probability that the value is right; null while the field model is off
+        needsReview:
+          type: boolean
+          description: >-
+            True when the probability (the confidence while the field model is off) is below the threshold in force,
+            the value the document check uses (`GET /ocr/thresholds`; 0.7 while the model is off)
 
     DocumentSharingUpdate:
       type: object
@@ -7105,7 +7675,7 @@ components:
                 type: string
         matches:
           type: array
-          description: The own awards the submitted one looks like (`award-possible-duplicate`)
+          description: The awards of the same block the submitted one may duplicate (`award-possible-duplicate`)
           items:
             $ref: '#/components/schemas/DuplicateMatch'
         currentVersion:

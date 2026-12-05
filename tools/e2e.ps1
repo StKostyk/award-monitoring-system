@@ -41,6 +41,12 @@
     How long the backend may take to report UP before the run stops. Default 3; 6 below 4 GB free memory,
     where the first start compiles and migrates slowly. An explicit value stays.
 
+.PARAMETER Compose
+    Runs only the specs that need the production build (boot-requests.spec.ts, pwa.spec.ts; the dev server has
+    no service worker and the gate and CI skip both): builds app and frontend from the working tree with
+    `docker compose build --pull=false`, starts them, waits until both are healthy and runs the two specs with
+    PLAYWRIGHT_BASE_URL=http://localhost and one worker. The stack stays up afterwards.
+
 .OUTPUTS
     build/e2e-summary.txt: result (PASS, FAIL, or INVALID when tests were skipped without test.skip/fixme, as
     after a machine sleep), counts and every failed test with its retry outcome; the JSON reports in
@@ -49,6 +55,7 @@
 .EXAMPLE
     .\tools\e2e.ps1
     .\tools\e2e.ps1 -Grep 'award history'
+    .\tools\e2e.ps1 -Compose
 #>
 [CmdletBinding()]
 param(
@@ -56,7 +63,8 @@ param(
     [int]$Workers = 2,
     [int]$TimeoutMinutes = 90,
     [int]$RetryLimit = 3,
-    [int]$StartMinutes = 3
+    [int]$StartMinutes = 3,
+    [switch]$Compose
 )
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -197,7 +205,11 @@ function Write-E2eSummary([object[]]$first, [object[]]$failed, [object[]]$retrie
     $span = (Get-Date) - $since
     $passed = @($first | Where-Object Status -eq 'passed').Count
     $skipped = @($first | Where-Object Status -eq 'skipped').Count
-    $undeclared = @($first | Where-Object { $_.Status -eq 'skipped' -and -not $_.Declared }).Count
+    $failedFiles = @($failed | ForEach-Object { ($_.Name -split ':')[0] } | Sort-Object -Unique)
+    $serialSkips = @($first | Where-Object {
+        $_.Status -eq 'skipped' -and -not $_.Declared -and ($_.Name -split ':')[0] -in $failedFiles
+    })
+    $undeclared = @($first | Where-Object { $_.Status -eq 'skipped' -and -not $_.Declared }).Count - $serialSkips.Count
     $stillFailing = if ($retried) { @($retried | Where-Object { $_.Status -notin 'passed', 'skipped' }) } else { $failed }
     $result = if ($undeclared) { 'INVALID' } elseif ($first -and -not $stillFailing) { 'PASS' } else { 'FAIL' }
     $lines = @(
@@ -215,9 +227,54 @@ function Write-E2eSummary([object[]]$first, [object[]]$failed, [object[]]$retrie
         $again = $retried | Where-Object Name -eq $_.Name | Select-Object -First 1
         "  $($_.Status.PadRight(9)) $($_.Name)$(if ($again) { " -> retry $($again.Status)" })"
     }
+    if ($serialSkips.Count) {
+        $lines += "$($serialSkips.Count) test(s) skipped after a failure in the same serial block:"
+        $lines += $serialSkips | ForEach-Object { "  skipped   $($_.Name)" }
+        $lines += $serialSkips | ForEach-Object { ($_.Name -split ':')[0] } | Sort-Object -Unique | ForEach-Object {
+            "  rerun:    .\tools\e2e.ps1 -Grep '$([IO.Path]::GetFileNameWithoutExtension($_) -replace '\.spec$', '')'"
+        }
+    }
     Set-Content -Path (Join-Path $root 'build\e2e-summary.txt') -Value $lines -Encoding utf8
     $lines | ForEach-Object { Write-Host $_ }
     return $undeclared
+}
+
+if ($Compose) {
+    $buildLog = Join-Path $root 'build\e2e-compose-build.log'
+    New-Item -ItemType Directory -Force -Path (Split-Path $buildLog) | Out-Null
+    Write-Host "Building app and frontend from the working tree (log $buildLog)."
+    docker compose -f (Join-Path $root 'docker-compose.yaml') build --pull=false app frontend *> $buildLog
+    if ($LASTEXITCODE) { Write-Host "The Compose build failed; see $buildLog"; exit 1 }
+    docker compose -f (Join-Path $root 'docker-compose.yaml') up -d --no-build app frontend *>> $buildLog
+    $deadline = (Get-Date).AddMinutes($StartMinutes)
+    do {
+        Start-Sleep -Seconds 5
+        $health = docker inspect --format '{{.State.Health.Status}}' award-backend award-frontend
+    } while (@($health | Where-Object { $_ -ne 'healthy' }).Count -and (Get-Date) -lt $deadline)
+    if (@($health | Where-Object { $_ -ne 'healthy' }).Count) {
+        Write-Host "The Compose stack did not report healthy within $StartMinutes min (-StartMinutes allows more)."
+        exit 1
+    }
+    Push-Location (Join-Path $root 'frontend')
+    try {
+        $runStart = Get-Date
+        $firstJson = Join-Path $root 'build\e2e-results.json'
+        Remove-Item $firstJson -ErrorAction SilentlyContinue
+        $env:PLAYWRIGHT_BASE_URL = 'http://localhost'
+        $env:PLAYWRIGHT_JSON_OUTPUT_NAME = $firstJson
+        $arguments = @('e2e/boot-requests.spec.ts', 'e2e/pwa.spec.ts', "--global-timeout=$($TimeoutMinutes * 60000)",
+            '--workers=1', '--reporter=list,json')
+        if ($Grep) { $arguments += @('--grep', $Grep) }
+        & npx playwright test @arguments
+        $exit = $LASTEXITCODE
+        $first = @(Get-E2eResults $firstJson)
+        $failed = @($first | Where-Object { $_.Status -notin 'passed', 'skipped' })
+        if ((Write-E2eSummary $first $failed @() $runStart) -and -not $exit) { $exit = 1 }
+    } finally {
+        Remove-Item Env:PLAYWRIGHT_JSON_OUTPUT_NAME, Env:PLAYWRIGHT_BASE_URL -ErrorAction SilentlyContinue
+        Pop-Location
+    }
+    exit $exit
 }
 
 $inherited = $false

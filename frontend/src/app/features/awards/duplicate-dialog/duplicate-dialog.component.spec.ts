@@ -8,12 +8,12 @@ import { LanguageService } from '../../../core/i18n/language.service';
 import { DuplicateDialogComponent } from './duplicate-dialog.component';
 
 describe('DuplicateDialogComponent', () => {
-  it('ac2_6_links_every_matching_award_and_offers_both_answers', async () => {
+  it('ac2_6_ac6_4_links_every_matching_award_with_its_probability_and_offers_both_answers', async () => {
     await TestBed.configureTestingModule({
       imports: [
         DuplicateDialogComponent,
         TranslocoTestingModule.forRoot({
-          langs: { uk: {} },
+          langs: { uk: { awards: { duplicate: { probability: 'P {{percent}} %' } } } },
           translocoConfig: { availableLangs: ['uk'], defaultLang: 'uk' },
         }),
       ],
@@ -31,8 +31,16 @@ describe('DuplicateDialogComponent', () => {
                 titleUk: 'Грамота МОН',
                 awardDate: '2025-05-01',
                 status: 'PENDING',
+                matchProbability: 0.873,
               },
-              { id: 11, title: null, titleUk: 'Грамота', awardDate: '2025-05-01', status: 'DRAFT' },
+              {
+                id: 11,
+                title: null,
+                titleUk: 'Грамота',
+                awardDate: '2025-05-01',
+                status: 'DRAFT',
+                matchProbability: 0.5,
+              },
             ],
           },
         },
@@ -52,6 +60,12 @@ describe('DuplicateDialogComponent', () => {
       'Грамота',
     );
     expect(element.textContent).toContain('01.05.2025');
+    expect(element.querySelector('[data-testid="duplicate-probability-9"]')?.textContent).toContain(
+      'P 87 %',
+    );
+    expect(
+      element.querySelector('[data-testid="duplicate-probability-11"]')?.textContent,
+    ).toContain('P 50 %');
     expect(element.querySelector('[data-testid="duplicate-confirm"]')).not.toBeNull();
     expect(element.querySelector('[data-testid="duplicate-cancel"]')).not.toBeNull();
   });

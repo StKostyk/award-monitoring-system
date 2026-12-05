@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.analytics.service;
 
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
@@ -53,5 +54,25 @@ final class PeriodHelper {
                 "The first year must not lie after the last year " + last, Map.of("parameter", FROM));
         }
         return new YearRange(first, last);
+    }
+
+    /**
+     * The period's share of the time of the period and the previous period of the same length, counting the current
+     * year up to today and later years as no time; 1/2 for a period in the past.
+     *
+     * @param period the calendar years
+     * @param today  the current Kyiv date
+     * @return the share, between 0 and 1/2
+     */
+    static double currentShare(YearRange period, LocalDate today) {
+        double elapsed = 0;
+        for (int year = period.from(); year <= period.to(); year++) {
+            if (year < today.getYear()) {
+                elapsed++;
+            } else if (year == today.getYear()) {
+                elapsed += (double) today.getDayOfYear() / today.lengthOfYear();
+            }
+        }
+        return elapsed / (elapsed + period.to() - period.from() + 1);
     }
 }

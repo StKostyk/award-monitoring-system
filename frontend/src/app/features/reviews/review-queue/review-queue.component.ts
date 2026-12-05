@@ -41,6 +41,7 @@ import {
   DecisionDialogData,
   DecisionInput,
 } from '../decision-dialog/decision-dialog.component';
+import { DocumentCheckPanelComponent } from '../document-check-panel/document-check-panel.component';
 import {
   HandOverDialogComponent,
   HandOverDialogData,
@@ -78,6 +79,7 @@ interface Detail {
   imports: [
     AwardDocumentsComponent,
     AwardStatusComponent,
+    DocumentCheckPanelComponent,
     EmptyStateComponent,
     MatButton,
     MatCheckbox,
@@ -111,6 +113,8 @@ export class ReviewQueueComponent {
   readonly decided = output<number>();
   /** Emits after the request changed hands, so the queue is read again. */
   readonly changed = output<void>();
+  /** Emits the shown request after a mark found it closed, held by a colleague or out of reach and said why. */
+  readonly explained = output<number>();
 
   protected readonly checks = QUEUE_CHECKS;
   readonly busy = signal(false);
@@ -162,10 +166,16 @@ export class ReviewQueueComponent {
       !detail.failed
     );
   });
-  /** The ticked checks of the selected request, cleared when another one is selected. */
-  readonly ticked = linkedSignal<number | null, ReadonlySet<string>>({
-    source: () => this.selected()?.awardId ?? null,
-    computation: () => new Set<string>(),
+  /**
+   * The ticked checks of the selected request, cleared when another one is selected; «Назва й дата збігаються» starts
+   * ticked when the award matches its document.
+   */
+  readonly ticked = linkedSignal<string | null, ReadonlySet<string>>({
+    source: () => {
+      const item = this.selected();
+      return item === null ? null : `${item.awardId}:${item.documentCheck ?? ''}`;
+    },
+    computation: (key) => new Set<string>(key?.endsWith(':MATCHES') ? ['match'] : []),
   });
   readonly mine = computed(() => {
     const reviewer = this.selected()?.reviewer ?? null;
@@ -295,6 +305,21 @@ export class ReviewQueueComponent {
     }
   }
 
+  /** Reads the shown request and the queue again, after a mark found them out of date. */
+  refresh(): void {
+    this.reloads.update((count) => count + 1);
+    this.changed.emit();
+  }
+
+  /** Reads the shown request and the queue again after a mark was refused; the mark already showed the reason. */
+  markStale(): void {
+    const id = this.shownId();
+    if (id !== null) {
+      this.explained.emit(id);
+    }
+    this.refresh();
+  }
+
   title(item: Pick<Award, 'title' | 'titleUk'>): string {
     return awardTitle(item, this.language.current());
   }
@@ -328,8 +353,7 @@ export class ReviewQueueComponent {
   private after(message: string): void {
     this.busy.set(false);
     this.snackBar.open(this.transloco.translate(message), undefined, { duration: 5000 });
-    this.reloads.update((count) => count + 1);
-    this.changed.emit();
+    this.markStale();
   }
 }
 

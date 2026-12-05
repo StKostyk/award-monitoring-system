@@ -55,6 +55,7 @@ const translations = {
         days: '{{count}} дн.',
         onBehalfOf: 'за {{name}}',
         loadFailed: 'Не вдалося завантажити список.',
+        gone: 'Цієї нагороди немає на цій сторінці списку: її могли вже подати знову. Оберіть нагороду зі списку.',
       },
     },
   },
@@ -183,5 +184,29 @@ describe('ReworkListComponent', () => {
     fixture.componentInstance.load();
     fixture.detectChanges();
     expect(text('rework-error')).toContain('Не вдалося завантажити список.');
+  });
+
+  it('9_2_13_ac2_a_link_to_an_award_no_longer_in_the_tab_shows_a_notice', async () => {
+    query.next(convertToParamMap({ returned: '99' }));
+    reviews.returned.mockReturnValue(of(page([returnedItem()])));
+    await create();
+
+    expect(element().querySelector('[data-testid="rework-card"]')).toBeNull();
+    expect(text('rework-gone')).toBe(
+      'Цієї нагороди немає на цій сторінці списку: її могли вже подати знову. Оберіть нагороду зі списку.',
+    );
+    expect(element().querySelector('[data-testid="rework-back"]')).not.toBeNull();
+
+    query.next(convertToParamMap({ returned: '5' }));
+    fixture.detectChanges();
+    expect(element().querySelector('[data-testid="rework-gone"]')).toBeNull();
+  });
+
+  it('9_2_13_ac2_no_notice_while_the_list_loads_or_after_a_failed_read', async () => {
+    query.next(convertToParamMap({ returned: '99' }));
+    reviews.returned.mockReturnValue(throwError(() => new Error('offline')));
+    await create();
+
+    expect(element().querySelector('[data-testid="rework-gone"]')).toBeNull();
   });
 });

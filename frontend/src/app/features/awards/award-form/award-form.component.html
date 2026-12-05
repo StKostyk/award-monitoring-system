@@ -63,6 +63,24 @@
       </p>
     }
 
+    <div class="award-form__reading" role="status" data-testid="award-reading">
+      @if (reading() > 0) {
+        <p data-testid="award-reading-busy">{{ 'awards.form.ocr.reading' | transloco }}</p>
+      } @else if (readingFailed() && !readingSummary()) {
+        <p data-testid="award-reading-failed">{{ 'awards.form.ocr.failed' | transloco }}</p>
+      }
+      @if (readingFilled(); as count) {
+        <span class="cdk-visually-hidden" data-testid="award-reading-announcement">{{
+          'awards.form.ocr.announced' | transloco: { count }
+        }}</span>
+      }
+    </div>
+    @if (readingSummary(); as summary) {
+      <p class="award-form__reading-summary" data-testid="award-reading-summary">
+        {{ 'awards.form.ocr.summary' | transloco: summary }}
+      </p>
+    }
+
     @if (loadFailed(); as loadProblem) {
       <p class="award-form__problem" role="alert" data-testid="award-load-error">
         {{ 'awards.form.loadProblems.' + loadProblem | transloco }}
@@ -181,6 +199,7 @@
               <mat-error>{{ key | transloco: { max: limits.title } }}</mat-error>
             }
           </mat-form-field>
+          <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'titleUk' }" />
 
           <mat-form-field class="award-form__field">
             <mat-label>{{ 'awards.fields.title' | transloco }}</mat-label>
@@ -248,6 +267,26 @@
           <ng-container [ngTemplateOutlet]="categorySuggestions" />
         }
 
+        <ng-template #readingMark let-name>
+          @if (markOf(name); as mark) {
+            <p
+              class="award-form__mark award-form__inline"
+              [class.award-form__mark--check]="mark.needsReview"
+              [attr.data-testid]="'reading-mark-' + name"
+            >
+              {{
+                (mark.probability == null
+                  ? 'awards.form.ocr.recognised'
+                  : 'awards.form.ocr.probability'
+                ) | transloco: { percent: percentOf(mark) }
+              }}
+              @if (mark.needsReview) {
+                · <strong>{{ 'awards.form.ocr.check' | transloco }}</strong>
+              }
+            </p>
+          }
+        </ng-template>
+
         <ng-template #categorySuggestions>
           @if (suggestions().length && !categoryChosen()) {
             <div
@@ -293,6 +332,9 @@
               <mat-error>{{ key | transloco: { max: limits.organization } }}</mat-error>
             }
           </mat-form-field>
+          <ng-container
+            *ngTemplateOutlet="readingMark; context: { $implicit: 'awardingOrganization' }"
+          />
 
           <mat-form-field class="award-form__field" subscriptSizing="dynamic">
             <mat-label>{{ 'awards.fields.awardDate' | transloco }}</mat-label>
@@ -316,6 +358,7 @@
               <mat-error>{{ key | transloco }}</mat-error>
             }
           </mat-form-field>
+          <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'awardDate' }" />
           @if (steps) {
             <ng-container [ngTemplateOutlet]="categorySuggestions" />
           }
@@ -335,6 +378,7 @@
               <mat-error>{{ key | transloco: { max: limits.description } }}</mat-error>
             }
           </mat-form-field>
+          <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'descriptionUk' }" />
 
           <mat-form-field class="award-form__field">
             <mat-label>{{ 'awards.fields.description' | transloco }}</mat-label>
@@ -377,6 +421,7 @@
               [paused]="offline()"
               [replaceable]="attached()"
               (countChange)="documentCount.set($event)"
+              (listChange)="documentsListed($event)"
               (lost)="documentsLost($event)"
             />
           } @placeholder {

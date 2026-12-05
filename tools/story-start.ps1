@@ -119,7 +119,11 @@ if ($DryRun) {
             $merged = gh pr list --head $Base --state merged --json number --jq '.[0].number' 2>$null
             git ls-remote --exit-code --heads origin $Base *> $null
             $gone = $LASTEXITCODE -eq 2
-            if ($merged -or $gone) {
+            git show-ref --verify --quiet "refs/heads/$Base"
+            $localOnly = $gone -and -not $LASTEXITCODE
+            if ($localOnly -and -not $merged) {
+                Write-Host "Base:    $Base is local only (not pushed yet); branching from it"
+            } elseif ($merged -or $gone) {
                 $why = if ($merged) { "PR #$merged is merged" } else { 'it is gone from origin' }
                 Write-Host "Base:    $Base -> develop ($why)"
                 $Base = 'develop'

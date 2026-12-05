@@ -1,5 +1,6 @@
 import { Browser, Page, expect, test } from './fixtures';
 import {
+  DEMO_PASSWORD,
   FRESH_PASSWORD,
   SEED,
   freshEmployee,
@@ -37,7 +38,7 @@ function saved(page: Page): Promise<unknown> {
   return page.waitForResponse(
     (response) =>
       response.url().endsWith('/users/me/dashboard-preferences') &&
-      response.request().method() === 'PUT' &&
+      response.request().method() === 'PATCH' &&
       response.ok(),
   );
 }
@@ -137,12 +138,29 @@ test.describe('Hall of Fame', () => {
     const page = await signedInAs(browser, email, FRESH_PASSWORD);
 
     await page.goto('/');
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByTestId('nav-hall-of-fame')).toHaveCount(0);
 
     await page.goto('/hall-of-fame');
     await expect(page).toHaveURL(/\/forbidden$/);
   });
+
+  for (const [account, path, landing] of [
+    [SEED.dean, '/hall-of-fame', /\/hall-of-fame$/],
+    [SEED.employee, '/hall-of-fame', /\/forbidden$/],
+    [SEED.secretary, '/command-centre', /\/command-centre$/],
+  ] as const) {
+    test(`ac3_4 a signed-out link to ${path} takes ${account} to ${landing.source} after sign-in`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(/localhost:8080\/login/);
+      await page.fill('#username', account);
+      await page.fill('#password', DEMO_PASSWORD);
+      await page.click('button[type="submit"]');
+      await expect(page).toHaveURL(landing);
+    });
+  }
 
   test('ac5_2 the year bars and the running year label stay inside the pane at 360 px in English', async ({
     page,

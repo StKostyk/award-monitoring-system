@@ -1,5 +1,7 @@
 import { BrowserContext, test as base } from '@playwright/test';
 
+import { contextsClosing } from './helpers';
+
 export * from '@playwright/test';
 
 /**
@@ -13,6 +15,7 @@ export const test = base.extend<{ closeOpenedContexts: void }>({
     async ({ browser, context }, use) => {
       const before = new Set<BrowserContext>(browser.contexts());
       await use();
+      await Promise.allSettled([...contextsClosing]);
       await Promise.all(
         browser
           .contexts()

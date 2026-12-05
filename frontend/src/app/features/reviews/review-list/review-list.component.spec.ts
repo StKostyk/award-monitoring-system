@@ -29,7 +29,13 @@ import { DocumentsService } from '../../awards/award-documents/documents.service
 import { AwardsService } from '../../awards/awards.service';
 import { DecisionDialogData } from '../decision-dialog/decision-dialog.component';
 import { HeldDecisionService, ReturnedDecision } from '../held-decision.service';
-import { BatchItemResult, NO_REVIEW_FILTERS, ReviewItem, ReviewsService } from '../reviews.service';
+import {
+  BatchItemResult,
+  DecisionOutcome,
+  NO_REVIEW_FILTERS,
+  ReviewItem,
+  ReviewsService,
+} from '../reviews.service';
 import { ReviewsActions } from '../store/reviews.actions';
 import { reviewsFeature } from '../store/reviews.feature';
 import { ReviewListComponent } from './review-list.component';
@@ -59,6 +65,8 @@ function reviewItem(overrides: Partial<ReviewItem> = {}): ReviewItem {
     overdue: false,
     overdueNoticedAt: null,
     documentCount: 2,
+    documentCheck: null,
+    documentConfidence: null,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,
@@ -90,8 +98,14 @@ const translations = {
       overdue: 'Прострочено',
       noticed: 'Керівника повідомлено {{date}}',
       filters: { noticed: 'Повідомлені', lowerOverdue: 'Прострочені нижчого рівня' },
+      check: {
+        MATCHES: 'Збігається з документом',
+        CHECK: 'Перевірте поля',
+        PENDING: 'Документ читається',
+      },
       empty: 'Немає нагород на розгляді',
       batch: {
+        notes: { checkChanged: 'Перевірка документа змінилася' },
         selected: 'Вибрано: {{count}}',
         approve: 'Затвердити ({{count}})',
         escalateTo: 'Передати {{level}}',
@@ -119,12 +133,14 @@ describe('ReviewListComponent', () => {
     decideBatch: vi.fn(),
     reviewPeriod: vi.fn(() => EMPTY),
     item: vi.fn((): Observable<unknown> => EMPTY),
+    documentCheck: vi.fn(() => EMPTY),
     returned: vi.fn(() => of({ content: [], totalElements: 3, totalPages: 3, size: 1, number: 0 })),
   };
   const dialog = { open: vi.fn() };
   const held = {
     heldIds: signal<ReadonlySet<number>>(new Set()),
     returned: new Subject<ReturnedDecision>(),
+    sent: new Subject<DecisionOutcome>(),
     hold: vi.fn(),
   };
   const organizations = {
@@ -190,6 +206,9 @@ describe('ReviewListComponent', () => {
     wide.next({ matches: true, breakpoints: {} });
     reviews.decideBatch.mockReset();
     reviews.item.mockImplementation(() => EMPTY);
+    reviews.returned.mockImplementation(() =>
+      of({ content: [], totalElements: 3, totalPages: 3, size: 1, number: 0 }),
+    );
     dialog.open.mockReset();
   });
 
@@ -278,6 +297,69 @@ describe('ReviewListComponent', () => {
     expect(element.querySelector('[data-testid="review-filter-lower-overdue"]')).toBeNull();
   });
 
+  it('ac3_5_rows_show_the_document_check_chip', async () => {
+    await create();
+    load([
+      reviewItem({ documentCheck: 'MATCHES', documentConfidence: 0.93 }),
+      reviewItem({ awardId: 6, requestId: 9, documentCheck: 'CHECK', documentConfidence: 0.41 }),
+      reviewItem({ awardId: 7, requestId: 10, documentCheck: 'PENDING' }),
+      reviewItem({ awardId: 8, requestId: 11 }),
+    ]);
+    const chips = Array.from(element().querySelectorAll('[data-testid="review-item"]')).map(
+      (row) => row.querySelector('[data-testid="review-check"]')?.textContent?.trim() ?? null,
+    );
+
+    expect(chips).toEqual([
+      'Збігається з документом',
+      'Перевірте поля',
+      'Документ читається',
+      null,
+    ]);
+  });
+
+  it('ac3_5_the_check_filter_and_the_order_reach_the_query_and_the_url', async () => {
+    await create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.filter({ check: 'CHECK' });
+    element().querySelector<HTMLElement>('[data-testid="review-order-check"] button')?.click();
+
+    expect(store.dispatch).toHaveBeenCalledWith(
+      ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, check: 'CHECK' } }),
+    );
+    expect(store.dispatch).toHaveBeenCalledWith(
+      ReviewsActions.filtersChanged({
+        filters: { ...NO_REVIEW_FILTERS, check: 'CHECK', order: 'check' },
+      }),
+    );
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { check: 'CHECK', order: 'check' },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  });
+
+  it('ac3_5_a_link_with_check_and_order_opens_the_queue_filtered', async () => {
+    query.next(convertToParamMap({ check: 'check', order: 'CHECK' }));
+    await create();
+
+    expect(store.dispatch).toHaveBeenCalledWith(
+      ReviewsActions.filtersChanged({
+        filters: { ...NO_REVIEW_FILTERS, check: 'CHECK', order: 'check' },
+      }),
+    );
+    expect(store.dispatch).not.toHaveBeenCalledWith(ReviewsActions.opened());
+  });
+
+  it('ac3_5_unknown_values_in_the_url_are_ignored', async () => {
+    query.next(convertToParamMap({ check: 'maybe', order: 'title' }));
+    await create();
+
+    expect(store.dispatch).toHaveBeenCalledWith(ReviewsActions.opened());
+  });
+
   it('ac2_4_a_dean_lists_the_noticed_requests_of_the_faculty_secretaries', async () => {
     const own = permissions();
     permissions.set(readPermissions(token({ role_scopes: ['DEAN:9'] })));
@@ -346,6 +428,53 @@ describe('ReviewListComponent', () => {
       [],
       expect.objectContaining({ queryParams: { request: null } }),
     );
+    expect(snack).toHaveBeenCalledWith('Цього запиту більше немає в черзі.', undefined, {
+      duration: 5000,
+    });
+  });
+
+  it('scrum224_a_request_a_mark_found_closed_leaves_without_replacing_the_reason', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+
+    fixture.componentInstance.explainedGone(6);
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { request: null } }),
+    );
+    expect(snack).not.toHaveBeenCalled();
+  });
+
+  it('scrum224_an_explained_request_still_listed_keeps_the_next_departure_announced', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+
+    fixture.componentInstance.explainedGone(6);
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    load([reviewItem()]);
+
     expect(snack).toHaveBeenCalledWith('Цього запиту більше немає в черзі.', undefined, {
       duration: 5000,
     });
@@ -523,6 +652,83 @@ describe('ReviewListComponent', () => {
     );
   });
 
+  it('ac6_6_a_refused_decision_keeps_its_message_when_the_shown_request_left_meanwhile', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+
+    held.returned.next({ awardId: 5, problem: 'reviews.problems.request-stale', params: {} });
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { request: null } }),
+    );
+    expect(snack).not.toHaveBeenCalled();
+  });
+
+  it('ac6_6_an_undone_decision_still_announces_a_shown_request_that_left', async () => {
+    await create();
+    const snack = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    load([reviewItem(), reviewItem({ awardId: 6, requestId: 9 })]);
+    query.next(convertToParamMap({ request: '6' }));
+    fixture.detectChanges();
+    reviews.item.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
+    );
+
+    held.returned.next({ awardId: 5, problem: null, params: {} });
+    fixture.detectChanges();
+    load([reviewItem()]);
+
+    expect(snack).toHaveBeenCalledWith('Цього запиту більше немає в черзі.', undefined, {
+      duration: 5000,
+    });
+  });
+
+  it('9_2_13_ac1_a_sent_decision_reads_the_rework_count_again', async () => {
+    await create();
+    expect(text('review-tab-rework-count')).toBe('3');
+    reviews.returned.mockReturnValue(
+      of({ content: [], totalElements: 4, totalPages: 4, size: 1, number: 0 }),
+    );
+
+    held.sent.next({
+      awardId: 6,
+      status: 'PENDING',
+      requestStatus: 'RETURNED',
+      level: 'FACULTY_SECRETARY',
+      requestVersion: 2,
+    });
+    fixture.detectChanges();
+
+    expect(text('review-tab-rework-count')).toBe('4');
+  });
+
+  it('9_2_13_ac1_a_batch_reads_the_rework_count_again', async () => {
+    await create();
+    load([reviewItem()]);
+    reviews.returned.mockReturnValue(
+      of({ content: [], totalElements: 4, totalPages: 4, size: 1, number: 0 }),
+    );
+    reviews.decideBatch.mockReturnValue(of([{ awardId: 5, outcome: 'DONE' }]));
+    confirmWith();
+    tick('batch-select');
+
+    element().querySelector<HTMLElement>('[data-testid="batch-approve"]')?.click();
+    fixture.detectChanges();
+
+    expect(text('review-tab-rework-count')).toBe('4');
+  });
+
   it('ac1_3_shows_the_empty_queue', async () => {
     await create();
     load([]);
@@ -589,8 +795,9 @@ describe('ReviewListComponent', () => {
       expect.objectContaining({
         decision: 'APPROVE',
         target: null,
-        documents: 0,
+        documents: 3,
         count: 3,
+        verifiedDefault: false,
         draft: expect.stringMatching(/^batch:\d+(-\d+){2}$/),
       }),
     );
@@ -613,6 +820,70 @@ describe('ReviewListComponent', () => {
     expect(store.dispatch).toHaveBeenCalledWith(
       ReviewsActions.pageChanged({ pageIndex: 0, pageSize: 20 }),
     );
+  });
+
+  it('ac5_1_ac5_2_a_matching_batch_ticks_verified_and_notes_a_check_that_changed', async () => {
+    await create();
+    store.dispatch(
+      ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, check: 'MATCHES' } }),
+    );
+    load([
+      reviewItem({ documentCheck: 'MATCHES' }),
+      reviewItem({ awardId: 6, requestId: 9, documentCheck: 'MATCHES', titleUk: 'Подяка ректора' }),
+    ]);
+    reviews.decideBatch.mockReturnValue(
+      of([
+        { awardId: 5, outcome: 'DONE', documentCheck: 'MATCHES' },
+        { awardId: 6, outcome: 'DONE', documentCheck: 'CHECK' },
+      ]),
+    );
+    dialog.open.mockImplementation((_, config: { data: DecisionDialogData }) => ({
+      afterClosed: () => config.data.submit({ verified: true }),
+    }));
+    tick('batch-select-all');
+
+    element().querySelector<HTMLElement>('[data-testid="batch-approve"]')?.click();
+    fixture.detectChanges();
+
+    expect(dialog.open.mock.calls[0][1].data).toEqual(
+      expect.objectContaining({ documents: 2, count: 2, verifiedDefault: true }),
+    );
+    expect(reviews.decideBatch).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: 'APPROVE', verified: true }),
+    );
+    expect(text('batch-done')).toBe('Опрацьовано: 2 з 2');
+    expect(text('batch-failed')).toBe('');
+    const notes = element().querySelectorAll('[data-testid="batch-note"]');
+    expect(notes.length).toBe(1);
+    expect(notes[0].textContent).toContain('Подяка ректора');
+    expect(notes[0].textContent).toContain('Перевірка документа змінилася');
+  });
+
+  it('ac5_1_ac5_2_a_stale_page_under_the_matches_filter_is_not_ticked_and_new_readings_are_no_note', async () => {
+    await create();
+    store.dispatch(
+      ReviewsActions.filtersChanged({ filters: { ...NO_REVIEW_FILTERS, check: 'MATCHES' } }),
+    );
+    load([
+      reviewItem({ documentCheck: 'MATCHES' }),
+      reviewItem({ awardId: 6, requestId: 9, documentCheck: null, documentCount: 0 }),
+    ]);
+    reviews.decideBatch.mockReturnValue(
+      of([
+        { awardId: 5, outcome: 'DONE', documentCheck: 'MATCHES' },
+        { awardId: 6, outcome: 'DONE', documentCheck: 'CHECK' },
+      ]),
+    );
+    confirmWith();
+    tick('batch-select-all');
+
+    element().querySelector<HTMLElement>('[data-testid="batch-approve"]')?.click();
+    fixture.detectChanges();
+
+    expect(dialog.open.mock.calls[0][1].data).toEqual(
+      expect.objectContaining({ documents: 1, count: 2, verifiedDefault: false }),
+    );
+    expect(element().querySelectorAll('[data-testid="batch-note"]').length).toBe(0);
   });
 
   it('ac4_7_a_batch_without_failures_does_not_reload_the_queue', async () => {

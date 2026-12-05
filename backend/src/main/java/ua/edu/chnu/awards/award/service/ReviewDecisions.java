@@ -77,15 +77,13 @@ public class ReviewDecisions {
         log.write(request, decidedAt, step.recorded(), caller, comment, delegatorId, now);
         move(request, step, caller, comment, now);
         award.setStatus(step.award());
-        if (body.isVerified() && body.decision() == Decision.APPROVE) {
-            award.setVerificationBadge(true);
-        }
+        rules.recordVerified(award, body, callerId);
         requests.saveAndFlush(request);
         history.decided(award);
         log.audit(request, body.decision(), decidedAt, callerId, delegatorId);
         log.announce(request, caller, comment);
         return new DecisionOutcome(award.getId(), award.getStatus(), request.getStatus(), request.getCurrentLevel(),
-            request.getVersion());
+            request.getVersion(), award.getDocumentCheck());
     }
 
     private void move(AwardRequest request, Transitions.Step step, User caller, String comment, Instant now) {

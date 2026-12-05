@@ -20,7 +20,12 @@ import { provideIsoDateAdapter } from '../../../core/i18n/iso-date-adapter';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { FormCopiesService } from '../../../core/storage/form-copies.service';
 import { PeopleService, Person } from '../../admin/people.service';
-import { AwardDocument, DocumentsService } from '../award-documents/documents.service';
+import {
+  AwardDocument,
+  DocumentExtraction,
+  DocumentProcessingStatus,
+  DocumentsService,
+} from '../award-documents/documents.service';
 import {
   Award,
   AwardCreation,
@@ -29,6 +34,7 @@ import {
   CategorySuggestion,
   UnitRef,
 } from '../awards.service';
+import { POLL_INTERVAL, POLL_LIMIT } from './award-extraction';
 import { AwardFormComponent } from './award-form.component';
 
 const tree: CategoryNode[] = [
@@ -89,6 +95,7 @@ function award(overrides: Partial<Award> = {}): Award {
 }
 
 const NEW_KEY = 'award-new-key';
+const SUGGEST_WAIT = 500;
 const STORED_KEY = '6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8';
 
 function problem(type: string, status: number, errors: unknown[] = []): HttpErrorResponse {
@@ -121,6 +128,7 @@ describe('AwardFormComponent', () => {
     upload: vi.fn(),
     download: vi.fn(),
     remove: vi.fn(),
+    extraction: vi.fn(),
   };
   const auth = {
     userId: signal<string | null>('21'),
@@ -755,6 +763,7 @@ describe('AwardFormComponent', () => {
       titleUk: 'Грамота МОН',
       awardDate: '2025-05-01',
       status: 'PENDING' as const,
+      matchProbability: 0.9,
     };
     service.get.mockReturnValue(
       of(award({ warnings: [{ code: 'POSSIBLE_DUPLICATE', field: 'title', matches: [match] }] })),
@@ -782,6 +791,7 @@ describe('AwardFormComponent', () => {
       titleUk: 'Грамота МОН',
       awardDate: '2025-05-01',
       status: 'PENDING',
+      matchProbability: 0.9,
     };
     await open(null);
     service.create.mockReturnValue(created(award({ version: 2 })));
@@ -1430,6 +1440,325 @@ describe('AwardFormComponent', () => {
 
     expect(link.getAttribute('inputmode')).toBe('url');
     expect(link.getAttribute('type')).toBe('url');
+  });
+
+  describe('reading the certificate (3.2.4)', () => {
+    const SAVED_AT = '2026-11-30T10:00:00Z';
+    const READ_AT = '2026-11-30T10:00:30Z';
+    const sure = (value: string) => ({ value, confidence: 0.92, needsReview: false });
+    const unsure = (value: string) => ({ value, confidence: 0.55, needsReview: true });
+
+    function certificate(
+      id: number,
+      status: DocumentProcessingStatus,
+      processedAt: string | null = null,
+    ): AwardDocument {
+      return {
+        id,
+        fileName: 'gramota_2025.pdf',
+        processing: { status, processedAt },
+      } as AwardDocument;
+    }
+
+    function reading(
+      status: DocumentProcessingStatus,
+      fields: DocumentExtraction['fields'] = {},
+      processedAt: string | null = READ_AT,
+    ): Observable<DocumentExtraction> {
+      return of({ documentId: 3, status, processedAt, confidence: 0.8, source: 'OCR', fields });
+    }
+
+    async function openDraft(overrides: Partial<Award> = {}, fakeTimers = true): Promise<void> {
+      service.get.mockReturnValue(
+        of(award({ titleUk: 'gramota 2025', updatedAt: SAVED_AT, ...overrides })),
+      );
+      await open('5');
+      if (fakeTimers) {
+        vi.useFakeTimers();
+      }
+    }
+
+    function text(testId: string): string | null {
+      fixture.detectChanges();
+      const element = fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+      return element ? (element as HTMLElement).textContent.trim() : null;
+    }
+
+    beforeEach(() => documents.extraction.mockReset());
+    afterEach(() => vi.useRealTimers());
+
+    it('ac4_1_polls_while_reading_and_fills_the_empty_fields', async () => {
+      await openDraft({ awardingOrganization: 'Міністерство освіти' });
+      documents.extraction.mockReturnValueOnce(reading('PROCESSING', {}, null)).mockReturnValue(
+        reading('COMPLETED', {
+          titleUk: sure('Почесна грамота'),
+          awardingOrganization: sure('ЧНУ'),
+          awardDate: unsure('2025-05-01'),
+        }),
+      );
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+      expect(text('award-reading-busy')).toBe('awards.form.ocr.reading');
+      expect(component.form.controls.awardDate.value).toBe('');
+
+      vi.advanceTimersByTime(POLL_INTERVAL);
+
+      expect(component.form.controls.titleUk.value).toBe('Почесна грамота');
+      expect(component.form.controls.awardingOrganization.value).toBe('Міністерство освіти');
+      expect(component.form.controls.awardDate.value).toBe('2025-05-01');
+      expect(component.form.dirty).toBe(true);
+      expect(text('award-reading-busy')).toBeNull();
+    });
+
+    it('ac4_1_the_category_suggestions_follow_the_filled_title', async () => {
+      await openDraft({}, false);
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота') }),
+      );
+
+      component.documentsListed([certificate(3, 'PROCESSING')]);
+      await new Promise((resolve) => setTimeout(resolve, SUGGEST_WAIT));
+
+      expect(service.suggestions).toHaveBeenLastCalledWith('Почесна грамота', '');
+    });
+
+    it('ac4_2_marks_each_filled_field_with_its_confidence', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота'), awardDate: unsure('2025-05-01') }),
+      );
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.markOf('titleUk')).toEqual(sure('Почесна грамота'));
+      expect(component.percentOf(component.markOf('awardDate')!)).toBe(55);
+      expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.recognised');
+      expect(text('reading-mark-titleUk')).not.toContain('awards.form.ocr.check');
+      expect(text('reading-mark-awardDate')).toContain('awards.form.ocr.check');
+      expect(component.readingSummary()).toEqual({ filled: 2, check: 1 });
+    });
+
+    it('ac2_shows_the_calibrated_probability_when_the_field_model_gave_one', async () => {
+      await openDraft();
+      const title = {
+        value: 'Почесна грамота',
+        confidence: 0.91,
+        probability: 0.8312,
+        needsReview: true,
+      };
+      documents.extraction.mockReturnValue(reading('COMPLETED', { titleUk: title }));
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.percentOf(title)).toBe(83);
+      expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.probability');
+      expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.check');
+    });
+
+    it('ac4_2_editing_a_field_removes_its_mark', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота'), awardDate: unsure('2025-05-01') }),
+      );
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      type('awardDate', '2025-05-02');
+
+      expect(component.markOf('awardDate')).toBeNull();
+      expect(component.markOf('titleUk')).not.toBeNull();
+      expect(component.readingSummary()).toEqual({ filled: 1, check: 0 });
+    });
+
+    it('ac4_3_a_failed_reading_says_so_once_and_fills_nothing', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(reading('FAILED'));
+
+      component.documentsListed([certificate(3, 'PENDING'), certificate(4, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(text('award-reading-failed')).toBe('awards.form.ocr.failed');
+      expect(
+        fixture.nativeElement.querySelectorAll('[data-testid="award-reading-failed"]'),
+      ).toHaveLength(1);
+      expect(component.form.controls.titleUk.value).toBe('gramota 2025');
+      expect(component.readingSummary()).toBeNull();
+    });
+
+    it('ac4_3_a_result_after_ninety_seconds_is_not_applied', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(reading('PROCESSING', {}, null));
+      component.documentsListed([certificate(3, 'PENDING')]);
+
+      vi.advanceTimersByTime(POLL_LIMIT);
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота') }),
+      );
+      vi.advanceTimersByTime(POLL_INTERVAL * 2);
+
+      expect(component.readingFailed()).toBe(true);
+      expect(component.form.controls.titleUk.value).toBe('gramota 2025');
+    });
+
+    it('ac4_4_a_draft_saved_after_the_reading_is_not_filled_again', async () => {
+      await openDraft({ titleUk: null, updatedAt: '2026-11-30T10:01:00Z' });
+
+      component.documentsListed([certificate(3, 'COMPLETED', READ_AT)]);
+      vi.advanceTimersByTime(POLL_INTERVAL);
+
+      expect(documents.extraction).not.toHaveBeenCalled();
+      expect(component.form.controls.titleUk.value).toBe('');
+    });
+
+    it('ac4_4_a_reading_that_ended_before_the_form_opened_still_fills_an_unsaved_draft', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота') }),
+      );
+
+      component.documentsListed([certificate(3, 'COMPLETED', READ_AT)]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.form.controls.titleUk.value).toBe('Почесна грамота');
+    });
+
+    it('ac4_4_a_certificate_added_later_starts_its_own_polling', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { awardingOrganization: sure('ЧНУ') }),
+      );
+      component.documentsListed([]);
+
+      component.documentsListed([certificate(8, 'PENDING')]);
+      component.documentsListed([certificate(8, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(documents.extraction).toHaveBeenCalledTimes(1);
+      expect(documents.extraction).toHaveBeenCalledWith(8);
+      expect(component.form.controls.awardingOrganization.value).toBe('ЧНУ');
+    });
+
+    it('ac4_4_a_second_certificate_fills_only_what_is_still_empty', async () => {
+      await openDraft();
+      documents.extraction
+        .mockReturnValueOnce(reading('COMPLETED', { titleUk: sure('Почесна грамота') }))
+        .mockReturnValue(
+          reading('COMPLETED', { titleUk: sure('Подяка'), awardDate: sure('2025-05-01') }),
+        );
+
+      component.documentsListed([certificate(3, 'PENDING'), certificate(4, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.form.controls.titleUk.value).toBe('Почесна грамота');
+      expect(component.form.controls.awardDate.value).toBe('2025-05-01');
+      expect(component.readingSummary()).toEqual({ filled: 2, check: 0 });
+    });
+
+    it('a_result_that_lands_during_a_save_fills_after_it', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { awardingOrganization: sure('ЧНУ') }),
+      );
+      component.saving.set(true);
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+      expect(component.form.controls.awardingOrganization.value).toBe('');
+
+      component.saving.set(false);
+      TestBed.tick();
+
+      expect(component.form.controls.awardingOrganization.value).toBe('ЧНУ');
+      expect(component.form.controls.awardingOrganization.dirty).toBe(true);
+    });
+
+    it('a_result_after_the_draft_left_the_draft_state_fills_nothing', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { awardingOrganization: sure('ЧНУ') }),
+      );
+      component.documentsListed([certificate(3, 'PENDING')]);
+      component.current.set(award({ status: 'PENDING' }));
+
+      vi.advanceTimersByTime(0);
+
+      expect(component.form.controls.awardingOrganization.value).toBe('');
+    });
+
+    it('a_reading_that_timed_out_offline_is_not_called_unreadable', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(reading('PROCESSING', {}, null));
+      component.documentsListed([certificate(3, 'PENDING')]);
+      TestBed.inject(ConnectivityService).online.set(false);
+
+      vi.advanceTimersByTime(POLL_LIMIT);
+
+      expect(component.readingFailed()).toBe(false);
+    });
+
+    it('ac4_1_the_english_title_from_the_file_name_gives_way_to_the_recognised_title', async () => {
+      await openDraft({ titleUk: null, title: 'gramota 2025' });
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота') }),
+      );
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.form.controls.titleUk.value).toBe('Почесна грамота');
+      expect(component.form.controls.title.value).toBe('');
+    });
+
+    it('ac4_3_no_failure_notice_once_another_certificate_filled_fields', async () => {
+      await openDraft();
+      documents.extraction
+        .mockReturnValueOnce(reading('FAILED'))
+        .mockReturnValue(reading('COMPLETED', { awardingOrganization: sure('ЧНУ') }));
+
+      component.documentsListed([certificate(3, 'PENDING'), certificate(4, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(text('award-reading-failed')).toBeNull();
+      expect(component.readingSummary()).toEqual({ filled: 1, check: 0 });
+    });
+
+    it('stops_quietly_when_the_document_is_removed_while_read', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(throwError(() => problem('document-not-found', 404)));
+
+      component.documentsListed([certificate(3, 'PROCESSING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.reading()).toBe(0);
+      expect(component.readingFailed()).toBe(false);
+    });
+
+    it('never_polls_a_skipped_upload', async () => {
+      await openDraft();
+
+      component.documentsListed([certificate(3, 'SKIPPED', READ_AT)]);
+      vi.advanceTimersByTime(POLL_INTERVAL);
+
+      expect(documents.extraction).not.toHaveBeenCalled();
+    });
+
+    it('ac4_5_announces_the_number_of_filled_fields_once', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота'), awardDate: sure('2025-05-01') }),
+      );
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.readingFilled()).toBe(2);
+      expect(text('award-reading-announcement')).toBe('awards.form.ocr.announced');
+      const region = fixture.nativeElement.querySelector('[data-testid="award-reading"]');
+      expect(region.getAttribute('role')).toBe('status');
+    });
   });
 
   describe('offline draft', () => {

@@ -9,7 +9,9 @@
     git merge-base --is-ancestor)
     for the backend and the frontend (-SkipGate for documentation-only changes: nothing under backend/, and
     openapi.yml only gains operations marked "x-status: planned" with their schemas). A skipped backend counts as
-    passed while the branch changes nothing under backend/ or docs/api/openapi.yml compared with -Base. The tracker row of the story
+    passed while the branch changes nothing under backend/ or docs/api/openapi.yml compared with -Base.
+    -CiGate runs .\tools\gate.ps1 -StaticOnly instead of reading the last full gate run: the CI run of the pull
+    request is the full gate and e2e, and the pull request is merged only when it is green. The tracker row of the story
     under docs/epics becomes "In review" and its BACKLOG row "👀 In review (<sprint>)"; -Changelog adds one
     bullet at the top of the -ChangelogSection (default Added) under CHANGELOG.md [Unreleased]. All of these are
     part of the commit. On a branch that was never pushed, local commits since -Base (the backend commit of a
@@ -46,6 +48,7 @@ param(
     [ValidateSet('Added', 'Changed', 'Fixed', 'Removed', 'Security')]
     [string]$ChangelogSection = 'Added',
     [switch]$SkipGate,
+    [switch]$CiGate,
     [string]$GateFrom,
     [switch]$NoTracker
 )
@@ -54,6 +57,29 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 . "$PSScriptRoot\story-common.ps1"
+
+function Get-RemovedLineNumbers([string[]]$Diff) {
+    foreach ($line in $Diff) {
+        if ($line -match '^@@ -(\d+)(?:,(\d+))? ') {
+            $start = [int]$Matches[1]
+            $count = if ($null -ne $Matches[2]) { [int]$Matches[2] } else { 1 }
+            for ($i = 0; $i -lt $count; $i++) { $start + $i }
+        }
+    }
+}
+
+function Test-PlannedOperationLine([string[]]$Spec, [int]$LineNumber) {
+    $operation = -1
+    for ($i = $LineNumber - 1; $i -ge 0; $i--) {
+        if ($Spec[$i] -match '^ {4}(get|put|post|patch|delete|head|options):\s*$') { $operation = $i; break }
+        if ($Spec[$i] -match '^ {0,3}\S') { return $false }
+    }
+    if ($operation -lt 0) { return $false }
+    for ($i = $operation + 1; $i -lt $Spec.Count -and $Spec[$i] -notmatch '^ {0,4}\S'; $i++) {
+        if ($Spec[$i] -match '^ {6}x-status:\s*planned\s*$') { return $true }
+    }
+    return $false
+}
 
 $branch = git branch --show-current
 if ($Key -and $branch -notmatch [regex]::Escape($Key)) { throw "Branch $branch does not belong to $Key" }
@@ -77,19 +103,27 @@ if ($SkipGate) {
     if (@(git diff --name-only --merge-base "origin/$Base" -- backend).Count) {
         throw '-SkipGate is for documentation-only changes; this branch changes backend/.'
     }
-    $apiDiff = @(git diff --unified=0 --merge-base "origin/$Base" -- docs/api/openapi.yml |
-        Where-Object { $_ -match '^[+-](?![+-]{2} )' })
-    $removed = @($apiDiff | Where-Object { $_ -match '^-\s*\S' })
+    $rawDiff = @(git diff --unified=0 --merge-base "origin/$Base" -- docs/api/openapi.yml)
+    $apiDiff = @($rawDiff | Where-Object { $_ -match '^[+-](?![+-]{2} )' })
+    $baseSpec = @(git show "$(git merge-base HEAD "origin/$Base"):docs/api/openapi.yml")
+    $removedOutsidePlanned = @(Get-RemovedLineNumbers $rawDiff | Where-Object {
+        $baseSpec[$_ - 1] -match '\S' -and -not (Test-PlannedOperationLine $baseSpec $_)
+    })
+    $removedStatus = @($apiDiff | Where-Object { $_ -match '^-\s+x-status:' })
     $added = @($apiDiff | Where-Object { $_ -match '^\+' })
     $operations = @($added | Where-Object { $_ -match '^\+ {4}(get|put|post|patch|delete|head|options):\s*$' })
     $planned = @($added | Where-Object { $_ -match '^\+\s+x-status:\s*planned\s*$' })
     $otherStatus = @($added | Where-Object { $_ -match '^\+\s+x-status:' -and $_ -notmatch 'planned' })
-    if ($removed.Count -or $otherStatus.Count -or $operations.Count -ne $planned.Count) {
+    if ($removedOutsidePlanned.Count -or $removedStatus.Count -or $otherStatus.Count -or
+            $operations.Count -ne $planned.Count) {
         throw ('-SkipGate is for documentation-only changes; openapi.yml may only gain operations marked ' +
-            '"x-status: planned" (and their schemas).')
+            '"x-status: planned" (and their schemas) or change the text of such operations.')
     }
 }
-if (-not $SkipGate) {
+if ($CiGate) {
+    & (Join-Path $PSScriptRoot 'gate.ps1') -StaticOnly
+    if ($LASTEXITCODE) { throw 'The static gate failed; fix it before shipping.' }
+} elseif (-not $SkipGate) {
     $summary = Join-Path $root 'build/gate-summary.txt'
     if (-not (Test-Path $summary)) { throw 'No gate run found; run .\tools\gate.ps1 first.' }
     $text = Get-Content $summary -Raw
@@ -99,7 +133,7 @@ if (-not $SkipGate) {
         git merge-base --is-ancestor HEAD $GateFrom
         if ($LASTEXITCODE) { throw "$GateFrom does not contain $branch; the gate run does not cover it." }
     }
-    if ($text -notmatch 'Backend:\s+(PASS|SKIPPED)' -or
+    if ($text -notmatch 'Backend:\s+(PASS|SKIPPED)' -or $text -match '(OCR|ML):\s+FAIL' -or
             $text -notmatch 'Frontend:.*lint PASS, tests PASS.*, prod build PASS') {
         throw "The last gate run did not pass:`n$text"
     }
@@ -115,6 +149,10 @@ if (-not $SkipGate) {
         @(git status --porcelain -- backend docs/api/openapi.yml)
     if ($text -match 'Backend:\s+SKIPPED' -and ($backendChanged | Where-Object { $_ })) {
         throw 'The last gate run skipped the backend, but the branch now changes it; run .\tools\gate.ps1 again.'
+    }
+    $ocrChanged = @(git diff --name-only $baseRef -- ocr) + @(git status --porcelain -- ocr)
+    if ($text -notmatch 'OCR:\s+PASS' -and ($ocrChanged | Where-Object { $_ })) {
+        throw 'The branch changes ocr/, but the last gate run did not pass the ocr verify; run .\tools\gate.ps1 again.'
     }
 }
 
@@ -138,8 +176,15 @@ if ($resumed) {
     $local = @(git rev-list "$mergeBase..HEAD")
     if (-not $pushed -and $local.Count) {
         Write-Host "Squash:  $($local.Count) local commit(s) since $Base folded into the story commit"
+        Write-Host "Old tip: $(git rev-parse --short HEAD) (for git rebase --onto of the branches above)"
         git reset -q --soft $mergeBase
         if ($LASTEXITCODE) { throw 'Squashing the local commits failed.' }
+    }
+    $caches = @(git ls-files --others --exclude-standard | Where-Object {
+        $_ -match '(^|/)(__pycache__|\.pytest_cache|\.ipynb_checkpoints|node_modules|\.mypy_cache)/|\.(pyc|pyo|class)$'
+    })
+    if ($caches.Count) {
+        throw "Untracked caches would be committed; delete them or add them to .gitignore:`n$($caches -join "`n")"
     }
     git add -A
     if ($CommitBody) { git commit -q -m $Commit -m $CommitBody } else { git commit -q -m $Commit }

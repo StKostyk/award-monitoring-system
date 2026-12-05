@@ -150,6 +150,8 @@
         <span paneMeta data-testid="notification-pane-state">{{
           (item.read ? 'notifications.inbox.read' : 'notifications.inbox.unreadState') | transloco
         }}</span>
+      }
+      @if (selected(); as item) {
         <p class="notifications__text" data-testid="notification-pane-text">
           {{ texts.text(item) }}
         </p>

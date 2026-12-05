@@ -38,6 +38,8 @@ function reviewItem(overrides: Partial<ReviewItem> = {}): ReviewItem {
     overdue: false,
     overdueNoticedAt: null,
     documentCount: 1,
+    documentCheck: null,
+    documentConfidence: null,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,
@@ -86,7 +88,15 @@ describe('ReviewQueueComponent', () => {
   const awards = { get: vi.fn() };
   const documents = { list: vi.fn(() => of([])) };
   const dialog = { open: vi.fn() };
-  const reviews = { item: vi.fn(), claim: vi.fn(), handOver: vi.fn() };
+  const reviews = {
+    item: vi.fn(),
+    claim: vi.fn(),
+    handOver: vi.fn(),
+    documentCheck: vi.fn((awardId: number) =>
+      of({ awardId, check: null, confidence: null, recipientNamed: null, fields: [] }),
+    ),
+    flagFields: vi.fn(),
+  };
   const snackBar = { open: vi.fn() };
   const items = [
     reviewItem(),
@@ -97,6 +107,7 @@ describe('ReviewQueueComponent', () => {
       titleUk: 'Диплом',
       reviewer: { id: 30, name: 'Олена', email: 'olena@chnu.edu.ua' },
     }),
+    reviewItem({ awardId: 11, requestId: 12, titleUk: 'Подяка', documentCheck: 'MATCHES' }),
   ];
 
   beforeEach(async () => {
@@ -206,6 +217,19 @@ describe('ReviewQueueComponent', () => {
     expect(fixture.componentInstance.ticked().size).toBe(0);
     fixture.componentInstance.decide('APPROVE');
     expect(held.hold).toHaveBeenCalled();
+  });
+
+  it('ac4_3_a_matching_award_starts_with_title_and_date_ticked', () => {
+    expect(fixture.componentInstance.ticked().has('match')).toBe(false);
+    fixture.componentRef.setInput('selectedId', 11);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ticked().has('match')).toBe(true);
+    const match = element.querySelector(
+      '[data-testid="queue-check-match"] input',
+    ) as HTMLInputElement;
+    expect(match.checked).toBe(true);
+    expect(reviews.documentCheck).toHaveBeenCalledWith(11);
   });
 
   it('ac6_3_j_and_k_move_through_the_queue_a_and_r_open_the_dialogs', () => {
@@ -324,6 +348,32 @@ describe('ReviewQueueComponent', () => {
     expect(reviews.claim).toHaveBeenCalledWith(5, 2);
     expect(reviews.handOver).toHaveBeenCalledWith(5, 3, 40);
     expect(snackBar.open).toHaveBeenCalledWith('Передано', undefined, { duration: 5000 });
+    expect(changed).toHaveLength(1);
+  });
+
+  it('scrum224_a_hand_over_names_the_shown_request_so_its_message_stays', () => {
+    dialog.open.mockReturnValue({ afterClosed: () => of({ id: 40, name: 'Ігор' }) });
+    reviews.claim.mockReturnValue(of({ ...items[0], requestVersion: 3 }));
+    reviews.handOver.mockReturnValue(of(items[0]));
+    const explained: number[] = [];
+    fixture.componentInstance.explained.subscribe((id) => explained.push(id));
+
+    (element.querySelector('[data-testid="queue-hand-over"]') as HTMLButtonElement).click();
+
+    expect(explained).toEqual([5]);
+  });
+
+  it('scrum224_a_stale_mark_names_the_shown_request_and_reads_the_queue_again', () => {
+    fixture.componentRef.setInput('selectedId', 5);
+    fixture.detectChanges();
+    const explained: number[] = [];
+    const changed: boolean[] = [];
+    fixture.componentInstance.explained.subscribe((id) => explained.push(id));
+    fixture.componentInstance.changed.subscribe(() => changed.push(true));
+
+    fixture.componentInstance.markStale();
+
+    expect(explained).toEqual([5]);
     expect(changed).toHaveLength(1);
   });
 

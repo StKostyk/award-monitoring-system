@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
@@ -184,7 +185,7 @@ class AwardFT extends AbstractFunctionalTest {
     }
 
     @Test
-    void ac2_4_ac2_5_aPossibleDuplicateIsSubmittedOnlyWhenAcknowledged() {
+    void ac2_4_ac2_5_ac6_4_aPossibleDuplicateIsSubmittedOnlyWhenAcknowledged() {
         LocalDate date = LocalDate.now(KYIV).minusYears(2).minusDays(17);
         long first = submitted(employee, "Грамота Міністерства освіти і науки", date);
         Response second = as(employee).contentType(ContentType.JSON).body(Map.of(
@@ -200,7 +201,8 @@ class AwardFT extends AbstractFunctionalTest {
 
         AwardApi.submit(employee, id, version, null).then().statusCode(409)
             .body(TYPE, equalTo(TYPE_PREFIX + "award-possible-duplicate"))
-            .body("matches.id", contains((int) first));
+            .body("matches.id", contains((int) first))
+            .body("matches[0].matchProbability", greaterThanOrEqualTo(0.5f));
         as(employee).get(AWARDS + "/" + id).then().statusCode(200).body("status", equalTo("DRAFT"));
         AwardApi.submit(employee, id, version, true).then().statusCode(200).body("status", equalTo("PENDING"));
 

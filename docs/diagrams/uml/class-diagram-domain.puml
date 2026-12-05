@@ -121,6 +121,9 @@ package "award" <<Rectangle>> {
         -status: AwardStatus
         -verificationBadge: boolean
         -visibility: AwardVisibility
+        -source: AwardSource
+        -documentCheck: DocumentCheckStatus
+        -documentConfidence: BigDecimal
         -impactScore: Integer
         -externalUrl: String
         -createdAt: Instant
@@ -278,6 +281,23 @@ package "document" <<Rectangle>> {
         -shownToColleagues: boolean
         -uploadedAt: Instant
         -uploadedBy: User
+        -processingStatus: DocumentProcessingStatus
+        -processedAt: Instant
+        -confidenceScore: BigDecimal
+        -parsedMetadata: Map<String, Object>
+        +verify(): void
+        +startReading(metadata): void
+        +finishReading(status, confidence, metadata): void
+    }
+
+    enum DocumentProcessingStatus {
+        PENDING
+        PROCESSING
+        COMPLETED
+        MANUAL_REVIEW
+        FAILED
+        SKIPPED
+        VERIFIED
     }
 
     enum DocumentFormat {
@@ -296,8 +316,12 @@ package "document" <<Rectangle>> {
 
     note bottom of Document
         Metadata only; the file is an object in MinIO
-        (awards/<award>/<UUID>). Not mapped yet:
-        request_id (Epic 4), parsing columns (OCR, deferred).
+        (awards/<award>/<UUID>). Not mapped yet: request_id.
+        The OCR reading (Epic 3) is parsedMetadata; reviewer marks
+        (ocr_field_reviews), alias votes (ocr_alias_votes),
+        thresholds and duplicate model fits are written through
+        JDBC and have no JPA entity. Award.documentCheckModel
+        (V061) is likewise written through JDBC only.
     end note
 }
 

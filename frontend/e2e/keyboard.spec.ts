@@ -209,15 +209,19 @@ async function enterAndSubmit(page: Page, email: string): Promise<void> {
   await tabTo(page, 'award-category');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('category-option-13')).toBeAttached();
-  const options = await page.locator('mat-option').count();
-  for (let step = 0; step < options; step++) {
-    const active = await page.evaluate(() =>
-      document.querySelector('mat-option.mat-mdc-option-active')?.getAttribute('data-testid'),
+  const activeOption = () =>
+    page.evaluate(
+      () =>
+        document.querySelector('mat-option.mat-mdc-option-active')?.getAttribute('data-testid') ??
+        '',
     );
-    if (active === 'category-option-13') {
-      break;
-    }
+  const options = await page.locator('mat-option').count();
+  let active = await activeOption();
+  for (let step = 0; step < options && active !== 'category-option-13'; step++) {
     await page.keyboard.press('ArrowDown');
+    const previous = active;
+    await expect.poll(activeOption).not.toBe(previous);
+    active = await activeOption();
   }
   await expect(page.getByTestId('category-option-13')).toHaveClass(/mat-mdc-option-active/);
   await page.keyboard.press('Enter');

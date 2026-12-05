@@ -21,7 +21,7 @@ This Requirements Traceability Matrix (RTM) provides complete traceability from 
 | **FR-003** | Core Features | High | All Personas, Transparency Requirement | Real-time award status tracking | US-005 | TC-005 | ⏳ Pending |
 | **FR-004** | User Management | High | RBAC Matrix, Security Requirements | Role-based access control with 9 defined roles | US-002 | TC-006, TC-007 | ⏳ Pending |
 | **FR-005** | User Management | High | Stakeholder Register, LDAP Integration | Employee account creation and profile linking | US-001 | TC-008 | ⏳ Pending |
-| **FR-006** | AI/Automation | Medium | System Description, Efficiency Goals | AI-powered document parsing with confidence scoring | US-006, US-007 | TC-009, TC-010 | ⏳ Pending |
+| **FR-006** | AI/Automation | Medium | System Description, Efficiency Goals | AI-powered document parsing with confidence scoring | US-006, US-007 | TC-009, TC-010, `OcrEngineIT`, the OCR bench (PRD 3.2 §10, 3.3 §10), `docs/ml/MODEL_REPORT.md` | ✅ Done (Features 3.2–3.4, 2026-12-05) |
 | **FR-007** | Analytics | Medium | Prof. Martynyuk Persona, Executive Needs | Faculty performance analytics and reporting | US-009 | TC-011 | ⏳ Pending |
 | **FR-008** | Analytics | High | Prof. Biloskurskyi Persona, Strategic Requirements | University-wide executive dashboard | US-010 | TC-012 | ⏳ Pending |
 | **FR-009** | Analytics | Medium | Anastasia Persona, Personal Growth | Personal achievement dashboard and trends | US-008 | TC-013 | ⏳ Pending |
@@ -56,7 +56,7 @@ This Requirements Traceability Matrix (RTM) provides complete traceability from 
 |-------------------|--------------|--------------|------------|-----------------|---------------------|------------|-------------------------|
 | **IR-001** | Authentication | High | IT Requirements, LDAP Integration | University LDAP/SSO integration | LDAP/Active Directory | TC-033 | ⏳ Pending |
 | **IR-002** | HR Systems | Medium | User Management, Employee Data | HR system integration for employee data | REST API/Database sync | TC-034 | ⏳ Pending |
-| **IR-003** | AI Services | Medium | Document Processing, AI Requirements | Cloud AI services for document parsing | Azure Cognitive/AWS AI | TC-035 | ⏳ Pending |
+| **IR-003** | AI Services | Medium | Document Processing, AI Requirements | Self-hosted OCR engine for document parsing | Tesseract 5 container (ADR-025) | TC-035, `OcrEngineIT`, `ComposeConfigTest` | ✅ Done (3.2.1) |
 | **IR-004** | Communication | Medium | Notification Requirements | Email/SMS notification services | SMTP/SMS gateway | TC-036 | ⏳ Pending |
 | **IR-005** | Monitoring | Medium | System Operations, Observability | Monitoring and logging systems | Prometheus/Grafana | TC-037 | ⏳ Pending |
 
@@ -132,7 +132,7 @@ This Requirements Traceability Matrix (RTM) provides complete traceability from 
 |------------------|--------------|-----------------|--------------|---------------------------|
 | **TC-033** | Authentication | LDAP/SSO integration testing | High | IR-001 |
 | **TC-034** | HR Integration | Employee data synchronization | Medium | IR-002 |
-| **TC-035** | AI Integration | Cloud AI service integration | Medium | IR-003 |
+| **TC-035** | AI Integration | OCR engine integration (`OcrEngineIT`, benchmark) | Medium | IR-003 |
 | **TC-036** | Communication | Email/SMS notification testing | Medium | IR-004 |
 | **TC-037** | Monitoring | System monitoring integration | Medium | IR-005 |
 

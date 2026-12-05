@@ -4,12 +4,15 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
@@ -53,7 +56,9 @@ import { ReviewQueueComponent } from '../review-queue/review-queue.component';
 import { ReworkListComponent } from '../rework-list/rework-list.component';
 import {
   BatchItemResult,
+  DOCUMENT_CHECK_FILTERS,
   DecisionType,
+  DocumentCheckFilter,
   ReviewAssignment,
   ReviewFilters,
   ReviewItem,
@@ -79,11 +84,15 @@ const REASONS = [
   'try-again',
 ];
 
-/** The outcome of the last batch: how many were decided and which awards failed, with the reason key. */
+/**
+ * The outcome of the last batch: how many were decided, which awards failed, with the reason key, and which decided
+ * awards listed as matching their documents no longer matched when decided.
+ */
 export interface BatchSummary {
   done: number;
   total: number;
   failed: { awardId: number; title: string; reason: string }[];
+  changed: { awardId: number; title: string }[];
 }
 
 /** The tabs of the queue, by the `assigned` filter they set. */
@@ -99,6 +108,8 @@ const TABS: { assigned: ReviewAssignment | null; label: string }[] = [
     FormsModule,
     RouterLink,
     MatButton,
+    MatButtonToggle,
+    MatButtonToggleGroup,
     MatCheckbox,
     MatFormField,
     MatLabel,
@@ -141,6 +152,7 @@ export class ReviewListComponent implements OnInit {
   protected readonly lowerLevel: ApprovalLevel | null =
     this.levels.at(-1) === 'DEAN' ? 'FACULTY_SECRETARY' : null;
   protected readonly pageSizes = PAGE_SIZES;
+  protected readonly checks = DOCUMENT_CHECK_FILTERS;
   protected readonly units = signal<OrganizationSummary[]>([]);
   private readonly wide = toSignal(
     inject(BreakpointObserver)
@@ -193,9 +205,26 @@ export class ReviewListComponent implements OnInit {
   );
   readonly busy = signal(false);
   readonly summary = signal<BatchSummary | null>(null);
+  private explainedId: number | null = null;
+  private explainedOnLoad: number | null = null;
 
   constructor() {
-    this.heldDecisions.returned.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+    this.heldDecisions.returned.pipe(takeUntilDestroyed()).subscribe(({ problem }) => {
+      if (problem) {
+        this.explainedId = this.selectedId();
+      }
+      this.refresh();
+    });
+    this.heldDecisions.sent.pipe(takeUntilDestroyed()).subscribe(() => this.readReworkCount());
+    let wasLoading = untracked(this.loading);
+    effect(() => {
+      const loading = this.loading();
+      if (wasLoading && !loading) {
+        this.explainedOnLoad = this.explainedId;
+        this.explainedId = null;
+      }
+      wasLoading = loading;
+    });
     watchLeftSelection(
       {
         selectedId: this.selectedId,
@@ -204,17 +233,31 @@ export class ReviewListComponent implements OnInit {
         check: (awardId) => this.reviews.item(awardId),
       },
       () => {
+        const explained = this.explainedOnLoad === this.selectedId();
+        this.explainedOnLoad = null;
         this.select(null);
-        this.snackBar.open(this.transloco.translate('reviews.queue.selectionGone'), undefined, {
-          duration: 5000,
-        });
+        if (!explained) {
+          this.snackBar.open(this.transloco.translate('reviews.queue.selectionGone'), undefined, {
+            duration: 5000,
+          });
+        }
       },
     );
   }
 
+  /**
+   * Notes that the pane already told the reviewer why the request is out of date, so its departure on the next load of
+   * the queue goes unannounced.
+   *
+   * @param awardId the award of the shown request
+   */
+  explainedGone(awardId: number): void {
+    this.explainedId = awardId;
+  }
+
   ngOnInit(): void {
     this.notice.set((history.state as { notice?: string } | null)?.notice ?? null);
-    this.store.dispatch(ReviewsActions.opened());
+    this.openQueue();
     forkJoin([
       this.organizationList.ofType('FACULTY'),
       this.organizationList.ofType('DEPARTMENT'),
@@ -222,10 +265,7 @@ export class ReviewListComponent implements OnInit {
       next: (lists) => this.units.set(this.inScope(lists.flat())),
       error: () => this.units.set([]),
     });
-    this.reviews.returned(0, 1).subscribe({
-      next: (page) => this.reworkCount.set(page.totalElements),
-      error: () => this.reworkCount.set(null),
-    });
+    this.readReworkCount();
   }
 
   /**
@@ -247,11 +287,23 @@ export class ReviewListComponent implements OnInit {
     }
   }
 
+  /**
+   * Applies a filter change; the document check and the order also go to the URL.
+   *
+   * @param change the filters to change
+   */
   filter(change: Partial<ReviewFilters>): void {
     this.ticked.set(new Set());
-    this.store.dispatch(
-      ReviewsActions.filtersChanged({ filters: { ...this.filters(), ...change } }),
-    );
+    const filters = { ...this.filters(), ...change };
+    this.store.dispatch(ReviewsActions.filtersChanged({ filters }));
+    if ('check' in change || 'order' in change) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { check: filters.check, order: filters.order },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
   }
 
   page(event: PageEvent): void {
@@ -302,11 +354,16 @@ export class ReviewListComponent implements OnInit {
     if (chosen.length === 0 || this.busy()) {
       return;
     }
+    const matching =
+      this.filters().check === 'MATCHES' &&
+      chosen.every((item) => item.documentCheck === 'MATCHES');
     const data: DecisionDialogData<BatchItemResult[]> = {
       decision,
       target: decision === 'ESCALATE' ? this.escalateTarget() : null,
-      documents: 0,
+      documents: chosen.filter((item) => item.documentCount > 0).length,
       count: chosen.length,
+      verifiedDefault: matching,
+      riskBound: matching,
       draft: `batch:${chosen.map((item) => item.awardId).join('-')}`,
       submit: (input: DecisionInput) => {
         this.busy.set(true);
@@ -375,6 +432,7 @@ export class ReviewListComponent implements OnInit {
     this.busy.set(false);
     const failed = results.filter((result) => result.outcome === 'FAILED');
     const titles = new Map(chosen.map((item) => [item.awardId, this.title(item)]));
+    const listed = new Map(chosen.map((item) => [item.awardId, item.documentCheck]));
     this.summary.set({
       done: results.length - failed.length,
       total: results.length,
@@ -383,6 +441,17 @@ export class ReviewListComponent implements OnInit {
         title: titles.get(result.awardId) ?? String(result.awardId),
         reason: reasonOf(result),
       })),
+      changed: results
+        .filter(
+          (result) =>
+            result.outcome === 'DONE' &&
+            listed.get(result.awardId) === 'MATCHES' &&
+            result.documentCheck !== 'MATCHES',
+        )
+        .map((result) => ({
+          awardId: result.awardId,
+          title: titles.get(result.awardId) ?? String(result.awardId),
+        })),
     });
     this.ticked.set(new Set(failed.map((result) => result.awardId)));
     const done = results
@@ -393,9 +462,35 @@ export class ReviewListComponent implements OnInit {
       this.select(null);
     }
     this.store.dispatch(ReviewsActions.itemsDecided({ awardIds: done }));
+    if (done.length > 0) {
+      this.readReworkCount();
+    }
     if (failed.length > 0) {
       this.refresh();
     }
+  }
+
+  /** Loads the queue with the document check and the order of the URL, ignoring values it does not know. */
+  private openQueue(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const check = params.get('check')?.toUpperCase() as DocumentCheckFilter | undefined;
+    const fromUrl: Partial<ReviewFilters> = {
+      check: check !== undefined && this.checks.includes(check) ? check : null,
+      order: params.get('order')?.toLowerCase() === 'check' ? 'check' : null,
+    };
+    const filters = this.filters();
+    if (fromUrl.check === filters.check && fromUrl.order === filters.order) {
+      this.store.dispatch(ReviewsActions.opened());
+    } else {
+      this.store.dispatch(ReviewsActions.filtersChanged({ filters: { ...filters, ...fromUrl } }));
+    }
+  }
+
+  private readReworkCount(): void {
+    this.reviews.returned(0, 1).subscribe({
+      next: (page) => this.reworkCount.set(page.totalElements),
+      error: () => this.reworkCount.set(null),
+    });
   }
 
   private openTab(tab: string | null): void {

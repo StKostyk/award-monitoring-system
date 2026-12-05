@@ -1,11 +1,11 @@
 package ua.edu.chnu.awards.analytics.service;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -18,7 +18,9 @@ import ua.edu.chnu.awards.award.dto.SourceSpelling;
 import ua.edu.chnu.awards.award.dto.YearRange;
 
 /**
- * The categories and awarding organisations that rose or fell the most between the previous period and the period.
+ * The categories and awarding organisations that rose or fell between the previous period and the period: the exact
+ * conditional test of the two periods, with the Benjamini-Hochberg procedure at q = 0.10 across the categories, and
+ * separately across the awarding organisations, the largest changes first.
  */
 @Component
 public class TrendRules {
@@ -34,18 +36,19 @@ public class TrendRules {
      * @param figures  the aggregates
      * @param period   the calendar years
      * @param previous the previous period
+     * @param share    the period's share of the time of both periods (see {@link PeriodHelper#currentShare})
      * @return up to 5 rising and 5 falling categories and awarding organisations
      */
-    public AnalyticsTrends of(UnitFigures figures, YearRange period, YearRange previous) {
+    public AnalyticsTrends of(UnitFigures figures, YearRange period, YearRange previous, double share) {
         List<CategoryTrend> categories = UnitFiguresHelper.byCategory(figures, period, previous).stream()
             .map(comparison -> CategoryTrend.of(comparison.category(),
                 Figure.of(comparison.count(), comparison.previous())))
             .toList();
         return new AnalyticsTrends(
-            directions(categories, CategoryTrend::current, CategoryTrend::previous, CategoryTrend::delta,
-                trend -> trend.category().name()),
-            directions(sources(figures), SourceTrend::current, SourceTrend::previous, SourceTrend::delta,
-                SourceTrend::name));
+            directions(categories, new Counts<>(CategoryTrend::current, CategoryTrend::previous,
+                CategoryTrend::delta, trend -> trend.category().name()), share),
+            directions(sources(figures), new Counts<>(SourceTrend::current, SourceTrend::previous,
+                SourceTrend::delta, SourceTrend::name), share));
     }
 
     private static List<SourceTrend> sources(UnitFigures figures) {
@@ -74,20 +77,39 @@ public class TrendRules {
             .orElseThrow().getKey();
     }
 
-    private static <T> AnalyticsTrends.Directions<T> directions(List<T> entries, Function<T, Long> current,
-                                                                 Function<T, Long> previous, Function<T, Long> delta,
-                                                                 Function<T, String> name) {
+    private static <T> AnalyticsTrends.Directions<T> directions(List<T> entries, Counts<T> counts, double share) {
         List<T> listed = entries.stream()
-            .filter(entry -> current.apply(entry) + previous.apply(entry) >= MINIMUM)
+            .filter(entry -> counts.current().apply(entry) + counts.previous().apply(entry) >= MINIMUM)
             .toList();
-        return new AnalyticsTrends.Directions<>(
-            top(listed.stream().filter(entry -> delta.apply(entry) > 0),
-                Comparator.comparing(delta).reversed().thenComparing(name)),
-            top(listed.stream().filter(entry -> delta.apply(entry) < 0),
-                Comparator.comparing(delta).thenComparing(name)));
+        double[] pValues = listed.stream().mapToDouble(entry -> CountStatisticsUtils.periodsPValue(
+            counts.current().apply(entry), counts.previous().apply(entry), share)).toArray();
+        boolean[] changed = CountStatisticsUtils.benjaminiHochberg(pValues, HighlightRules.FALSE_DISCOVERY_RATE);
+        List<T> rising = new ArrayList<>();
+        List<T> falling = new ArrayList<>();
+        for (int i = 0; i < listed.size(); i++) {
+            T entry = listed.get(i);
+            int direction = CountStatisticsUtils.direction(counts.current().apply(entry),
+                counts.previous().apply(entry), share);
+            if (changed[i] && direction != 0) {
+                (direction > 0 ? rising : falling).add(entry);
+            }
+        }
+        rising.sort(Comparator.comparing(counts.delta()).reversed().thenComparing(counts.name()));
+        falling.sort(Comparator.comparing(counts.delta()).thenComparing(counts.name()));
+        return new AnalyticsTrends.Directions<>(rising.stream().limit(LIMIT).toList(),
+            falling.stream().limit(LIMIT).toList());
     }
 
-    private static <T> List<T> top(Stream<T> entries, Comparator<T> order) {
-        return entries.sorted(order).limit(LIMIT).toList();
+    /**
+     * How to read the counts of a trend entry.
+     *
+     * @param current  the count of the period
+     * @param previous the count of the previous period
+     * @param delta    the change
+     * @param name     the name ties are ordered by
+     * @param <T>      the entry type
+     */
+    private record Counts<T>(Function<T, Long> current, Function<T, Long> previous, Function<T, Long> delta,
+                             Function<T, String> name) {
     }
 }

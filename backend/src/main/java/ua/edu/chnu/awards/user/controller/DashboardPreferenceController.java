@@ -4,6 +4,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,5 +49,17 @@ public class DashboardPreferenceController {
     public ResponseEntity<DashboardPreferences> update(@RequestBody DashboardPreferences request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(preferences.update(access.callerId(), request));
+    }
+
+    /**
+     * Changes only the scheme or the dashboards the request names and keeps the rest.
+     *
+     * @param request the scheme or none, and the layouts to replace (null to restore a default)
+     * @return the stored choice after the change
+     */
+    @PatchMapping
+    public ResponseEntity<DashboardPreferences> change(@RequestBody DashboardPreferences request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(preferences.change(access.callerId(), request));
     }
 }

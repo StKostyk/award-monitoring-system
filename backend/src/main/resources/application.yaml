@@ -160,11 +160,30 @@ app:
   workflow:
     review-working-days: ${APP_REVIEW_WORKING_DAYS:3}
     overdue-cron: ${APP_WORKFLOW_OVERDUE_CRON:0 5 * * * *}
+  # Fellegi-Sunter duplicate model (3.4.6): weekly EM fit once there are enough candidate pairs
+  duplicates:
+    fit-cron: ${APP_DUPLICATE_FIT_CRON:0 30 5 * * MON}
+    min-pairs: 2000
+    probability: 0.5
+  # Reading of certificates by the OCR engine (Feature 3.2, ADR-025); Compose switches it on for the app container
+  ocr:
+    enabled: ${APP_OCR_ENABLED:false}
+    url: ${APP_OCR_URL:http://localhost:8090}
+    max-attempts: ${APP_OCR_MAX_ATTEMPTS:3}
+    # calibrated probability of a read field from ocr/field-model.json (3.4.4, ADR-026); false keeps the confidence
+    model-enabled: ${APP_OCR_MODEL_ENABLED:true}
+    # document check threshold chosen by Learn-then-Test with an error guarantee (3.4.5, ADR-026)
+    calibration-cron: ${APP_OCR_CALIBRATION_CRON:0 0 5 * * *}
+    risk:
+      epsilon: 0.02
+      delta: 0.10
+      min-units: 200
+      window-days: 365
   documents:
     bucket: ${STORAGE_BUCKET:award-documents}
     max-file-size: 10MB
     max-files-per-award: 10
-    sweep-cron: ${APP_DOCUMENTS_SWEEP_CRON:0 30 3 * * *}
+    sweep-cron: ${APP_DOCUMENTS_SWEEP_CRON:0 30 4 * * *}
     sweep-age: ${APP_DOCUMENTS_SWEEP_AGE:24h}
     user-quota: ${APP_DOCUMENTS_USER_QUOTA:50MB}
     upload-rate: ${APP_DOCUMENTS_UPLOAD_RATE:20}
@@ -295,6 +314,9 @@ management:
       show-details: when_authorized
       probes:
         enabled: true
+      # DEGRADED (the OCR engine unreachable) ranks below UP: uploads keep working, so the application stays UP
+      status:
+        order: down, out-of-service, up, degraded, unknown
       group:
         liveness:
           include: livenessState,ping

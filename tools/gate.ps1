@@ -13,7 +13,12 @@
     when it was merged); -Full runs it regardless. The frontend checks run in a background job while the backend
     verify runs (-Sequential runs them afterwards); every phase prints its duration. When verify fails on one
     integration or functional test class only (no unit failure), that class runs once more and, if it passes, the
-    coverage check follows; the summary names the class as flaky.
+    coverage check follows; the summary names the class as flaky. The OCR engine project (ocr/, ADR-025) gets its
+    static checks with -StaticOnly and its verify (unit tests, the IT against the built image, coverage) in the full
+    run, both only when ocr/ changed since develop or with -Full; its result is the OCR line of the summary.
+    When ml/ changed since develop (or with -Full), its pytest suite runs in both modes (ML line, build/gate-ml.log);
+    any file in build/ml other than the synthetic set, real-summary.md and the aggregate study output (report.md,
+    results.json, field-model.json, figures, duplicates.json, duplicates.md) fails the gate.
     When infra/backup/ or docker-compose.prod.yml changed since develop, infra/backup/test.sh runs last (it needs
     the development postgres and minio containers; output in build/gate-backup.log).
     With less than -MinFreeGb of free memory after the static checks the run switches to -Sequential by itself;
@@ -43,6 +48,7 @@
     .\tools\gate.ps1
     .\tools\detach.ps1 gate tools\gate.ps1
 #>
+#Requires -Version 7
 [CmdletBinding()]
 param(
     [switch]$StaticOnly,
@@ -112,10 +118,10 @@ function Format-Elapsed([datetime]$start) {
     return '{0}m{1:00}s' -f [int][math]::Floor($span.TotalMinutes), $span.Seconds
 }
 
-function Invoke-Maven([string[]]$Goals, [string]$Label) {
+function Invoke-Maven([string[]]$Goals, [string]$Label, [string]$Pom = (Join-Path $backend 'pom.xml')) {
     $start = Get-Date
     Write-Host "$(Get-Date -Format 'HH:mm:ss') $Label..." -NoNewline
-    & $mvnw -f (Join-Path $backend 'pom.xml') @Goals *> $log
+    & $mvnw -f $Pom @Goals *> $log
     $ok = $LASTEXITCODE -eq 0
     Write-Host " $(if ($ok) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $start))"
     return $ok
@@ -185,6 +191,74 @@ if ($FrontendOnly) {
     Write-Host 'Fix the violations above, then run the gate again.'
     Exit-Gate 1
 }
+# Module boundaries break across stacked branches without a compile or static error (#608): -StaticOnly also runs
+# ModularityTest when backend/ changed since develop
+if ($StaticOnly -and -not $FrontendOnly -and (git -C $root diff --name-only develop -- backend/src/main)) {
+    $modularity = Invoke-Maven @('-o', '-q', 'surefire:test', '-Dtest=ModularityTest',
+        '-Dsurefire.failIfNoSpecifiedTests=false', '-Djacoco.skip=true') 'modularity'
+    if (-not $modularity) {
+        Select-String -Path $log -Pattern 'Violation|Module .* depends|FAIL' | Select-Object -First 15 |
+            ForEach-Object { $_.Line }
+        Write-Host 'ModularityTest failed: fix the module dependency above (build/gate.log), then run the gate again.'
+        Exit-Gate 1
+    }
+}
+# The OCR engine (ADR-025) is a separate Maven project: static checks with -StaticOnly, verify (unit, the IT
+# against the built image, coverage) in the full run; both only when ocr/ changed since develop or with -Full
+$ocrPom = Join-Path $root 'ocr\pom.xml'
+$ocrChanged = $Full -or [bool](@(git -C $root diff --name-only develop -- ocr) + @(git -C $root status --porcelain -- ocr) |
+    Where-Object { $_ })
+if ($StaticOnly -and $ocrChanged) {
+    $verifyLog = $log
+    $log = Join-Path $logDir 'gate-ocr.log'
+    $ocrStatic = Invoke-Maven @('-o', '-q', 'test-compile', 'checkstyle:check', 'pmd:check', 'spotbugs:check') 'ocr static' $ocrPom
+    if (-not $ocrStatic) {
+        Select-String -Path $log -Pattern '^\[ERROR\] .*\.java|^\[WARN\].*\.java|^\[ERROR\] (High|Medium|Low):' |
+            Select-Object -First 20 | ForEach-Object { $_.Line }
+        Write-Host 'Fix the ocr/ findings above (build/gate-ocr.log, ocr/target/checkstyle-result.xml, pmd.xml).'
+        Exit-Gate 1
+    }
+    $log = $verifyLog
+}
+
+# The dataset tools of the recognition models (ml/, Feature 3.4): pytest when ml/ changed since develop or with
+# -Full; build/ml may hold only the synthetic set, the counts-only summary of the real set (3.4.2, AC-2.4) and the
+# aggregate output of the model study (3.4.3) and of the duplicate study (3.4.6), and the synthetic pages, fonts,
+# band features and report of the kind word study (3.4.10)
+$ml = 'SKIPPED (no ml/ changes since develop; -Full runs it)'
+$mlOk = $true
+$mlChanged = $Full -or [bool](@(git -C $root diff --name-only develop -- ml) + @(git -C $root status --porcelain -- ml) |
+    Where-Object { $_ })
+$mlAllowed = '^(synthetic-(readings|rows)\.jsonl|synthetic\.csv|real-summary\.md|dataset-(ocr|rows)\.log|' +
+    'report\.md|results\.json|field-model\.json|duplicates\.(json|md)|(reliability|roc|pr)-[a-z0-9-]+\.png|cost\.png|learning-curve\.png|' +
+    'page-\d{5}\.(jpg|png)|labels\.jsonl|bands\.csv|features\.f32|kind-report\.md|[A-Za-z_]+(-[A-Za-z]+)*(\[wght\])?\.ttf)$'
+$mlStray = @(Get-ChildItem (Join-Path $root 'build\ml') -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notmatch $mlAllowed })
+if ($mlStray.Count -gt 0) {
+    $mlOk = $false
+    $ml = "FAIL ($($mlStray.Count) unexpected files in build/ml; real data stays in the private directory)"
+} elseif ($mlChanged) {
+    $mlStart = Get-Date
+    Write-Host "$(Get-Date -Format 'HH:mm:ss') ml pytest..." -NoNewline
+    $mlLog = Join-Path $logDir 'gate-ml.log'
+    if (Get-Command python -ErrorAction SilentlyContinue) {
+        & python -m pytest (Join-Path $root 'ml\tests') -q -p no:cacheprovider *> $mlLog
+        $mlOk = $LASTEXITCODE -eq 0
+    } else {
+        Set-Content -Path $mlLog -Value 'python is not on PATH; ml/ needs Python 3.12 or later with ml/requirements.txt'
+        $mlOk = $false
+    }
+    $mlPassed = Select-String -Path $mlLog -Pattern '(\d+) passed' | Select-Object -Last 1
+    $mlCount = if ($mlPassed) { $mlPassed.Matches[0].Groups[1].Value } else { '0' }
+    $ml = if ($mlOk) { "PASS ($mlCount tests)" } else { 'FAIL (build/gate-ml.log)' }
+    Write-Host " $(if ($mlOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $mlStart))"
+}
+if (-not $mlOk) {
+    Write-Host "ML: $ml"
+    if (Test-Path (Join-Path $logDir 'gate-ml.log')) { Get-Content (Join-Path $logDir 'gate-ml.log') -Tail 15 }
+    if ($StaticOnly) { Exit-Gate 1 }
+}
+
 $frontendChecks = {
     param([string]$root, [string]$logDir, [bool]$staticOnly)
     $result = @{ Lines = @() }
@@ -370,6 +444,35 @@ if ($FrontendOnly) {
     }
 }
 
+$ocr = 'SKIPPED (no ocr/ changes since develop; -Full runs it)'
+$ocrOk = $true
+if ($FrontendOnly -and $previous['OCR']) {
+    $ocr = "$($previous['OCR']) (kept, -FrontendOnly)"
+    $ocrOk = $previous['OCR'] -notmatch '^FAIL'
+} elseif ($ocrChanged -and -not $FrontendOnly) {
+    $verifyLog = $log
+    $log = Join-Path $logDir 'gate-ocr.log'
+    $ocrOk = Invoke-Maven @('-o', 'verify') 'ocr verify' $ocrPom
+    $ocrCounts = @(Select-String -Path $log -Pattern 'Tests run: (\d+), Failures: \d+, Errors: \d+, Skipped: \d+\s*$' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value })
+    $ocrCoverage = '?'
+    $ocrReport = Join-Path $root 'ocr\target\site\jacoco\jacoco.csv'
+    if (Test-Path $ocrReport) {
+        $rows = Import-Csv $ocrReport
+        $missed = ($rows | Measure-Object -Property LINE_MISSED -Sum).Sum
+        $covered = ($rows | Measure-Object -Property LINE_COVERED -Sum).Sum
+        if ($missed + $covered -gt 0) { $ocrCoverage = '{0:N1}% lines' -f (100.0 * $covered / ($missed + $covered)) }
+    }
+    $unitCount = if ($ocrCounts.Count -ge 1) { $ocrCounts[0] } else { '?' }
+    $itCount = if ($ocrCounts.Count -ge 2) { $ocrCounts[-1] } else { '0' }
+    $ocr = "$(if ($ocrOk) { 'PASS' } else { 'FAIL (build/gate-ocr.log)' }) ($unitCount unit, $itCount IT, coverage $ocrCoverage)"
+    if (-not $ocrOk) {
+        Select-String -Path $log -Pattern '^\[ERROR\]\s{3}|Tests run:.*(Failures: [1-9]|Errors: [1-9])|violation' |
+            Select-Object -First 20 | ForEach-Object { $_.Line }
+    }
+    $log = $verifyLog
+}
+
 $frontend = 'skipped'
 $frontendOk = $true
 if (-not $SkipFrontend) {
@@ -414,7 +517,7 @@ if ($backupChanged | Where-Object { $_ }) {
     Write-Host " $(if ($backupOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $backupStart))"
 }
 
-$passed = $backendOk -and $frontendOk -and $backupOk
+$passed = $backendOk -and $ocrOk -and $mlOk -and $frontendOk -and $backupOk
 $interruption = if (-not $passed) { Get-InterruptionReason }
 if ($interruption) { $backendStatus = "INVALID ($interruption; run the gate again)" }
 
@@ -428,6 +531,8 @@ IT/FT:    $integration
 Coverage: $coverage
 Static:   checkstyle=0, pmd=0, spotbugs=0
 Backend:  $backendStatus
+OCR:      $ocr
+ML:       $ml
 Frontend: $frontend
 Backup:   $backup
 "@

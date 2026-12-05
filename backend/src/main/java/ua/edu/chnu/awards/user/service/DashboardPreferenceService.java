@@ -60,12 +60,39 @@ public class DashboardPreferenceService {
         if (!SCHEMES.contains(scheme)) {
             throw invalid("colorScheme");
         }
-        if (!DASHBOARDS.containsAll(request.layouts().keySet())) {
+        DashboardPreferences stored = new DashboardPreferences(scheme, validLayouts(request.layouts()));
+        queries.save(userId, stored);
+        return stored;
+    }
+
+    /**
+     * Changes only what the request names: a scheme replaces the stored one, a dashboard with a layout replaces that
+     * dashboard's layout, a dashboard with null returns to its default; everything left out stays as stored.
+     *
+     * @param userId the person
+     * @param change the scheme or null, and the layouts to replace or reset
+     * @return the stored choice after the change
+     */
+    @Transactional
+    public DashboardPreferences change(long userId, DashboardPreferences change) {
+        String scheme = change.colorScheme();
+        if (scheme != null && !SCHEMES.contains(scheme)) {
+            throw invalid("colorScheme");
+        }
+        List<String> reset = Arrays.stream(Dashboard.values()).map(Enum::name)
+            .filter(name -> change.layouts().containsKey(name) && change.layouts().get(name) == null)
+            .toList();
+        Map<String, DashboardLayout> layouts = validLayouts(change.layouts());
+        return queries.merge(userId, scheme, layouts, reset);
+    }
+
+    private static Map<String, DashboardLayout> validLayouts(Map<String, DashboardLayout> requested) {
+        if (!DASHBOARDS.containsAll(requested.keySet())) {
             throw invalid(LAYOUTS);
         }
         Map<String, DashboardLayout> layouts = new LinkedHashMap<>();
         for (Dashboard dashboard : Dashboard.values()) {
-            DashboardLayout layout = request.layouts().get(dashboard.name());
+            DashboardLayout layout = requested.get(dashboard.name());
             if (layout != null) {
                 String field = LAYOUTS + "." + dashboard.name();
                 check(dashboard, layout.order(), field + ".order");
@@ -73,9 +100,7 @@ public class DashboardPreferenceService {
                 layouts.put(dashboard.name(), layout);
             }
         }
-        DashboardPreferences stored = new DashboardPreferences(scheme, layouts);
-        queries.save(userId, stored);
-        return stored;
+        return layouts;
     }
 
     private static void check(Dashboard dashboard, List<String> names, String field) {

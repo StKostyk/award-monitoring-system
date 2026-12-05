@@ -180,3 +180,7 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
 .env.prod
+
+# Python caches of ml/
+__pycache__/
+.pytest_cache/

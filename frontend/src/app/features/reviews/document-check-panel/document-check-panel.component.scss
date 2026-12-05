@@ -1,0 +1,124 @@
+:host {
+  display: block;
+}
+
+.check {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--app-radius-md);
+}
+
+.check__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.check__title {
+  margin: 0;
+  font: var(--mat-sys-title-small);
+}
+
+.check__chip--check {
+  border-color: var(--mat-sys-error);
+  color: var(--mat-sys-error);
+}
+
+.check__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check__field {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 4px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  font: 400 0.875rem / 1.4 var(--app-font-body);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.check__label {
+  grid-row: span 3;
+  color: var(--app-muted);
+}
+
+.check__values {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.check__caption {
+  margin-right: 6px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+}
+
+.check__differs {
+  padding: 0 2px;
+  border-bottom: 2px solid var(--mat-sys-error);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font-weight: 700;
+}
+
+.check__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.check__result {
+  font-weight: 600;
+}
+
+.check__result--MATCH {
+  color: var(--app-ok);
+}
+
+.check__result--DIFFERS {
+  color: var(--mat-sys-error);
+}
+
+.check__mark {
+  margin-left: -10px;
+}
+
+.check__flagged,
+.check__recipient {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.check__recipient--missing {
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .check__field {
+    grid-template-columns: 1fr;
+  }
+
+  .check__label {
+    grid-row: auto;
+  }
+}

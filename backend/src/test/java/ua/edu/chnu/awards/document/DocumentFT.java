@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.nullValue;
 import static ua.edu.chnu.awards.common.web.ApiExceptionHandler.TYPE_PREFIX;
 import static ua.edu.chnu.awards.support.DocumentApi.DOCUMENTS;
 import static ua.edu.chnu.awards.support.DocumentApi.SMALL;
@@ -35,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import io.restassured.RestAssured;
 import io.restassured.response.Response;
 
 import ua.edu.chnu.awards.authz.RoleType;
@@ -131,6 +133,29 @@ class DocumentFT extends AbstractFunctionalTest {
 
         as(employee).get(AwardApi.AWARDS + "/" + award + "/documents").then().statusCode(200)
             .body("fileName", contains("диплом.pdf", "photo.jpeg", "scan.png", "image.webp"));
+    }
+
+    @Test
+    void ocr_ac2_3_ac2_7_documentsShowTheirReadingAndTheExtractionIsForReadersOnly() {
+        long award = AwardApi.complete(employee, Map.of("titleUk", "Стан читання"));
+        long document = upload(employee, award, "грамота.pdf", pdf(SMALL), "CERTIFICATE").then().statusCode(201)
+            .body("processing.status", equalTo("SKIPPED"))
+            .body("processing.processedAt", nullValue())
+            .extract().jsonPath().getLong("id");
+
+        as(employee).get(AwardApi.AWARDS + "/" + award + "/documents").then().statusCode(200)
+            .body("processing.status", contains("SKIPPED"));
+        as(employee).get(DOCUMENTS + document + "/extraction").then().statusCode(200)
+            .body("documentId", equalTo((int) document))
+            .body("status", equalTo("SKIPPED"))
+            .body("confidence", nullValue())
+            .body("source", nullValue())
+            .body("fields.size()", equalTo(0))
+            .body("text", nullValue());
+        as(tokenOf(OUTSIDER)).get(DOCUMENTS + document + "/extraction").then().statusCode(404)
+            .body(TYPE, equalTo(TYPE_PREFIX + "document-not-found"));
+        as(employee).get(DOCUMENTS + Long.MAX_VALUE + "/extraction").then().statusCode(404);
+        RestAssured.given().get(DOCUMENTS + document + "/extraction").then().statusCode(401);
     }
 
     @Test

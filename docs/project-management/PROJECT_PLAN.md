@@ -359,6 +359,22 @@ Current status: [BACKLOG.md](BACKLOG.md) and the epic trackers in [docs/epics](.
   signed-in pages, which moves to Epic 9.
 - **Next**: Epic 9 (production hardening and the demo deployment).
 
+## Addendum 2026-12-05: After the OCR Features of Epic 3
+
+- **Velocity**: Features 3.2, 3.3 and 3.4 delivered 106 points between 2026-11-30 and 2026-12-05 (27, 21 and 58,
+  fix stories included), against 23 and 25 planned for 3.2 and 3.3; 3.4 was added after 3.3 to replace the
+  per-field thresholds with models.
+- **Delivered scope**: Tesseract reads certificates and diplomas in an isolated container and the form suggests
+  title, issuer and date (3.2); deskew and contrast, the document check in the review queue with reviewer marks and
+  bulk approval of matching awards (3.3); reading features, a labelled set, a calibrated field model, a threshold
+  with an error guarantee, a three-class duplicate model and the kind word from the image (3.4). Every feature was
+  walked through its manual scenario.
+- **Measured instead of assumed**: the BRD parsing metric is answered by the benchmark and the model report: field
+  share 76 % on the synthetic bench (target 70 %), the field model at AUC 0.946 on the real set of 206 documents
+  of 8 persons (`docs/ml/MODEL_REPORT.md`).
+- **Not built**: reading of handwriting, an audit row for the reading itself, the threshold and marks tied to a
+  model version (open design question of 3.4), a second engine behind the `OcrEngine` port.
+
 ---
 
 ## Summary

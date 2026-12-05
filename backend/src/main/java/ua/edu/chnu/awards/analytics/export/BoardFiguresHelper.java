@@ -57,7 +57,8 @@ final class BoardFiguresHelper {
         String sentence = projection.status() == TrendProjection.Status.PROJECTED
             ? labels.text("board.projection", String.valueOf(projection.year()),
                 String.valueOf(projection.estimate()), String.valueOf(projection.basis().from()),
-                String.valueOf(projection.basis().to()))
+                String.valueOf(projection.basis().to()), String.valueOf(projection.lower()),
+                String.valueOf(projection.upper()))
             : labels.text("board.projection.tooFew");
         return page("trend", labels, List.of(sentence), List.of(table), List.of(chart));
     }

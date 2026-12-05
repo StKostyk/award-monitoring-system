@@ -305,7 +305,7 @@ test.describe('award drafts and submission on a phone', () => {
     await expect(page.getByTestId('award-title')).toHaveValue('Best paper award');
   });
 
-  test('ac2_4 ac2_5 ac2_6 a possible duplicate is submitted only after confirmation', async ({
+  test('ac2_4 ac2_5 ac2_6 3.4 ac6_4 a possible duplicate is submitted only after confirmation', async ({
     page,
   }) => {
     const title = `Грамота МОН ${uniqueToken()} ${uniqueToken()}`;
@@ -324,6 +324,7 @@ test.describe('award drafts and submission on a phone', () => {
     await submitWithoutDocuments(page);
     await expect(page.getByRole('dialog')).toContainText('Можливо, цю нагороду вже внесено');
     await expect(page.getByRole('dialog').getByRole('link', { name: title })).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText(/Імовірність дубліката \d+ %/);
     await page.getByTestId('duplicate-cancel').click();
     await expect(page.getByTestId('award-form-message')).toContainText('Чернетку збережено');
     await toStep(page, 1);

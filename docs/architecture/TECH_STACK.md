@@ -145,6 +145,14 @@ are recorded in the ADR addenda.
 | Messaging | Spring application events with the Spring Modulith event publication registry (`spring-modulith-starter-jdbc`, table `event_publication`); still no broker | ADR-006 addendum 2026-10-09 |
 | Mail | HTML part in the university brand next to the plain text in every e-mail | Feature 7.2 |
 
+## Addendum 2026-12-05: After Epic 3 (OCR and recognition models)
+
+| **Layer** | **Change** | **Reference** |
+|-----------|------------|---------------|
+| Document reading | Tesseract 5 (`ukr+eng`) and poppler-utils in their own container `ocr` (Temurin 21 JRE, plain `com.sun.net.httpserver` wrapper, internal network only); deskew, contrast stretch and the kind word classifier in pure Java | ADR-025 |
+| Recognition models | Field model (logistic regression with Platt calibration), document check threshold (Learn-then-Test), duplicate model (Fellegi-Sunter, three classes, EM) and kind classifier: fitted offline in Python 3 (scikit-learn 1.7, SciPy, NumPy, Matplotlib, pypdfium2, pytest; `ml/`), shipped as JSON files and evaluated in Java; no ML runtime in production | ADR-026, `docs/ml/MODEL_REPORT.md` |
+| Database | `pg_trgm` trigram indexes on lower-cased titles for the duplicate candidates | V063 |
+
 ---
 
 ## Conclusion

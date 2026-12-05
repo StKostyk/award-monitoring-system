@@ -23,7 +23,9 @@ class NightlyScheduleTest {
         "0 30 2 * * *, 2027-03-27",
         "0 0 4 * * *, 2027-03-27",
         "0 30 2 * * *, 2026-10-24",
-        "0 0 4 * * *, 2026-10-24"
+        "0 0 4 * * *, 2026-10-24",
+        "0 30 4 * * *, 2027-03-27",
+        "0 30 4 * * *, 2026-10-24"
     })
     void ac1_2_theErasureAndRetentionRunsFireOnceANightAcrossTheClockChange(String cron, LocalDate from) {
         CronExpression expression = CronExpression.parse(cron);

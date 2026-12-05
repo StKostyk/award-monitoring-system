@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ import ua.edu.chnu.awards.award.dto.ReviewerCandidate;
 import ua.edu.chnu.awards.award.dto.ReviewerChange;
 import ua.edu.chnu.awards.award.dto.UserRef;
 import ua.edu.chnu.awards.award.entity.ApprovalLevel;
+import ua.edu.chnu.awards.award.entity.DocumentCheckStatus;
 import ua.edu.chnu.awards.award.entity.RequestStatus;
 import ua.edu.chnu.awards.award.service.AwardNotFoundException;
 import ua.edu.chnu.awards.award.service.ReviewAssignment;
@@ -79,6 +81,40 @@ class ReviewEndpointsTest extends AbstractAwardEndpointsTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].overdueNoticedAt").value("2026-10-07T08:05:00Z"));
         verify(queue).list(new ReviewQuery(null, ApprovalLevel.FACULTY_SECRETARY, null, false, true), 0, 20);
+    }
+
+    @Test
+    void ac34_theCheckFilterAndOrderReachTheQueueAndItemsCarryTheCheck() throws Exception {
+        when(queue.list(any(), anyInt(), anyInt())).thenReturn(new PageImpl<>(List.of(item()), PageRequest.of(0, 20),
+            1));
+
+        mockMvc.perform(get(REVIEWS).param("check", "CHECK").param("order", "check").with(secretary()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].documentCheck").value("CHECK"))
+            .andExpect(jsonPath("$.content[0].documentConfidence").value(0.64));
+        verify(queue).list(new ReviewQuery(null, null, null, false, false, ReviewQuery.CheckFilter.CHECK,
+            ReviewQuery.Order.CHECK), 0, 20);
+    }
+
+    @Test
+    void ac34_noneFiltersAwardsWithoutACheckAndTheDefaultOrderIsTheDeadline() throws Exception {
+        when(queue.list(any(), anyInt(), anyInt())).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        mockMvc.perform(get(REVIEWS).param("check", "NONE").param("order", "deadline").with(secretary()))
+            .andExpect(status().isOk());
+        verify(queue).list(new ReviewQuery(null, null, null, false, false, ReviewQuery.CheckFilter.NONE,
+            ReviewQuery.Order.DEADLINE), 0, 20);
+    }
+
+    @Test
+    void ac34_anUnknownCheckOrOrderAnswers400() throws Exception {
+        mockMvc.perform(get(REVIEWS).param("check", "MAYBE").with(secretary()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.type").value(PROBLEM + "invalid-parameter"))
+            .andExpect(jsonPath("$.parameter").value("check"));
+        mockMvc.perform(get(REVIEWS).param("order", "confidence").with(secretary()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.parameter").value("order"));
     }
 
     @Test
@@ -165,6 +201,7 @@ class ReviewEndpointsTest extends AbstractAwardEndpointsTest {
         return new ReviewItem(5L, 8L, 3L, "Certificate", "Грамота", AwardRecipient.PERSON,
             new UserRef(21L, "Анастасія Коваль", "employee.fmi@chnu.edu.ua"), null, null,
             ApprovalLevel.FACULTY_SECRETARY, RequestStatus.SUBMITTED, null, Instant.parse("2026-10-01T08:00:00Z"),
-            Instant.parse("2026-10-06T21:00:00Z"), false, Instant.parse("2026-10-07T08:05:00Z"), 2, null, false, true);
+            Instant.parse("2026-10-06T21:00:00Z"), false, Instant.parse("2026-10-07T08:05:00Z"), 2,
+            DocumentCheckStatus.CHECK, new BigDecimal("0.6400"), null, false, true);
     }
 }

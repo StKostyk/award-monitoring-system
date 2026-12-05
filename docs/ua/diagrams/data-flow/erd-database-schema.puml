@@ -2,7 +2,7 @@
 !theme plain
 skinparam linetype ortho
 
-title Система Моніторингу та Відстеження Нагород - Діаграма Сутність-Зв'язок (реалізація, V045)
+title Система Моніторингу та Відстеження Нагород - Діаграма Сутність-Зв'язок (реалізація, V064)
 
 ' * обов'язкове (NOT NULL); усі мітки часу — TIMESTAMPTZ
 
@@ -17,6 +17,8 @@ entity "users\n(користувачі)" as users {
     * account_status : VARCHAR(20)
     * organization_id : BIGINT <<FK>>
     last_login_at : TIMESTAMPTZ
+    added_by_id : BIGINT <<FK>>
+    invited_at : TIMESTAMPTZ
     * created_at : TIMESTAMPTZ
     * updated_at : TIMESTAMPTZ
     * version : BIGINT
@@ -88,6 +90,16 @@ entity "user_devices\n(пристрої користувачів)" as devices {
     * first_seen_at : TIMESTAMPTZ
     * last_used_at : TIMESTAMPTZ
 }
+
+entity "dashboard_preferences" as dash_prefs {
+    * user_id : BIGINT <<PK, FK>>
+    --
+    * hidden_widgets : TEXT[]
+    * color_scheme : VARCHAR(10)
+    * layouts : JSONB
+    * onboarding : JSONB
+    * updated_at : TIMESTAMPTZ
+}
 }
 
 package "Нагороди" {
@@ -109,7 +121,13 @@ entity "awards\n(нагороди)" as awards {
     * status : VARCHAR(20)
     * verification_badge : BOOLEAN
     * visibility : VARCHAR(20)
+    * source : VARCHAR(10)
     impact_score : INTEGER
+    document_check : VARCHAR(10)
+    document_confidence : NUMERIC(5,4)
+    document_check_model : VARCHAR(16)
+    * search_vector : TSVECTOR <<generated>>
+    * search_text : TEXT <<generated>>
     * created_at : TIMESTAMPTZ
     * updated_at : TIMESTAMPTZ
     * version : BIGINT
@@ -166,6 +184,52 @@ entity "documents\n(документи)" as documents {
     processed_at : TIMESTAMPTZ
     * uploaded_at : TIMESTAMPTZ
     * uploaded_by : BIGINT <<FK>>
+}
+
+entity "ocr_alias_votes" as alias_votes {
+    * vote_id : BIGINT <<PK>>
+    --
+    * field : VARCHAR(30)
+    * recognised : VARCHAR(500)
+    * value : VARCHAR(255)
+    * user_id : BIGINT <<FK>>
+    * created_at : TIMESTAMPTZ
+}
+
+entity "ocr_field_reviews" as field_reviews {
+    * review_id : BIGINT <<PK>>
+    --
+    * document_id : BIGINT <<FK>>
+    * field : VARCHAR(30)
+    * confidence : NUMERIC(5,4)
+    * flagged : BOOLEAN
+    reviewer_id : BIGINT <<FK>>
+    * reviewed_at : TIMESTAMPTZ
+}
+
+entity "ocr_risk_thresholds" as risk_thresholds {
+    * computation_id : BIGINT <<PK>>
+    --
+    * threshold : NUMERIC(3,2)
+    * epsilon : NUMERIC(4,3)
+    * delta : NUMERIC(4,3)
+    * source : VARCHAR(10)
+    * units : INTEGER
+    * errors : INTEGER
+    * curve : JSONB
+    * computed_at : TIMESTAMPTZ
+}
+
+entity "duplicate_model_fits" as duplicate_fits {
+    * fit_id : BIGINT <<PK>>
+    --
+    * source : VARCHAR(10)
+    * pairs : INTEGER
+    * match_share : NUMERIC(6,5)
+    * parameters : JSONB
+    * iterations : INTEGER
+    log_likelihood : DOUBLE PRECISION
+    * fitted_at : TIMESTAMPTZ
 }
 }
 
@@ -335,6 +399,8 @@ users ||--o{ delegations : "делегує / отримує"
 delegations }o--|| organizations : "в області"
 users ||--o{ tokens : "має"
 users ||--o{ devices : "входить з"
+users ||--o| dash_prefs : "налаштовує"
+users |o--o{ users : "додає (added_by)"
 
 users ||--o{ awards : "володіє"
 awards }o--|| organizations : "подано в"
@@ -345,6 +411,9 @@ awards ||--o{ versions : "версії"
 users |o--o{ versions : "виконує"
 awards |o--o{ documents : "має"
 users ||--o{ documents : "завантажує"
+users ||--o{ alias_votes : "голосує"
+documents ||--o{ field_reviews : "позначено"
+users |o--o{ field_reviews : "позначає"
 
 awards ||--o| requests : "подана як"
 users ||--o{ requests : "подає"
@@ -385,6 +454,14 @@ note bottom of documents
     Унікальність (award_id, checksum_sha256);
     document_type і description з V025;
     shown_to_colleagues з V037.
+    processing_status: PENDING, PROCESSING, COMPLETED,
+    MANUAL_REVIEW, FAILED, SKIPPED, VERIFIED (V056);
+    parsed_metadata не потрапляє до аудиту (V056).
+end note
+
+note bottom of risk_thresholds
+    ocr_risk_thresholds і duplicate_model_fits
+    містять лише агрегати, без зв'язків (V062, V063).
 end note
 
 note right of requests

@@ -35,8 +35,22 @@ describe('HighlightsComponent', () => {
   it('ac2_6_shows_each_highlight_with_its_count_the_previous_one_and_a_sentence', () => {
     const element: HTMLElement = render([
       ...facultyAnalytics().highlights,
-      { type: 'NO_AWARDS', unit: ref(ALGEBRA), current: 0, previous: 2 },
-      { type: 'BELOW_AVERAGE', unit: ref(ANALYSIS), current: 1, previous: 1 },
+      {
+        type: 'NO_AWARDS',
+        unit: ref(ALGEBRA),
+        current: 0,
+        previous: 2,
+        pValue: null,
+        posterior: null,
+      },
+      {
+        type: 'BELOW_AVERAGE',
+        unit: ref(ANALYSIS),
+        current: 1,
+        previous: 1,
+        pValue: null,
+        posterior: null,
+      },
     ]).nativeElement;
     const strengths = element.querySelector('[data-testid="highlights-strengths"]')!;
     const gaps = element.querySelector('[data-testid="highlights-gaps"]')!;
@@ -49,12 +63,21 @@ describe('HighlightsComponent', () => {
       '3 | was 8 | Department of Mathematical Analysis: fewer awards than in the previous period',
     );
     expect(gaps.textContent).toContain('no awards in this period');
-    expect(gaps.textContent).toContain("under half of the faculty's average per member");
+    expect(gaps.textContent).toContain(
+      "likely under three quarters of the faculty's rate per member",
+    );
   });
 
   it('ac2_6_says_no_awards_in_either_period_without_a_previous_count_of_zero', () => {
     const element: HTMLElement = render([
-      { type: 'NO_AWARDS', unit: ref(ALGEBRA), current: 0, previous: 0 },
+      {
+        type: 'NO_AWARDS',
+        unit: ref(ALGEBRA),
+        current: 0,
+        previous: 0,
+        pValue: null,
+        posterior: null,
+      },
     ]).nativeElement;
 
     expect(element.textContent).toContain(
@@ -70,6 +93,66 @@ describe('HighlightsComponent', () => {
     );
   });
 
+  it('5_3_4_shows_the_p_value_of_a_tested_highlight_and_the_posterior_of_below_average', () => {
+    const highlights: UnitHighlight[] = [
+      ...facultyAnalytics().highlights,
+      {
+        type: 'BELOW_AVERAGE',
+        unit: ref(ANALYSIS),
+        current: 1,
+        previous: 1,
+        pValue: null,
+        posterior: 0.934,
+      },
+      {
+        type: 'NO_AWARDS',
+        unit: ref(ALGEBRA),
+        current: 0,
+        previous: 2,
+        pValue: null,
+        posterior: null,
+      },
+      {
+        type: 'BELOW_AVERAGE',
+        unit: ref(ALGEBRA),
+        current: 9,
+        previous: 3,
+        pValue: null,
+        posterior: 0.9999,
+      },
+    ];
+    const stats = (language: 'en' | 'uk') => {
+      TestBed.resetTestingModule();
+      const element: HTMLElement = render(highlights, language).nativeElement;
+      return [...element.querySelectorAll('[data-testid="highlight"]')].map(
+        (item) => item.querySelector('[data-testid="highlight-stat"]')?.textContent!.trim() ?? null,
+      );
+    };
+
+    expect(stats('en')).toEqual(['p = 0.012', 'p < 0.001', 'P = 0.93', null, 'P > 0.99']);
+    expect(stats('uk')).toEqual(['p = 0,012', 'p < 0,001', 'P = 0,93', null, 'P > 0,99']);
+  });
+
+  it('5_3_4_faculty_counts_above_average_among_the_strengths', () => {
+    const element: HTMLElement = render([
+      {
+        type: 'ABOVE_AVERAGE',
+        unit: ref(ALGEBRA),
+        current: 11,
+        previous: 5,
+        pValue: 0.004,
+        posterior: null,
+      },
+    ]).nativeElement;
+
+    expect(read(element.querySelector('[data-testid="highlights-strengths"]')!)).toEqual([
+      "11 | was 5 | Department of Algebra and Informatics: above the faculty's rate per member beyond the usual spread",
+    ]);
+    expect(element.querySelector('[data-testid="highlight-stat"]')!.getAttribute('title')).toBe(
+      "Chance of at least this many awards at the level's rate per member",
+    );
+  });
+
   it('ac2_6_says_when_nothing_stands_out', () => {
     const element: HTMLElement = render([]).nativeElement;
 
@@ -81,26 +164,54 @@ describe('HighlightsComponent', () => {
   it('ac2_6_university_counts_above_average_among_the_strengths_with_its_own_sentences', () => {
     const element: HTMLElement = render(
       [
-        { type: 'ABOVE_AVERAGE', unit: ref(ALGEBRA), current: 40, previous: 20 },
-        { type: 'BELOW_AVERAGE', unit: ref(ANALYSIS), current: 1, previous: 1 },
+        {
+          type: 'ABOVE_AVERAGE',
+          unit: ref(ALGEBRA),
+          current: 40,
+          previous: 20,
+          pValue: null,
+          posterior: null,
+        },
+        {
+          type: 'BELOW_AVERAGE',
+          unit: ref(ANALYSIS),
+          current: 1,
+          previous: 1,
+          pValue: null,
+          posterior: null,
+        },
       ],
       'en',
       { sentenceKeys: 'universityAnalytics.highlights' },
     ).nativeElement;
 
     expect(read(element.querySelector('[data-testid="highlights-strengths"]')!)).toEqual([
-      "40 | was 20 | Department of Algebra and Informatics: at least one and a half times the university's average per member",
+      "40 | was 20 | Department of Algebra and Informatics: above the university's rate per member beyond the usual spread",
     ]);
     expect(element.querySelector('[data-testid="highlights-gaps"]')!.textContent).toContain(
-      "under half of the university's average per member",
+      "likely under three quarters of the university's rate per member",
     );
   });
 
   it('ac4_5_caps_the_list_and_expands_it_in_place', () => {
     const highlights: UnitHighlight[] = [
       ...facultyAnalytics().highlights,
-      { type: 'NO_AWARDS', unit: ref(ALGEBRA), current: 0, previous: 2 },
-      { type: 'BELOW_AVERAGE', unit: ref(ANALYSIS), current: 1, previous: 1 },
+      {
+        type: 'NO_AWARDS',
+        unit: ref(ALGEBRA),
+        current: 0,
+        previous: 2,
+        pValue: null,
+        posterior: null,
+      },
+      {
+        type: 'BELOW_AVERAGE',
+        unit: ref(ANALYSIS),
+        current: 1,
+        previous: 1,
+        pValue: null,
+        posterior: null,
+      },
     ];
     const fixture = render(highlights, 'uk', { limit: 2 });
     const element: HTMLElement = fixture.nativeElement;

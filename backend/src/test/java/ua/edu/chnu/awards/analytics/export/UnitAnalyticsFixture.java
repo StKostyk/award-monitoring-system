@@ -57,9 +57,10 @@ final class UnitAnalyticsFixture {
         List<OrganizationRef> units = IntStream.rangeClosed(1, departments)
             .mapToObj(UnitAnalyticsFixture::departmentRef).toList();
         List<UnitComparisonRow> rows = new ArrayList<>();
-        rows.add(new UnitComparisonRow(FMI_REF, true, true, 0, Figure.of(2, 1), 2, null, 1, years(1), null));
+        rows.add(new UnitComparisonRow(FMI_REF, true, true, 0, Figure.of(2, 1), 2, null, null, 1, years(1),
+            null));
         units.forEach(unit -> rows.add(new UnitComparisonRow(unit, false, unit.id() != 101L, 25,
-            Figure.of(12, 10), 8, new BigDecimal("48.0"), 9, years(2), null)));
+            Figure.of(12, 10), 8, new BigDecimal("48.0"), new BigDecimal("47.5"), 9, years(2), null)));
         List<CategoryComparison> byCategory = IntStream.rangeClosed(1, categories)
             .mapToObj(i -> new CategoryComparison(new CategoryRef((long) i, "Category " + i, "Категорія " + i,
                 RecognitionLevel.NATIONAL), 10 - i, 5)).toList();
@@ -77,8 +78,9 @@ final class UnitAnalyticsFixture {
             List.of(new LevelComparison(RecognitionLevel.NATIONAL, 30, 20),
                 new LevelComparison(RecognitionLevel.INTERNATIONAL, 20, 20)),
             new SourceSummary(sourceRows, 7), new TopPerformers(TopPerformers.Status.LISTED, listed),
-            List.of(new UnitHighlight(UnitHighlight.Type.GROWTH, units.getFirst(), 12, 4),
-                new UnitHighlight(UnitHighlight.Type.NO_AWARDS, units.getLast(), 0, 0)));
+            List.of(new UnitHighlight(UnitHighlight.Type.GROWTH, units.getFirst(), 12, 4, 0.0384, null),
+                new UnitHighlight(UnitHighlight.Type.ABOVE_AVERAGE, units.getFirst(), 12, 4, 0.0004, null),
+                new UnitHighlight(UnitHighlight.Type.NO_AWARDS, units.getLast(), 0, 0, null, null)));
     }
 
     static UnitAnalytics department() {

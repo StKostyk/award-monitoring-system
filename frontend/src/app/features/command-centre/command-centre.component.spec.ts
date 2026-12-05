@@ -57,6 +57,8 @@ function reviewItem(awardId: number, overrides: Partial<ReviewItem> = {}): Revie
     overdue: false,
     overdueNoticedAt: null,
     documentCount: 1,
+    documentCheck: null,
+    documentConfidence: null,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,

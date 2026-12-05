@@ -95,19 +95,43 @@ class ErasureIT extends AbstractIntegrationTest {
 
     @Test
     void ac5_1_aDueRequestIsCompletedAndAuditedWithTheCounts() {
+        jdbc.update("insert into ocr_alias_votes (field, recognised, value, user_id) values "
+            + "('AWARDING_ORGANIZATION', 'мон україни', 'Міністерство освіти і науки України', ?)", personId);
+
         assertThat(runner.runDue(Instant.now())).isOne();
 
         assertThat(jdbc.queryForObject("select status from erasure_requests where user_id = ?", String.class,
             personId)).isEqualTo("COMPLETED");
         Map<String, Object> counts = jdbc.queryForMap("select new_values ->> 'awardsDeleted' as deleted, "
             + "new_values ->> 'rolesEnded' as roles, new_values ->> 'documentsDeleted' as documents, "
-            + "new_values ->> 'dashboardPreferencesDeleted' as dashboard "
+            + "new_values ->> 'dashboardPreferencesDeleted' as dashboard, new_values ->> 'aliasVotesDeleted' as votes "
             + "from audit_logs where action_type = 'ERASURE_COMPLETED' and entity_id = ?", personId);
         assertThat(counts).containsEntry("deleted", "2").containsEntry("roles", "2").containsEntry("documents", "2")
-            .containsEntry("dashboard", "1");
+            .containsEntry("dashboard", "1").containsEntry("votes", "1");
         assertThat(jdbc.queryForObject("select count(*) from dashboard_preferences where user_id = ?", Integer.class,
             personId)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from ocr_alias_votes where user_id = ?", Integer.class,
+            personId)).isZero();
         assertThat(runner.runDue(Instant.now())).isZero();
+    }
+
+    @Test
+    void ac4_6_theFieldMarksOfAnErasedReviewerStayWithoutTheReviewer() {
+        long decidedId = jdbc.queryForObject("select award_id from award_requests where request_id = ?", Long.class,
+            decidedRequestId);
+        long documentId = jdbc.queryForObject("insert into documents (award_id, file_name, file_type, file_size,"
+            + " storage_bucket, storage_key, uploaded_by, document_type) values (?, 'cert.pdf', 'PDF', 1024,"
+            + " 'awards', ?, ?, 'CERTIFICATE') returning document_id", Long.class, decidedId, "marks/" + decidedId,
+            ownerId);
+        jdbc.update("insert into ocr_field_reviews (document_id, field, confidence, flagged, reviewer_id)"
+            + " values (?, 'titleUk', 0.9100, true, ?)", documentId, personId);
+
+        assertThat(runner.runDue(Instant.now())).isOne();
+
+        assertThat(jdbc.queryForMap("select reviewer_id, flagged from ocr_field_reviews where document_id = ?",
+            documentId)).containsEntry("reviewer_id", null).containsEntry("flagged", true);
+        assertThat(jdbc.queryForObject("select new_values ->> 'fieldMarksReleased' from audit_logs"
+            + " where action_type = 'ERASURE_COMPLETED' and entity_id = ?", String.class, personId)).isEqualTo("1");
     }
 
     @Test

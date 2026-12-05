@@ -20,6 +20,8 @@ public final class AuditEntityConstants {
     public static final String GDPR = "GDPR";
     /** Runs of the retention job. */
     public static final String RETENTION = "RETENTION";
+    /** Document check thresholds chosen by the calibration job. */
+    public static final String OCR_RISK_THRESHOLDS = "ocr_risk_thresholds";
     /** Organisation settings such as a faculty's review period. */
     public static final String ORGANIZATIONS = "organizations";
     /** A person's own account: names and sign-in address. */

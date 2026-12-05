@@ -18,7 +18,7 @@ System(award_system, "Award Monitoring & Tracking System", "Comprehensive platfo
 
 ' External Systems
 System_Ext(ldap, "University LDAP/AD", "User authentication and employee data synchronization")
-System_Ext(ai_service, "Cloud AI Service", "Document OCR and metadata extraction (Azure Cognitive Services)")
+System(ai_service, "OCR Engine", "Reads uploaded certificates: Tesseract 5 in an isolated container on the same server (ADR-025)")
 System_Ext(email_service, "Email Server", "SMTP server for email notifications")
 System_Ext(sms_gateway, "SMS Gateway", "SMS alerts for critical notifications")
 System_Ext(file_storage, "Cloud File Storage", "Certificate and document storage (S3/Azure Blob)")
@@ -33,7 +33,7 @@ Rel(system_admin, award_system, "System maintenance, monitoring, backup manageme
 
 ' Relationships - System to External
 Rel(award_system, ldap, "Authenticates users, syncs employee data", "LDAP/LDAPS")
-Rel(award_system, ai_service, "Sends documents for parsing, receives metadata", "REST/HTTPS")
+Rel(award_system, ai_service, "Sends certificates for reading, receives text and word confidence", "HTTP, internal network")
 Rel(award_system, email_service, "Sends notification emails", "SMTP/TLS")
 Rel(award_system, sms_gateway, "Sends SMS alerts", "REST/HTTPS")
 Rel(award_system, file_storage, "Stores/retrieves certificates and documents", "REST/HTTPS")

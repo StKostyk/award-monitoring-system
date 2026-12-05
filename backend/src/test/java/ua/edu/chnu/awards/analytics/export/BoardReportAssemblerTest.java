@@ -73,7 +73,7 @@ class BoardReportAssemblerTest {
         BoardReport tooFew = report(university(3, TrendProjection.TOO_FEW_YEARS), compliance(), ReportLanguage.EN);
 
         assertThat(page(projected, "trend").notes())
-            .contains("Projected for 2027: about 31 awards, based on 2022–2025.");
+            .contains("Projected for 2027: about 31 awards (90 % interval 22–40), based on 2022–2025.");
         assertThat(page(tooFew, "trend").notes()).contains("Too few complete years for a projection.");
     }
 
@@ -94,9 +94,9 @@ class BoardReportAssemblerTest {
             .isEqualTo(new BoardReport.Row("Ministry of Education", List.of("2", "9", "−7 (−77.8 %)")));
         List<BoardReport.Table> highlights = page(report, "highlights").tables();
         assertThat(highlights.getFirst().rows()).extracting(BoardReport.Row::label).containsExactly(
-            "Faculty 8: 17 awards, at least one and a half times the university's average per member");
+            "Faculty 8: 17 awards, above the upper funnel limit of the university (p < 0.001)");
         assertThat(highlights.get(1).rows()).extracting(BoardReport.Row::label).containsExactly(
-            "Faculty 1: 10 awards, under half of the university's average per member");
+            "Faculty 1: 10 awards, rate below three quarters of the university's average with probability 0.93");
     }
 
     @Test
@@ -140,7 +140,7 @@ class BoardReportAssemblerTest {
             "Порівняння факультетів і коледжів", "Відповідність");
         assertThat(page(report, "comparison").charts().getFirst().bars().getFirst().label()).isEqualTo("Факультет 1");
         assertThat(page(report, "trend").notes())
-            .contains("Прогноз на 2027: близько 31 нагород, за даними 2022–2025.");
+            .contains("Прогноз на 2027: близько 31 нагород (90-відсотковий інтервал 22–40), за даними 2022–2025.");
     }
 
     private static BoardReport.Page page(BoardReport report, String key) {

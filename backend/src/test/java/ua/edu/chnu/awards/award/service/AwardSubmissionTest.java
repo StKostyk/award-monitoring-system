@@ -170,7 +170,7 @@ class AwardSubmissionTest {
     @Test
     void ac2_5_aPossibleDuplicateIsRefusedWithoutAcknowledgementAndNothingChanges() {
         DuplicateMatch match = new DuplicateMatch(9L, "Letter", null, LocalDate.of(2025, 5, 1),
-            AwardStatus.PENDING);
+            AwardStatus.PENDING, 0.97);
         when(duplicates.matches(List.of(5L))).thenReturn(Map.of(5L, List.of(match)));
 
         assertThatThrownBy(() -> submission.submit(5L, new SubmitRequest(4L, false)))
@@ -186,7 +186,7 @@ class AwardSubmissionTest {
     @Test
     void ac2_5_anAcknowledgedDuplicateIsSubmittedAndTheAuditRowSaysSo() {
         DuplicateMatch match = new DuplicateMatch(9L, "Letter", null, LocalDate.of(2025, 5, 1),
-            AwardStatus.PENDING);
+            AwardStatus.PENDING, 0.97);
         when(duplicates.matches(List.of(5L))).thenReturn(Map.of(5L, List.of(match)));
 
         submission.submit(5L, new SubmitRequest(4L, true));

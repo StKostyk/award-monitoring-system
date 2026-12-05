@@ -38,7 +38,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PersonalDataAssembler {
 
-    static final String FORMAT_VERSION = "1.9";
+    static final String FORMAT_VERSION = "1.11";
     static final String GDPR_ARTICLE = "Article 20 - Right to Data Portability";
     static final String GIVEN = "GIVEN";
     static final String RECEIVED = "RECEIVED";
@@ -87,7 +87,9 @@ public class PersonalDataAssembler {
             queries.activity(userId, ACTIVITY_AREAS, SELF_ACTIONS),
             notifications.notificationsOf(userId).stream().map(PersonalDataAssembler::notification).toList(),
             notifications.preferencesOf(userId).stream().map(PersonalDataAssembler::preference).toList(),
-            queries.dashboardPreferences(userId));
+            queries.dashboardPreferences(userId),
+            queries.ocrAliasVotes(userId),
+            queries.ocrFieldReviews(userId));
     }
 
     private List<DelegationEntry> delegations(long userId, LocalDate today) {

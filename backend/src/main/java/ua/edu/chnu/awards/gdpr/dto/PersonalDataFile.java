@@ -21,8 +21,7 @@ import ua.edu.chnu.awards.delegation.entity.DelegationState;
 import ua.edu.chnu.awards.user.entity.AccountStatus;
 
 /**
- * Everything the system holds about one person, in the machine-readable form of GDPR Article 20
- * (PRIVACY_BY_DESIGN section 6.2). Sections without entries are empty lists, never absent.
+ * Everything held about one person, machine-readable (GDPR Article 20); sections without entries are empty lists.
  *
  * @param exportMetadata  when, for whom and in which format version the file was made
  * @param personalData    the profile
@@ -41,7 +40,10 @@ import ua.edu.chnu.awards.user.entity.AccountStatus;
  * @param notifications   in-app notifications and the delivery log of mails, newest first
  * @param notificationPreferences the notification choices the person changed from the default
  * @param dashboardPreferences    scheme, layouts and getting-started progress; defaults when never saved
+ * @param ocrAliasVotes   issuer corrections the person submitted
+ * @param ocrFieldReviews field marks the person left as a reviewer, without content
  */
+@SuppressWarnings("PMD.CommentSize")
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record PersonalDataFile(Metadata exportMetadata, PersonalData personalData, List<RoleEntry> roles,
                                List<DelegationEntry> delegations, List<AwardEntry> awards,
@@ -51,7 +53,8 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
                                List<ErasureRequestEntry> erasureRequests, List<DeviceEntry> devices,
                                List<ActivityEntry> activityLog, List<NotificationEntry> notifications,
                                List<NotificationPreferenceEntry> notificationPreferences,
-                               DashboardPreferenceEntry dashboardPreferences) {
+                               DashboardPreferenceEntry dashboardPreferences,
+                               List<AliasVoteEntry> ocrAliasVotes, List<FieldReviewEntry> ocrFieldReviews) {
 
     /**
      * Keeps unmodifiable copies of the sections.
@@ -71,6 +74,8 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
         activityLog = List.copyOf(activityLog);
         notifications = List.copyOf(notifications);
         notificationPreferences = List.copyOf(notificationPreferences);
+        ocrAliasVotes = List.copyOf(ocrAliasVotes);
+        ocrFieldReviews = List.copyOf(ocrFieldReviews);
     }
 
     /**
@@ -94,6 +99,8 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
         counts.put("activity_log", activityLog.size());
         counts.put("notifications", notifications.size());
         counts.put("notification_preferences", notificationPreferences.size());
+        counts.put("ocr_alias_votes", ocrAliasVotes.size());
+        counts.put("ocr_field_reviews", ocrFieldReviews.size());
         return counts;
     }
 
@@ -261,10 +268,37 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
      * @param uploadedAt upload moment
      * @param apiPath    where the file can be downloaded
      * @param shownToColleagues whether the owner shows it to colleagues while the award is shared
+     * @param processingStatus  where the reading by the OCR engine stands
+     * @param processedAt       when the reading finished, null before
+     * @param parsedMetadata    the reading as stored (recognised text, extracted fields), written as it is
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record DocumentEntry(long documentId, Long awardId, String fileName, String fileType, String mimeType,
-                                long fileSize, Instant uploadedAt, String apiPath, boolean shownToColleagues) {
+                                long fileSize, Instant uploadedAt, String apiPath, boolean shownToColleagues,
+                                String processingStatus, Instant processedAt, @JsonRawValue String parsedMetadata) {
+    }
+
+    /**
+     * One correction of a recognised field, kept as the person's vote for later readings.
+     *
+     * @param field      the corrected field
+     * @param recognised the suggestion as read, normalised
+     * @param value      the value submitted instead
+     * @param createdAt  when the vote was cast or last replaced
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record AliasVoteEntry(String field, String recognised, String value, Instant createdAt) {
+    }
+
+    /**
+     * One mark the person left as a reviewer on a read certificate field.
+     *
+     * @param field      the read field
+     * @param flagged    true when marked as read wrong, false when confirmed by a verified approval
+     * @param reviewedAt when the mark was written or last replaced
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record FieldReviewEntry(String field, boolean flagged, Instant reviewedAt) {
     }
 
     /**

@@ -2,7 +2,7 @@
 
 > **Epic**: 9 Production hardening (SCRUM-128) · **Tracker**: `docs/epics/EPIC-09-PRODUCTION-HARDENING-STATUS.md`
 > **Sprint**: 11 (2026-11-23 to 2026-11-29), started in Sprint 10 · **Points**: 23
-> **Status**: Approved 2026-11-17
+> **Status**: Done 2026-11-29 (9 stories, 30 points; every step of §10 run by hand, the last run 2026-11-29 steps 35-41 after 9.4.9)
 > **Governing docs**: ADR-014 and ADR-016 (9.3 addenda: tokens, effect components, chart theme), ADR-015 (NgRx per
 > feature), ADR-006 addendum (notifications from committed events), `docs/frontend/UI_GUIDELINES.md` §1-8,
 > `DATA_DICTIONARY.md` §1.8 `dashboard_preferences` and §5.1 `notifications`, `openapi.yml` `GET /analytics/me`,
@@ -328,7 +328,9 @@ Preconditions: `docker compose up -d --build` from the branch with the dev seed 
 accounts `rector`, `dean.fmi`, `secretary.fmi`, `lecturer.fmi`, `employee.fmi` (approved awards), `e2e.employee`
 (none), `admin`, `gdpr` with the seed password; Mailpit at `http://localhost:8025`; Chrome at `http://localhost` and a second browser profile; a
 department of the Faculty of Mathematics and Informatics with no award in the current year (the seed's `NO_AWARDS`
-highlight on `/analytics/units/{fmi}`; if none, return its only current-year award first).
+highlight on `/analytics/units/{fmi}`; if none, insert an empty department under the faculty with psql, register
+one member in it, and restart `award-backend` and then `award-frontend` so the organisation tree and the proxy pick
+it up). Each reminder step (37, 38, 41) needs its own such department, since a reminder blocks it for 7 days.
 
 1. Sign in as `rector`, open `/`. Expected: redirect to `/hall-of-fame`, university numbers, K1 with delta against the
    same months of last year, naming the months and this year's count for them («N за січень–<last complete month>
@@ -404,6 +406,26 @@ highlight on `/analytics/units/{fmi}`; if none, return its only current-year awa
 33. Sign in as `gdpr`, open `/`. Expected: `/compliance`, the same three entries gone, `/dashboard` forbidden.
    (9.4.6 AC-2)
 34. The sign-in page. Expected: the claim as the headline, no count of approved awards. (9.4.6 AC-4)
+35. Second device, stale page: two profiles as `lecturer.fmi` open `/dashboard`. In the first, «Налаштувати», move a
+   widget, «Готово». In the second (not reloaded), pick «Темна» in the toolbar. Reload the first. Expected: the moved
+   widget keeps its place and the scheme is dark; the scheme pick sent `PATCH` with `colorScheme` only. (AC-1.1,
+   AC-1.3, 9.4.9)
+36. Failed save: in edit mode, switch the browser offline (DevTools → Network), «Готово». Expected: the error under
+   the dashboard and the layout from before the edit back on screen. Still offline, pick a scheme. Expected: the
+   snack bar «Не вдалося зберегти тему…» and the previous theme back. Online, pick a scheme, reload. Expected:
+   the layout from before the failed edit, never a silent save of it. (AC-1.3, 9.4.9)
+37. Lost answer: `secretary.fmi` sends a reminder while the answer is dropped (DevTools → block the request URL after
+   it was sent, or the e2e route), then presses «Надіслати» again. Expected: the first press shows the problem, the
+   second closes the dialog with «Нагадано …»; Mailpit has one mail. (AC-5.3, AC-5.4)
+38. Same secretary, two tabs: open the reminder dialog for one department in both, send in the first, then in the
+   second. Expected: the second dialog closes with «Нагадано …», one mail. (AC-5.4)
+39. Signed-out link: open `http://localhost/command-centre` signed out and sign in as `secretary.fmi`; then
+   `/hall-of-fame` as `employee.fmi`. Expected: `/command-centre`; the forbidden page. (AC-3.4, AC-5.1)
+40. CV export over the budget in the app: after step 28, choose «Експорт для резюме» → text. Expected: an error
+   message, the button usable again after a minute. (AC-4.4)
+41. Mail down: `docker compose stop mailpit`, send a reminder, then `docker compose start mailpit`. Expected: 202 at
+   once, the card «Нагадано …»; the mail arrives after the event retry (`APP_EVENTS_RETRY_INTERVAL`, short interval
+   for the run). (Edge cases, external services)
 
 ### Run 2026-11-19
 
@@ -453,6 +475,28 @@ Compose stack (app from develop, frontend from feature/SCRUM-169 at 3306bb3), de
 | 33 | PASS | gdpr / -> /compliance; nav-home/awards/dashboard absent, palette empty for нагор/аналіт; /dashboard -> /forbidden; GET /analytics/me 403 |
 | 34 | PASS | /login: claim «Нагороди університету: подання, перевірка та звіти в одному місці.» as the large headline, no award count on the page |
 
+### Run 2026-11-29
+
+Compose stack of `develop` at e26580c (includes 9.4.8), dev seed, step 31 only. Result: 1 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 31 | PASS | employee.fmi: sign-in lands on /dashboard, no nav-home, approved awards 2020-2026 on the page; from /achievements the side-menu logo (link «ChNU Awards», href /) opens /dashboard. dean.fmi: sign-in lands on /hall-of-fame, no nav-home, the logo from /achievements opens /hall-of-fame |
+
+### Run 2026-11-29
+
+Compose stack from feature/SCRUM-204-preferences-per-field 51e954a with APP_EVENTS_RETRY_INTERVAL/AFTER=PT1M; empty departments RUNA/RUNB/RUNC (100-102, FMI) with members run94a/b/c created for 37, 38 and 41 (every seed department of FMI has awards this year); backend restarted once to load them. Result: 7 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 35 | PASS | two contexts as lecturer.fmi on /dashboard: first moved LATEST up, PATCH {layouts} 200; stale second picked Темна, PATCH body {colorScheme: DARK} only, 200; first reloaded: LATEST before IN_PROGRESS kept, html data-color-scheme=dark |
+| 36 | PASS | lecturer.fmi offline, hid RANK, «Готово»: alert «Не вдалося зберегти налаштування дашборду; повернуто останній збережений вигляд…», RANK back; offline scheme pick: snack bar «Не вдалося зберегти тему…», theme stayed dark; online Світла sent {colorScheme: LIGHT} 200, after reload RANK shown and LATEST order kept, theme light |
+| 37 | PASS | secretary.fmi, RUNA (dept 100): first «Надіслати» reached the server (202) but the answer was dropped (route abort): dialog problem «Немає зʼєднання із сервером. Спробуйте ще раз.»; second press 409, dialog closed, card «Нагадано 29.11.2026»; Mailpit one mail to run94a 22:50:09 |
+| 38 | PASS | secretary.fmi, two tabs on /command-centre, RUNB (dept 101) dialog open in both: first send 202 and closed, second send 409 and closed with the card «Нагадано 29.11.2026»; Mailpit one mail to run94b |
+| 39 | PASS | signed out: http://localhost/command-centre → sign-in as secretary.fmi → /command-centre «Командний центр»; /hall-of-fame → sign-in as employee.fmi → /forbidden «Доступ заборонено» |
+| 40 | PASS | employee.fmi: five text exports through the API 200, sixth 429 at 22:51:29; «Експорт для резюме» → «Текст» in the app: 429, alert «Не вдалося експортувати список.», button enabled; after the minute the same choice 200 and downloaded awards-cv-2026-11-29.txt |
+| 41 | PASS | Mailpit stopped, secretary.fmi reminded RUNC (dept 102, run94c) 22:46:30: 202 at once; log 20:46:42Z ERROR «Нагадування про нагороди / Awards reminder … was not delivered»; Mailpit started 22:47:42, the retry delivered one mail 22:48:40 naming the department, 2026 and the sender; card «Нагадано 29.11.2026»; PT1M retry settings |
+
 ## 11. Risks
 
 | Risk | Likelihood | Impact | Mitigation |
@@ -472,3 +516,101 @@ Compose stack (app from develop, frontend from feature/SCRUM-169 at 3306bb3), de
 - Docs updated in the story that changes them: `openapi.yml` (`x-status: implemented`), `DATA_DICTIONARY.md` §1.8 and
   §5.1, `UI_GUIDELINES.md` (widgets section), ADR-016 addendum (preferences slice), the export format note in the
   privacy docs, `CHANGELOG.md [Unreleased]`, the epic tracker and `BACKLOG.md`.
+
+## Validation (2026-11-29)
+
+Result: **PASSED WITH NOTES**; F1 and F2 fixed by 9.4.9 (#568, issue #567 closed), the manual run of §10 steps
+35-41 passed 7 of 7 on 2026-11-29 (#569), feature Done 2026-11-29. Stories 9.4.1 to 9.4.8 merged
+(#436-#440, #451, #454, #473; issues #430-#434, #450, #453, #471 closed). Runs of §10: 2026-11-19 steps 1-30 pass,
+2026-11-21 steps 32-34 pass, step 31 failed on the logo link, fixed by 9.4.8 and passed on 2026-11-29. Features 9.5 to 9.7 reworked
+several 9.4 widgets (H1 records, P2 race, the level map, the KPI card); the evidence below names the tests of the
+merged code.
+
+Suite on `develop` plus the tests of this PR: unit 1 516, IT/FT 650, JaCoCo 98.2 % lines (7 445/7 581),
+Checkstyle/PMD/SpotBugs 0; frontend lint, 1 681 unit tests, production build 930.69 kB; Playwright 294/294 on two workers (55 min): 293 in the run, `privacy-centre.spec` ac2_3 (outside 9.4) passed on the
+one-worker retry.
+
+### Acceptance criteria
+
+| AC | Evidence (all passing) |
+|----|------------------------|
+| 1.1 | `DashboardPreferenceServiceTest` ac1_1 (two), `DashboardPreferenceFT` ac1_1_ac1_3 stored without an audit row, ac1_1 anonymous 401; `preferences.effects.spec` ac1_1_applies_a_picked_scheme_and_stores_it_with_every_layout; e2e `dashboard-layout.spec` ac1_1 ac1_2 (two browsers); manual 5, 6 |
+| 1.2 | `preferences.effects.spec` ac1_2_loads_after_the_profile_and_resets_on_sign_out, ac1_2_keeps_a_scheme_in_the_browser_only_while_signed_out, ac1_2_applies_the_stored_scheme_once_loaded; manual 19 |
+| 1.3 | `DashboardPreferenceServiceTest` ac1_3 (three), `DashboardPreferenceFT` ac1_3 empty body; `dashboard-layout.component.spec` ac1_3 (five: stored order, drag, reset, hidden back, nothing unchanged); e2e `dashboard-layout.spec` ac1_3 ac1_8 ac2_3, `hall-of-fame.spec` ac3_5; manual 4, 7, 29 |
+| 1.4 | `DashboardPreferenceServiceTest` ac1_4 (seven), `DashboardPreferenceFT` ac1_4 (two: scheme, widget of another dashboard or duplicate); manual 20 |
+| 1.5 | `preferences.effects.spec` ac1_5_puts_the_widgets_a_stored_order_misses_after_it_in_default_order, ac1_5_drops_unknown_and_repeated_names_and_falls_back_to_the_default; `dashboard-layout.component.spec` ac2_4_a_stored_9_4_order_shows_the_new_widgets_after_the_ordered_ones_of_their_column |
+| 1.6 | `DashboardLayoutMigrationIT` ac1_6_hiddenWidgetsMoveToTheMyAwardsLayoutWithTheNewNamesAndTheColumnIsDropped |
+| 1.7 | `PersonalDataAssemblerTest` ac1_7_theSchemeLayoutsAndOnboardingAreCopiedIntoFormatOnePointNine, `DataExportFT` (row exported), `ErasureIT` (row removed) |
+| 1.8 | `dashboard-layout.component.spec` ac1_8_moves_by_keyboard_keeps_the_focus_and_announces_the_position; e2e `dashboard-layout.spec` ac1_3 ac1_8 ac2_3 |
+| 2.1 | `MonthCountsHelperTest` ac2_1 (two), `UnitAnalyticsFT` and `UniversityAnalyticsFT` (`byMonth` 24 rows), `facts.spec` ac2_1_takes_the_current_month_in_kyiv; manual 2 |
+| 2.2 | `kpi-widget.component.spec` ac2_2 (three: number, sparkline and change, no percentage after 0, sparkline scale), `facts.spec` ac2_2_compares_the_complete_months_of_the_year_with_the_same_months_of_last_year (9.4.7); manual 1 |
+| 2.3 | `trend-widget.component.spec` ac2_3_marks_the_peak_year_and_the_partial_year, ac2_3 tie, `facts.spec` ac2_3_runs_the_totals_and_finds_the_month_the_lead_changed; manual 1, 3 |
+| 2.4 | `facts.spec` ac2_4 (up to three records, generators with data, streak, translated level), `records-widget.component.spec` and `fact-widget.component.spec` ac2_4 empty states; manual 3 |
+| 2.5 | `top-widget`, `level-stairs-widget`, `level-map-widget` (ac2_5 treemap), `focus-cards-widget` component specs; manual 1, 11, 14 |
+| 2.6 | `effects.spec` ac2_2 reduced motion (four: CSS effects, typing, ticker, spotlight); e2e axe in `command-centre.spec` ac5_7 and `hall-of-fame.spec` ac3_5; manual 17 |
+| 3.1 | e2e `hall-of-fame.spec` ac3_1 ac3_3; `hall-of-fame-view.spec`; manual 1 |
+| 3.2 | e2e `hall-of-fame.spec` ac3_2 (two: no picker, two faculties); manual 8, 25 |
+| 3.3 | `auth.guard.spec` role-home cases; e2e `hall-of-fame.spec` ac3_1 ac3_3, `my-awards.spec` ac3_3 ac4_1 ac4_2, `shell.spec` 9.4.6 ac1 ac2; manual 1, 8, 9, 14, 32, 33 |
+| 3.4 | e2e `hall-of-fame.spec` ac3_4 borrowed dean role, ac3_3 ac3_4 employee refused, ac3_4 signed-out links (three, added here); `UniversityAnalyticsFT` ac1_1_ac1_2 refused roles; manual 18, 39 |
+| 3.5 | e2e `hall-of-fame.spec` ac3_5 (layout, 360 px); manual 4, 17 |
+| 4.1, 4.2 | `MyAwardsCvFT` ac4_2_theOwnListFiltersByVisibilityAndTheAnalyticsCountIt; e2e `my-awards.spec` ac3_3 ac4_1 ac4_2; manual 14 |
+| 4.3 | `CvExportServiceTest` ac4_3 (four), `MyAwardsCvFT` ac4_3 (three: text, English PDF, unknown format); e2e `my-awards.spec` ac4_3; manual 15 |
+| 4.4 | `ApiRateLimitFT` ac4_4_theCvExportSharesTheExportWindow; manual 28, 40 |
+| 4.5 | `CvExportServiceTest` ac4_5, `MyAwardsCvFT` ac4_5; e2e `my-awards.spec` ac4_5; manual 16, 23 |
+| 4.6 | `CvExportServiceTest` ac4_3_ac4_6 (one audit row with format, language and count), `MyAwardsCvFT` ac4_3_ac4_6; manual 15 |
+| 5.1 | e2e `command-centre.spec` ac5_1 ac5_7 (approve, undo, count); manual 9, 10, 26 |
+| 5.2 | `command-centre-view.spec` ac5_2 (four: departments without awards first, earlier years, recent reminder disabled, top people); manual 11 |
+| 5.3 | `UnitReminderServiceTest` ac5_3 (two), `UnitReminderFT` ac5_3_ac5_4, `ReminderMailsTest`; e2e `command-centre.spec` ac5_2 ac5_3 ac5_4 (with a lost first answer, added here); manual 12, 37 |
+| 5.4 | `UnitReminderServiceTest` ac5_4, `UnitReminderFT` ac5_3_ac5_4 and ac5_4_twoSendersAtOnceGetOneAcceptedAndOneConflict; manual 13, 22, 27, 30, 38 |
+| 5.5 | `UnitReminderServiceTest` ac5_5 (four), `UnitReminderFT` ac5_5_scopeRecipientAndAwardsAreCheckedAndNothingIsSent; manual 21, 24, 25 |
+| 5.6 | `UnitReminderServiceTest` ac5_6, `UnitReminderFT` ac5_6; e2e `command-centre.spec` ac5_6 |
+| 5.7 | e2e `command-centre.spec` ac5_7 (44 px at 360 px, axe); manual 17 |
+| 9.4.6 AC-1 to AC-5 | `auth.guard.spec` and `permissions.spec` (admin to users, GDPR to compliance), `facts.spec` fact list; e2e `shell.spec` 9.4.6 ac1 ac2 (four accounts); manual 31-34 |
+| 9.4.7 | `facts.spec` ac2_2_compares_the_complete_months_of_the_year_with_the_same_months_of_last_year; manual 1 |
+| 8.1, 8.2 | e2e `shell.spec` 9.4.8 ac8_1 ac8_2 (four accounts, phone and desktop); manual 31 |
+
+### Edge cases (§5)
+
+| Edge case | Covered by |
+|-----------|-----------|
+| Whole-document `PUT`, missing keys default, empty body | `DashboardPreferenceServiceTest` ac1_3 (two), `DashboardPreferenceFT` ac1_3 |
+| CV `format`/`lang` outside the lists | `MyAwardsCvFT` ac4_3_anUnknownFormatOrLanguageNamesTheParameterAndWritesNoRow |
+| Reminder scope (own or delegated secretary or dean; not the rector's office) | `UnitReminderServiceTest` ac5_3 borrowed role, ac5_5, ac5_6; manual 25 |
+| Delegation ends mid-flow | manual 25, 26 |
+| Two tabs saving layouts: last write wins | manual 35 (finding F1: a scheme pick replaces the layout too) |
+| Two senders at once: one 202, one 409 | `UnitReminderFT` ac5_4_twoSendersAtOnceGetOneAcceptedAndOneConflict; manual 27, 38 |
+| Mail outage, 202 without waiting | `ReminderMailsTest`; manual 41 |
+| Deleted recipient gets nothing; first award hides the card | `InAppNotificationsRoutingTest`; `command-centre-view.spec` ac5_2 |
+| "This year" and "today" in Europe/Kyiv | `facts.spec` ac2_1_takes_the_current_month_in_kyiv; the 7-day interval is a `Duration` (168 h, no DST drift); `ReviewTally` counts from 00:00 Kyiv |
+
+### Security
+
+| Check | Control |
+|-------|---------|
+| A01 access control | `@PreAuthorize("@access.require('analytics:read:department')")` on `POST /analytics/units/{id}/reminders` plus the department scope check in `UnitReminderService` (403 outside the faculty or delegation, 422 for a recipient outside the department); preferences and CV export take the caller from the token subject only, no id in the path; `hallOfFameGuard`; `analytics:read:own` narrowed to employees and approvers (9.4.6) |
+| A02 crypto | no new secrets or stored tokens; the CV answer is `Cache-Control: no-store` |
+| A03 injection | named JDBC parameters in `DashboardPreferenceQueries` and `UnitReminderLog`; widget names checked against the enum of each dashboard before the JSON is stored |
+| A07 auth failures | role changes and revocations end the sessions (manual 25, 26, 29); the CV export joins the per-user export window (`ApiRateLimitFT` ac4_4) |
+
+### Scenario review
+
+Two confirmed findings, both in the browser's preferences store; the other detours are covered by tests or by manual
+steps 35-41.
+
+- **F1** A scheme pick on a page loaded before another device saved a layout sends the old layouts with the new
+  scheme (`preferences.effects.ts` sends the whole document from the store; the upsert has no version), so the other
+  device's layout is lost. Wider than the "last write wins" of §5, which meant two layout saves. Manual 35.
+- **F2** A failed save leaves the change in the store (`preferences.feature.ts` `saveFailed` keeps the edit), so the
+  next successful save of anything stores the failed edit after all. Manual 36.
+- Both fixed in 9.4.9 (SCRUM-204): the app saves with `PATCH` per field (the scheme, or one dashboard), merged in
+  one SQL statement, and a failed save returns the store to the last confirmed choice with a notice.
+- Added here: e2e `command-centre.spec` ac5_2 ac5_3 ac5_4 drops the first reminder answer after the server took it
+  (one mail, the retry closes the dialog with the date); `hall-of-fame.spec` ac3_4 signed-out links return to the
+  page after sign-in (three accounts).
+- Left as manual steps: the CV export 429 shows a generic error in the app (40); a server restart between the commit
+  and the asynchronous reminder mail relies on the event retry (41). With Redis down the rate limit fails open, as
+  designed in 9.1.
+
+### Refactor sweep
+
+No refactor PR: the candidates are small and listed in the tracker's technical notes.

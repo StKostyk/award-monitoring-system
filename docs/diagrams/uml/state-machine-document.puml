@@ -1,173 +1,79 @@
 @startuml StateMachine_Document
 !theme plain
 skinparam state {
-    BackgroundColor<<uploading>> LightYellow
-    BackgroundColor<<uploaded>> LightBlue
+    BackgroundColor<<queued>> LightYellow
     BackgroundColor<<processing>> Orange
-    BackgroundColor<<processed>> LightGreen
-    BackgroundColor<<verified>> Green
+    BackgroundColor<<read>> LightGreen
     BackgroundColor<<manual>> LightCoral
-    BackgroundColor<<archived>> DarkGray
+    BackgroundColor<<verified>> Green
     BackgroundColor<<failed>> Red
+    BackgroundColor<<skipped>> LightGray
 }
 
-title Document Processing State Machine Diagram
+title Document Processing State Machine (as built, documents.processing_status, V056)
 
-[*] --> UPLOADING <<uploading>> : User initiates upload
-
-state UPLOADING <<uploading>> {
-    [*] --> Validating
-    Validating --> FileTypeCheck : Check file type
-    FileTypeCheck --> FileSizeCheck : Type OK (PDF, JPEG, PNG, WEBP)
-    FileSizeCheck --> Uploading : Size OK (< 10MB)
-    Uploading --> [*] : Upload complete
-    
-    FileTypeCheck --> UploadError : Invalid file type
-    FileSizeCheck --> UploadError : File too large
-    Uploading --> UploadError : Upload error
+state "Upload checks" as Checks {
+    [*] --> Validated : type, size, quota, ClamAV,\ncontent sniffing (3.1)
 }
-
-UPLOADING --> UPLOADED <<uploaded>> : Upload successful
-UPLOADING --> UPLOAD_FAILED <<failed>> : Upload failed
-
-state UPLOAD_FAILED <<failed>>
-
-note right of UPLOAD_FAILED
-    User notified of failure reason
-    Can retry with valid file
+note right of Checks
+    A refused upload stores no row:
+    415, 413, 422 malware-detected,
+    503 while ClamAV is unavailable.
 end note
 
-UPLOAD_FAILED --> [*] : User abandons
-UPLOAD_FAILED --> UPLOADING : User retries
+[*] --> Checks : owner uploads to a draft
+Checks --> PENDING <<queued>> : CERTIFICATE or DIPLOMA,\nreading on\n[DocumentQueued in the event registry]
+Checks --> SKIPPED <<skipped>> : other document type,\nor reading off (APP_OCR_ENABLED=false)
 
-state UPLOADED <<uploaded>> {
-    [*] --> StoredTemporarily
-    StoredTemporarily --> QueuedForProcessing : Added to AI queue
-}
-
-note right of UPLOADED
-    File stored in temporary
-    location pending AI processing
-    --
-    As built (Feature 3.1): UPLOADED is a
-    documents row with processing_status
-    PENDING; the object is kept in the
-    private bucket awards/<award>/<UUID>.
-    Size, limits, a ClamAV malware scan
-    (fails closed) and the type (from the
-    content) are checked before anything
-    is stored.
-    The states after UPLOADED and the 80 %
-    threshold (0.7 in the data dictionary)
-    are settled when OCR is planned.
-end note
-
-UPLOADED --> PROCESSING <<processing>> : AI processing starts
+PENDING --> PROCESSING <<processing>> : attempt starts\n(DocumentProcessing, outside a transaction)
 
 state PROCESSING <<processing>> {
-    [*] --> OCRInProgress
-    OCRInProgress --> TextExtracted : OCR complete
-    TextExtracted --> NLPInProgress : Start NLP analysis
-    NLPInProgress --> MetadataExtracted : NLP complete
-    MetadataExtracted --> ConfidenceCalculated : Calculate scores
-    ConfidenceCalculated --> [*]
+    [*] --> Reading
+    Reading : POST /v1/read to the ocr engine
+    Reading --> Extracting : 200
+    Extracting : FieldExtractor: titleUk,\ndescriptionUk, awardingOrganization,\nawardDate; reading features (3.4.1)
+    Extracting --> Scoring
+    Scoring : lowest field confidence, or the\ncalibrated probability of the field\nmodel while it is on (3.4.4)
+    Scoring --> [*]
+    Reading --> Waiting : engine unavailable\n(503, 504, connection)
+    Waiting --> Reading : next attempt\n(app.ocr.max-attempts = 3)
 }
-
 note right of PROCESSING
-    Extracted fields:
-    - Award title
-    - Awarding organization
-    - Date
-    - Category (suggested)
+    A restart leaves the row here and
+    the event registry retries it; a new
+    attempt deletes the reviewer marks
+    of the document (3.4.7).
 end note
 
-PROCESSING --> PROCESSED <<processed>> : Processing complete\n[Confidence >= 80%]
-PROCESSING --> MANUAL_REVIEW <<manual>> : Processing complete\n[Confidence < 80%]
-PROCESSING --> PROCESS_FAILED <<failed>> : AI service error
+PROCESSING --> COMPLETED <<read>> : score >= 0.7
+PROCESSING --> MANUAL_REVIEW <<manual>> : score < 0.7
+PROCESSING --> FAILED <<failed>> : refused (413, 415, 422),\ncontent missing, or\nunavailable for 3 attempts
 
-state PROCESS_FAILED <<failed>>
+COMPLETED --> VERIFIED <<verified>> : final approval with\nverified: true (3.3.4)
+MANUAL_REVIEW --> VERIFIED : final approval with\nverified: true (3.3.4)
 
-note right of PROCESS_FAILED
-    AI processing failed
-    Retry or manual entry required
+note bottom of COMPLETED
+    The owner sees the suggestions in the form
+    (GET /documents/{id}/extraction) and fills
+    empty fields; the reviewer sees the document
+    check of the award (3.3.3).
 end note
 
-PROCESS_FAILED --> PROCESSING : Retry AI processing
-PROCESS_FAILED --> MANUAL_REVIEW : Skip to manual entry
+SKIPPED --> [*]
+FAILED --> [*]
+VERIFIED --> [*]
 
-state PROCESSED <<processed>> {
-    [*] --> HighConfidence
-    HighConfidence : Confidence >= 80%
-    HighConfidence : Auto-filled form
-    HighConfidence : User can review/edit
-}
+note "Every state ends when the document is deleted\nwith its draft or erased with its owner." as N1
 
-note right of PROCESSED
-    High confidence results
-    auto-populate award form
-    User reviews before submit
-end note
-
-state MANUAL_REVIEW <<manual>> {
-    [*] --> LowConfidence
-    LowConfidence : Confidence < 80%
-    LowConfidence : Flagged fields highlighted
-    LowConfidence : User must verify/correct
-}
-
-note right of MANUAL_REVIEW
-    Low confidence fields
-    require user verification
-end note
-
-PROCESSED --> VERIFIED <<verified>> : Award submitted\n& reviewer confirms
-MANUAL_REVIEW --> VERIFIED <<verified>> : User verifies\n& award submitted
-
-state VERIFIED <<verified>> {
-    [*] --> DocumentVerified
-    DocumentVerified : Certificate validated
-    DocumentVerified : Metadata confirmed
-    DocumentVerified : Verification badge eligible
-}
-
-note right of VERIFIED
-    Verified documents:
-    - Display verification badge
-    - Stored permanently
-    - Indexed for search
-end note
-
-VERIFIED --> PUBLISHED : Award approved
-PUBLISHED --> ARCHIVED <<archived>> : Retention period elapsed
-
-state ARCHIVED <<archived>>
-
-note right of ARCHIVED
-    Archived documents:
-    - Moved to cold storage
-    - Metadata preserved
-    - File may be deleted per retention policy
-end note
-
-ARCHIVED --> [*]
-
-' Error recovery paths
-PROCESS_FAILED --> UPLOADED : Reset to retry
-
-' Admin override
-MANUAL_REVIEW --> VERIFIED : Admin force verify
-
-' Legend
 legend right
-    |= State |= Description |
-    | UPLOADING | File being uploaded |
-    | UPLOADED | Ready for AI processing |
-    | PROCESSING | AI extracting metadata |
-    | PROCESSED | High confidence extraction |
-    | MANUAL_REVIEW | Low confidence, needs user |
-    | VERIFIED | Confirmed by reviewer |
-    | ARCHIVED | Retention period complete |
-    | FAILED | Error occurred |
+    |= State |= Meaning |
+    | PENDING | Certificate or diploma queued for reading |
+    | PROCESSING | Attempt running, or waiting for the engine |
+    | COMPLETED | Read with a score of 0.7 or more |
+    | MANUAL_REVIEW | Read with a score below 0.7; the owner checks |
+    | FAILED | Refused or engine unavailable for 3 attempts |
+    | SKIPPED | Not read (type, earlier upload, reading off) |
+    | VERIFIED | Confirmed by a reviewer's verified final approval |
 endlegend
 
 @enduml

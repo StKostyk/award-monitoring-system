@@ -12,11 +12,13 @@ import org.springframework.stereotype.Repository;
 import ua.edu.chnu.awards.award.entity.ApprovalLevel;
 import ua.edu.chnu.awards.award.entity.ReviewDecisionType;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.ActivityEntry;
+import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.AliasVoteEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.ConsentEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.DashboardPreferenceEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.DecisionMadeEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.DocumentEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.ErasureRequestEntry;
+import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.FieldReviewEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.LegalHoldEntry;
 import ua.edu.chnu.awards.gdpr.dto.PersonalDataFile.ReviewDecisionEntry;
 
@@ -37,13 +39,25 @@ public class PersonalDataQueries {
 
     private static final String DOCUMENTS = """
         select d.document_id, d.award_id, d.file_name, d.file_type, d.mime_type, d.file_size, d.uploaded_at,
-               d.shown_to_colleagues
+               d.shown_to_colleagues, d.processing_status, d.processed_at, d.parsed_metadata::text as parsed_metadata
           from documents d
           join awards a on a.award_id = d.award_id
          where a.user_id = :userId
          order by d.uploaded_at, d.document_id
         """;
 
+    private static final String ALIAS_VOTES = """
+        select field, recognised, value, created_at
+          from ocr_alias_votes
+         where user_id = :userId
+         order by created_at desc, vote_id desc
+        """;
+    private static final String FIELD_REVIEWS = """
+        select field, flagged, reviewed_at
+          from ocr_field_reviews
+         where reviewer_id = :userId
+         order by reviewed_at desc, review_id desc
+        """;
     private static final String DECISIONS = """
         select a.award_id, coalesce(a.title, a.title_uk) as title, coalesce(a.title_uk, a.title) as title_uk,
                d.decision, d.level, d.decided_at, d.comments,
@@ -107,6 +121,28 @@ public class PersonalDataQueries {
     private final NamedParameterJdbcTemplate jdbc;
 
     /**
+     * Corrections of recognised issuers the person submitted.
+     *
+     * @param userId the person
+     * @return the votes, newest first
+     */
+    public List<AliasVoteEntry> ocrAliasVotes(long userId) {
+        return jdbc.query(ALIAS_VOTES, Map.of(USER_ID, userId), (row, index) -> new AliasVoteEntry(
+            row.getString("field"), row.getString("recognised"), row.getString("value"), instant(row, "created_at")));
+    }
+
+    /**
+     * Marks the person left as a reviewer on read certificate fields.
+     *
+     * @param userId the reviewer
+     * @return the marks, newest first
+     */
+    public List<FieldReviewEntry> ocrFieldReviews(long userId) {
+        return jdbc.query(FIELD_REVIEWS, Map.of(USER_ID, userId), (row, index) -> new FieldReviewEntry(
+            row.getString("field"), row.getBoolean("flagged"), instant(row, "reviewed_at")));
+    }
+
+    /**
      * Documents attached to the person's awards.
      *
      * @param userId the award owner
@@ -117,7 +153,8 @@ public class PersonalDataQueries {
             row.getLong("document_id"), row.getObject("award_id", Long.class), row.getString("file_name"),
             row.getString("file_type"), row.getString("mime_type"), row.getLong("file_size"),
             instant(row, "uploaded_at"), DOCUMENT_PATH + row.getLong("document_id"),
-            row.getBoolean("shown_to_colleagues")));
+            row.getBoolean("shown_to_colleagues"), row.getString("processing_status"), instant(row, "processed_at"),
+            row.getString("parsed_metadata")));
     }
 
     /**

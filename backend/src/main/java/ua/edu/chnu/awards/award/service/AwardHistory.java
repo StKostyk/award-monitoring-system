@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ua.edu.chnu.awards.authz.AccessScope;
+import ua.edu.chnu.awards.award.AwardDocuments;
 import ua.edu.chnu.awards.award.dto.AwardVersionResponse;
 import ua.edu.chnu.awards.award.dto.FieldChange;
 import ua.edu.chnu.awards.award.dto.UserRef;
@@ -43,6 +44,7 @@ public class AwardHistory {
     private final UserAccounts users;
     private final AwardOwnership ownership;
     private final AccessScope access;
+    private final AwardDocuments documents;
 
     /**
      * Records a new draft as its first version, inside the caller's transaction.
@@ -65,13 +67,16 @@ public class AwardHistory {
     }
 
     /**
-     * Records the submitted award, inside the caller's transaction.
+     * Records the submitted award, for each read document what the owner did with its suggestions (AC-5.1), and
+     * how the award compares with its certificates (3.3), inside the caller's transaction.
      *
      * @param award the award, flushed so that its version number is current
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void submitted(Award award) {
         record(award, VersionAction.SUBMITTED);
+        documents.recordOutcome(award);
+        documents.checkDocuments(award);
     }
 
     /**
@@ -85,7 +90,8 @@ public class AwardHistory {
     }
 
     /**
-     * Records a reviewer's correction of a pending award with its reason, inside the caller's transaction.
+     * Records a reviewer's correction of a pending award with its reason and compares the corrected award with its
+     * certificates again, inside the caller's transaction.
      *
      * @param award  the award, flushed so that its version number is current
      * @param reason why the reviewer corrected it
@@ -93,6 +99,7 @@ public class AwardHistory {
     @Transactional(propagation = Propagation.MANDATORY)
     public void corrected(Award award, String reason) {
         record(award, VersionAction.CORRECTED, reason);
+        documents.checkDocuments(award);
     }
 
     private void record(Award award, VersionAction action) {
