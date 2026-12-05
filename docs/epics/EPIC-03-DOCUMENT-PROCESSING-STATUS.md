@@ -140,6 +140,17 @@ Each item is settled in the Feature 3.1 PRD (§7, deviations 1–8) and applied 
   `DocumentCheck.Reading` folded into `ReadField`; `ReviewListComponent.decided()` summary as a pure function; one
   decision-dialog opener for list and queue; `review-list.component.ts` (519 lines) split into batch bar, summary
   and filters; shared award and document fixtures across about 8 backend test classes.
+- Epic refactor sweep (2026-12-05, Features 3.2 to 3.4 together), applied in `refactor(epic-03)`: one binomial
+  distribution function in `common.StatisticsUtils` for the analytics tests and Learn-then-Test (two copies with
+  swapped argument orders before); the model job lock keys in `common.AdvisoryLockUtils`, used by the stores and
+  their concurrency tests. Fix-story candidates: the award form marks a field for review by the raw confidence
+  against 0.7 while the review pane uses the calibrated probability against the threshold in force, and the
+  document status follows a third rule; the kind class `dyplom` reaches the Ukrainian title as "Dyplom" (kind
+  words kept in four lists with no test tying them); marking a field while a colleague holds the request shows a
+  generic error instead of `request-claimed`. Left: the duplicate model file and the stored fits are not checked
+  like the field and kind models (version, row lengths; an unreadable file stops the start), and a fit is not
+  audited; one shared fake OCR engine context for the OCR integration and functional tests (about five extra
+  Spring contexts); `ml/`: one Platt fit, report paths and section headings in `common.py`.
 - Validation findings left open (Feature 3.3): see the PRD §Validation (concurrent marks, badge with a document
   still being read or supporting documents only, marks across a new reading, live pane check against the stored
   chip, hyphenated surnames).

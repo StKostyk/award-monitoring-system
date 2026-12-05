@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
+import ua.edu.chnu.awards.common.StatisticsUtils;
 import ua.edu.chnu.awards.document.dto.RiskCurvePoint;
 
 /**
@@ -39,7 +40,7 @@ public final class LearnThenTestUtils {
         for (int hundredths = HIGHEST; hundredths >= LOWEST; hundredths--) {
             BigDecimal threshold = BigDecimal.valueOf(hundredths, SCALE);
             int errors = errorsAtOrAbove(bins, threshold);
-            double pValue = binomialCdf(units, epsilon, errors);
+            double pValue = StatisticsUtils.binomialCdf(errors, units, epsilon);
             curve.add(new RiskCurvePoint(threshold, unitsAtOrAbove(bins, threshold), errors, pValue));
             if (pValue > delta) {
                 break;
@@ -47,28 +48,6 @@ public final class LearnThenTestUtils {
             chosen = threshold;
         }
         return new Computation(chosen, units, errorsAtOrAbove(bins, chosen), curve);
-    }
-
-    /**
-     * The probability that a binomial variable with n trials and success probability p is at most k.
-     *
-     * @param n the trials
-     * @param p the success probability
-     * @param k the bound
-     * @return P(Bin(n, p) at most k), 1 when k is at least n
-     */
-    static double binomialCdf(int n, double p, int k) {
-        if (k >= n) {
-            return 1;
-        }
-        double odds = Math.log(p) - Math.log1p(-p);
-        double logTerm = n * Math.log1p(-p);
-        double sum = Math.exp(logTerm);
-        for (int i = 0; i < k; i++) {
-            logTerm += Math.log((double) (n - i) / (i + 1)) + odds;
-            sum += Math.exp(logTerm);
-        }
-        return Math.min(1, sum);
     }
 
     private static int unitsAtOrAbove(List<UnitBin> bins, BigDecimal threshold) {

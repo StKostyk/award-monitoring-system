@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ua.edu.chnu.awards.award.dto.DuplicateFit;
 import ua.edu.chnu.awards.award.dto.DuplicateParameters;
 import ua.edu.chnu.awards.award.service.DuplicateModelUtils.Pattern;
+import ua.edu.chnu.awards.common.AdvisoryLockUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,8 +28,7 @@ public class DuplicateModelStore {
 
     static final int PER_BLOCK = 200;
 
-    private static final String LOCK =
-        "select count(*) from (select pg_advisory_xact_lock(hashtext('duplicate-fit'))) l";
+    private static final String LOCK = AdvisoryLockUtils.transactionLock(AdvisoryLockUtils.DUPLICATE_FIT);
     private static final String LATEST = """
         select parameters::text from duplicate_model_fits order by fitted_at desc, fit_id desc limit 1
         """;
