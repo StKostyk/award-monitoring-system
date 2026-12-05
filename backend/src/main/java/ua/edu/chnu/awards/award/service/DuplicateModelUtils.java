@@ -1,5 +1,7 @@
 package ua.edu.chnu.awards.award.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -23,6 +25,7 @@ public final class DuplicateModelUtils {
     static final List<String> CLASSES = List.of("D", "S", "U");
     static final double TOLERANCE = 1e-6;
     static final int MAX_ITERATIONS = 300;
+    private static final int SHARE_SCALE = 5;
 
     private static final int TITLE = 0;
     private static final int DATE = 1;
@@ -88,6 +91,16 @@ public final class DuplicateModelUtils {
         }
         long pairs = patterns.stream().mapToLong(Pattern::pairs).sum();
         return new Fit(ordered(model), pairs, iterations, logLikelihood);
+    }
+
+    /**
+     * The duplicate class weight of fitted parameters as the stored share.
+     *
+     * @param parameters the parameters
+     * @return the share, rounded half up to 5 places
+     */
+    public static BigDecimal matchShare(DuplicateParameters parameters) {
+        return BigDecimal.valueOf(parameters.weights().get(0)).setScale(SHARE_SCALE, RoundingMode.HALF_UP);
     }
 
     /**

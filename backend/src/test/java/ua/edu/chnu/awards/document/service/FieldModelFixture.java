@@ -2,6 +2,7 @@ package ua.edu.chnu.awards.document.service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -11,6 +12,41 @@ import org.springframework.core.io.ClassPathResource;
  * The shipped field model and stored features for unit tests.
  */
 public final class FieldModelFixture {
+
+    /**
+     * The probability of a title read at 0.91 with the features of {@link #anchoredTitle()}.
+     */
+    public static final BigDecimal ANCHORED_TITLE = new BigDecimal("0.9013");
+
+    /**
+     * The probability of a positional issuer read at 0.62 from a two-page text layer.
+     */
+    public static final BigDecimal POSITIONAL_ISSUER = new BigDecimal("0.0193");
+
+    /**
+     * The probability of a complete anchored date read at 0.97 from a one-page scan.
+     */
+    public static final BigDecimal ANCHORED_DATE = new BigDecimal("0.9699");
+
+    /**
+     * The fallback calibration of a reading without features at a confidence of 0 to 0.4.
+     */
+    public static final BigDecimal FALLBACK_0_40 = new BigDecimal("0.2174");
+
+    /**
+     * The fallback calibration of a reading without features at a confidence of 0.5.
+     */
+    public static final BigDecimal FALLBACK_0_50 = new BigDecimal("0.5000");
+
+    /**
+     * The fallback calibration of a reading without features at a confidence of 0.75 to 0.81.
+     */
+    public static final BigDecimal FALLBACK_0_75 = new BigDecimal("0.9306");
+
+    /**
+     * The fallback calibration of a reading without features at a confidence of 0.93.
+     */
+    public static final BigDecimal FALLBACK_0_93 = new BigDecimal("0.9704");
 
     private FieldModelFixture() {
     }
@@ -39,7 +75,7 @@ public final class FieldModelFixture {
 
     /**
      * The features of a title found next to its anchor on a clean single-page scan; the shipped model gives a
-     * title read at 0.91 the probability 0.9013.
+     * title read at 0.91 the probability {@link #ANCHORED_TITLE}.
      *
      * @return the features as a reading stores them
      */

@@ -100,7 +100,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.10 | Kind word recognition from the image | 8 | ✅ Done | SCRUM-229 | [#634](https://github.com/StKostyk/award-monitoring-system/issues/634) |
 | 3.4.11 | Validation fixes: threshold with the model off, NFC duplicates, missing issuer | 3 | ✅ Done | SCRUM-230 | [#637](https://github.com/StKostyk/award-monitoring-system/issues/637) |
 | 3.4.12 | Name the skipped files in the dataset run | 1 | ✅ Done | SCRUM-231 | [#639](https://github.com/StKostyk/award-monitoring-system/issues/639) |
-| 3.4.13 | Concurrency tests for the model job locks | 1 | 👀 In review | SCRUM-232 | [#643](https://github.com/StKostyk/award-monitoring-system/issues/643) |
+| 3.4.13 | Concurrency tests for the model job locks | 1 | ✅ Done | SCRUM-232 | [#643](https://github.com/StKostyk/award-monitoring-system/issues/643) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).

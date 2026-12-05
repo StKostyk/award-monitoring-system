@@ -48,7 +48,7 @@ def test_ac5_platt_calibration_is_monotonic_and_follows_the_outcomes():
 
     assert a > 0
     assert p[0] < p[1] < p[2]
-    assert k.ece(k.calibrated(scores, a, b), right) < 0.08
+    assert k.equal_width_ece(k.calibrated(scores, a, b), right) < 0.08
 
 
 def test_ac5_the_threshold_is_the_lowest_with_enough_precision():

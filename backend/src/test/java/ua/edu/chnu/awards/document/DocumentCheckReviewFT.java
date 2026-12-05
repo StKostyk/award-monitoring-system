@@ -28,10 +28,12 @@ import io.restassured.response.Response;
 import ua.edu.chnu.awards.authz.RoleType;
 import ua.edu.chnu.awards.document.service.DocumentCheckBackfill;
 import ua.edu.chnu.awards.document.service.FieldModel;
+import ua.edu.chnu.awards.document.service.FieldModelFixture;
 import ua.edu.chnu.awards.organization.entity.Organization;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
 import ua.edu.chnu.awards.support.AwardApi;
+import ua.edu.chnu.awards.support.DocumentCheckHelper;
 import ua.edu.chnu.awards.user.repository.UserRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -80,8 +82,10 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     @BeforeAll
     void createAccounts() {
         Organization faculty = organizationRepository.findById(FACULTY_ID).orElseThrow();
-        Organization department = organizationRepository.findById(departmentOf(FACULTY_ID)).orElseThrow();
-        Organization other = organizationRepository.findById(departmentOf(OTHER_FACULTY_ID)).orElseThrow();
+        Organization department = organizationRepository.findById(DocumentCheckHelper.departmentOf(jdbc, FACULTY_ID))
+            .orElseThrow();
+        Organization other = organizationRepository.findById(DocumentCheckHelper.departmentOf(jdbc, OTHER_FACULTY_ID))
+            .orElseThrow();
         withRole(SECRETARY, faculty, RoleType.FACULTY_SECRETARY, faculty);
         long employee = withRole(EMPLOYEE, department, RoleType.EMPLOYEE, department);
         withRole(OUTSIDER, other, RoleType.EMPLOYEE, other);
@@ -117,7 +121,8 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
             .body("fields.field", contains("titleUk", "awardingOrganization", "awardDate"))
             .body("fields.result", contains("MATCH", "DIFFERS", "LOW"))
             .body("fields.confidence", contains(0.93f, 0.81f, 0.5f))
-            .body("fields.probability", contains(0.9704f, 0.9306f, 0.5f))
+            .body("fields.probability", contains(FieldModelFixture.FALLBACK_0_93.floatValue(),
+                FieldModelFixture.FALLBACK_0_75.floatValue(), FieldModelFixture.FALLBACK_0_50.floatValue()))
             .body("confidence", equalTo(0.5f))
             .body("fields[1].awardValue", equalTo(ISSUER))
             .body("fields[1].readValue", equalTo("Чернівецька міська рада"))
@@ -140,8 +145,8 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
 
         assertThat(jdbc.queryForMap("select document_check, document_confidence::text as confidence,"
             + " document_check_model from awards where award_id = ?", award))
-            .isEqualTo(Map.of("document_check", "CHECK", "confidence", "0.5000", "document_check_model",
-                model.version()));
+            .isEqualTo(Map.of("document_check", "CHECK", "confidence",
+                FieldModelFixture.FALLBACK_0_50.toPlainString(), "document_check_model", model.version()));
         assertThat(model.version()).isNotEqualTo(FieldModel.OFF);
         assertThat(backfill.backfill()).isZero();
     }
@@ -172,7 +177,8 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
 
         assertThat(jdbc.queryForList("select field, confidence::text as confidence, flagged,"
             + " reviewer_id is not null as reviewer from ocr_field_reviews where document_id = ?", document))
-            .containsExactly(Map.of("field", "awardingOrganization", "confidence", "0.9306", "flagged", true,
+            .containsExactly(Map.of("field", "awardingOrganization",
+                "confidence", FieldModelFixture.FALLBACK_0_75.toPlainString(), "flagged", true,
                 "reviewer", true));
         as(secretary).get(AwardApi.AWARDS + "/" + award + "/document-check").then()
             .body("fields.flagged", contains(false, true, false));
@@ -221,7 +227,9 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
         assertThat(status(document)).isEqualTo("VERIFIED");
         assertThat(jdbc.queryForList("select field || ':' || flagged || ':' || confidence from ocr_field_reviews"
             + " where document_id = ? order by field", String.class, document))
-            .containsExactly("awardDate:false:0.5000", "awardingOrganization:true:0.9306", "titleUk:false:0.9704");
+            .containsExactly("awardDate:false:" + FieldModelFixture.FALLBACK_0_50,
+                "awardingOrganization:true:" + FieldModelFixture.FALLBACK_0_75,
+                "titleUk:false:" + FieldModelFixture.FALLBACK_0_93);
     }
 
     @Test
@@ -364,12 +372,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     private long certificate(long awardId, String reading) {
-        Long ownerId = jdbc.queryForObject("select user_id from awards where award_id = ?", Long.class, awardId);
-        return jdbc.queryForObject("insert into documents (award_id, file_name, file_type, file_size,"
-            + " storage_bucket, storage_key, uploaded_by, document_type, processing_status, confidence_score,"
-            + " parsed_metadata) values (?, 'cert.pdf', 'PDF', 1024, 'awards', ?, ?, 'CERTIFICATE', 'COMPLETED',"
-            + " 0.81, cast(? as jsonb)) returning document_id", Long.class, awardId, "mark/" + awardId, ownerId,
-            reading);
+        return DocumentCheckHelper.certificate(jdbc, awardId, "mark/" + awardId, "0.81", reading);
     }
 
     private Response flag(String token, long documentId, List<String> fields) {
@@ -402,12 +405,5 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     private int rows(long documentId) {
         return jdbc.queryForObject("select count(*) from ocr_field_reviews where document_id = ?", Integer.class,
             documentId);
-    }
-
-    private long departmentOf(long facultyId) {
-        Long id = jdbc.queryForObject("select min(org_id) from organizations where parent_org_id = ?"
-            + " and org_type = 'DEPARTMENT' and is_active", Long.class, facultyId);
-        assertThat(id).isNotNull();
-        return id;
     }
 }

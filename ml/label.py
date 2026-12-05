@@ -23,7 +23,6 @@ import io
 import json
 import mimetypes
 import os
-import re
 import secrets
 import sys
 import threading
@@ -34,16 +33,16 @@ from urllib.parse import parse_qs, urlsplit
 
 import pypdfium2 as pdfium
 
+from common import FIELDS, PERSON
+
 LOOPBACK = "127.0.0.1"
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
-FIELDS = ("titleUk", "awardingOrganization", "awardDate")
 KINDS = ("school", "university", "sport", "science", "civic", "other")
 STATUSES = ("labelled", "unreadable")
 MAX_BODY = 64 * 1024
 RENDER_SCALE = 2.0
 RENDER_PIXELS = 2000
 PDFIUM = threading.Lock()
-PERSON = re.compile(r"P\d+")
 
 
 class Store:

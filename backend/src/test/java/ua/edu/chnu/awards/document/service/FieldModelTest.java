@@ -24,7 +24,7 @@ class FieldModelTest {
     @Test
     void ac4_1_title_probability_matches_the_python_evaluation_of_the_shipped_file() {
         assertThat(model.probability(FieldExtractor.TITLE, new BigDecimal("0.91"), FieldModelFixture.anchoredTitle()))
-            .isEqualByComparingTo("0.9013");
+            .isEqualByComparingTo(FieldModelFixture.ANCHORED_TITLE);
     }
 
     @Test
@@ -47,19 +47,19 @@ class FieldModelTest {
         date.put("grayRange", 0.9);
 
         assertThat(model.probability(FieldExtractor.ISSUER, new BigDecimal("0.62"), issuer))
-            .isEqualByComparingTo("0.0193");
+            .isEqualByComparingTo(FieldModelFixture.POSITIONAL_ISSUER);
         assertThat(model.probability(FieldExtractor.DATE, new BigDecimal("0.97"), date))
-            .isEqualByComparingTo("0.9699");
+            .isEqualByComparingTo(FieldModelFixture.ANCHORED_DATE);
     }
 
     @Test
     void ac4_1_reading_without_features_gets_the_fallback_calibration() {
         assertThat(model.probability(FieldExtractor.TITLE, new BigDecimal("0.75"), Map.of()))
-            .isEqualByComparingTo("0.9306");
+            .isEqualByComparingTo(FieldModelFixture.FALLBACK_0_75);
         assertThat(model.probability(FieldExtractor.TITLE, BigDecimal.ONE, Map.of()))
             .isEqualByComparingTo("1.0000");
         assertThat(model.probability(FieldExtractor.TITLE, BigDecimal.ZERO, Map.of()))
-            .isEqualByComparingTo("0.2174");
+            .isEqualByComparingTo(FieldModelFixture.FALLBACK_0_40);
     }
 
     @Test
@@ -68,7 +68,7 @@ class FieldModelTest {
         features.put("featuresVersion", ReadingFeaturesUtils.VERSION + 1);
 
         assertThat(model.probability(FieldExtractor.TITLE, new BigDecimal("0.75"), features))
-            .isEqualByComparingTo("0.9306");
+            .isEqualByComparingTo(FieldModelFixture.FALLBACK_0_75);
     }
 
     @Test
@@ -97,7 +97,7 @@ class FieldModelTest {
         DocumentReadingUtils.ReadField read = new DocumentReadingUtils.ReadField("Грамота", new BigDecimal("0.7500"),
             null, Map.of());
 
-        assertThat(model.shown(FieldExtractor.TITLE, read)).isEqualByComparingTo("0.9306");
+        assertThat(model.shown(FieldExtractor.TITLE, read)).isEqualByComparingTo(FieldModelFixture.FALLBACK_0_75);
     }
 
     @Test

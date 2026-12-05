@@ -9,7 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-FIELDS = ("titleUk", "awardingOrganization", "awardDate")
+from common import FIELDS
+
 RULES = ("ANCHORED", "POSITIONAL", "FALLBACK", "GUESSED")
 SOURCES = ("OCR", "TEXT_LAYER")
 NUMERIC = (("pages", "identity"), ("angle", "abs"), ("grayRange", "identity"), ("meanConfidence", "identity"),

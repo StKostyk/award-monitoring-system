@@ -28,6 +28,7 @@ import ua.edu.chnu.awards.organization.entity.Organization;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
 import ua.edu.chnu.awards.support.AwardApi;
+import ua.edu.chnu.awards.support.DocumentCheckHelper;
 import ua.edu.chnu.awards.user.repository.UserRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -63,7 +64,8 @@ class DocumentCheckQueueFT extends AbstractFunctionalTest {
     @BeforeAll
     void createAwards() {
         Organization faculty = organizationRepository.findById(FACULTY_ID).orElseThrow();
-        Organization department = organizationRepository.findById(departmentOf(FACULTY_ID)).orElseThrow();
+        Organization department = organizationRepository.findById(DocumentCheckHelper.departmentOf(jdbc, FACULTY_ID))
+            .orElseThrow();
         withRole(SECRETARY, faculty, RoleType.FACULTY_SECRETARY, faculty);
         withRole(EMPLOYEE, department, RoleType.EMPLOYEE, department);
         createOpenRequests();
@@ -175,7 +177,7 @@ class DocumentCheckQueueFT extends AbstractFunctionalTest {
 
     private void createOpenRequests() {
         Organization faculty = organizationRepository.findById(BULK_FACULTY_ID).orElseThrow();
-        long departmentId = departmentOf(BULK_FACULTY_ID);
+        long departmentId = DocumentCheckHelper.departmentOf(jdbc, BULK_FACULTY_ID);
         Organization department = organizationRepository.findById(departmentId).orElseThrow();
         withRole(BULK_SECRETARY, faculty, RoleType.FACULTY_SECRETARY, faculty);
         long ownerId = withRole(BULK_OWNER, department, RoleType.EMPLOYEE, department);
@@ -196,13 +198,6 @@ class DocumentCheckQueueFT extends AbstractFunctionalTest {
             + " now() + (award_id % 30) * interval '1 day' from awards where user_id = ?", ownerId);
         jdbc.execute("analyze awards");
         jdbc.execute("analyze award_requests");
-    }
-
-    private long departmentOf(long facultyId) {
-        Long id = jdbc.queryForObject("select min(org_id) from organizations where parent_org_id = ?"
-            + " and org_type = 'DEPARTMENT' and is_active", Long.class, facultyId);
-        assertThat(id).isNotNull();
-        return id;
     }
 
     private List<Long> ours(List<Long> awardIds) {

@@ -1,7 +1,5 @@
 package ua.edu.chnu.awards.award.service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
@@ -25,8 +23,6 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @RequiredArgsConstructor
 public class DuplicateModelJob {
-
-    private static final int SHARE_SCALE = 5;
 
     private final DuplicateModelStore store;
     private final DuplicateModel model;
@@ -61,9 +57,8 @@ public class DuplicateModelJob {
         if (pairs >= properties.minPairs()) {
             Fit fitted = DuplicateModelUtils.fit(patterns);
             if (DuplicateModelUtils.plausible(fitted.parameters())) {
-                result = new DuplicateFit(DuplicateFit.EM, pairs, BigDecimal.valueOf(fitted.parameters().weights()
-                    .get(0)).setScale(SHARE_SCALE, RoundingMode.HALF_UP), fitted.parameters(), fitted.iterations(),
-                    fitted.logLikelihood());
+                result = new DuplicateFit(DuplicateFit.EM, pairs, DuplicateModelUtils.matchShare(fitted.parameters()),
+                    fitted.parameters(), fitted.iterations(), fitted.logLikelihood());
             } else {
                 log.warn("Duplicate model fit on {} pairs refused: duplicate share {}, shipped parameters kept",
                     pairs, fitted.parameters().weights().get(0));

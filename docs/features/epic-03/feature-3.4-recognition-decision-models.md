@@ -637,7 +637,7 @@ Scenario review findings (each confirmed by reading the code path; 1, 3, 4 and 5
 
 Added by the validation: `ModelJobScheduleTest` (D11, both crons over 2027-03-28 and 2027-10-31, 4 of 4 locally).
 
-Refactor sweep (to a `refactor(document)` PR after the fix story; behaviour unchanged): the refit-pinned
+Refactor sweep (done 2026-12-05 in one `refactor(document)` PR; behaviour unchanged): the refit-pinned
 probabilities in `FieldModelTest`, `DocumentCheckTest` and `DocumentCheckReviewFT` as named constants of
 `FieldModelFixture` (or a frozen test copy of `field-model.json`); one clamp-and-round helper for `FieldModel`,
 `ReadingRecorder` and `DocumentReadingUtils`; the duplicate level columns and the share rounding written once;

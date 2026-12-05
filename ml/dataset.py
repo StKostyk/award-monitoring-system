@@ -16,7 +16,6 @@ import argparse
 import csv
 import json
 import os
-import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -24,17 +23,16 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from common import FIELDS, PERSON  # noqa: E402
 from compare import issuer_forms, normalise, wrong  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = ROOT / "ocr" / "src" / "test" / "resources" / "dataset" / "issuers.txt"
-FIELDS = ("titleUk", "awardingOrganization", "awardDate")
 FEATURES = ("featuresVersion", "source", "pages", "angle", "grayRange", "meanConfidence", "lineCount",
             "lineConfidence", "rule", "issuerSimilarity", "length", "letterShare", "dateComplete")
 COLUMNS = ("document", "template", "condition", "issuerGroup", "field", *FEATURES, "confidence", "wrong")
 REAL_COLUMNS = ("document", "person", "template", "condition", "issuerGroup", "field", *FEATURES, "confidence",
                 "wrong")
-PERSON = re.compile(r"^P\d+$")
 LARGE_SHARE = 0.4
 
 
@@ -136,7 +134,7 @@ def private(directory: Path, summary: Path, forms: dict[str, int]) -> dict:
         if entry is None or entry.get("status") != "labelled":
             continue
         person = name.split("/", 1)[0]
-        if not PERSON.match(person):
+        if not PERSON.fullmatch(person):
             raise ValueError("a document lies outside the P1 ... Pn subdirectories")
         kind = entry.get("kind") or "other"
         totals["fields"] += 1

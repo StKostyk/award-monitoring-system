@@ -66,11 +66,19 @@ public final class DocumentReadingUtils {
         return metadata != null && metadata.get(TEXT) instanceof String text && !text.isBlank() ? text : null;
     }
 
+    /**
+     * A value clamped to 0..1 and rounded half up to the stored confidence scale.
+     *
+     * @param value the value
+     * @return the clamped value at the stored scale
+     */
+    public static BigDecimal unit(double value) {
+        return BigDecimal.valueOf(value).max(BigDecimal.ZERO).min(BigDecimal.ONE)
+            .setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP);
+    }
+
     private static BigDecimal confidence(Object value) {
-        return value instanceof Number number
-            ? BigDecimal.valueOf(number.doubleValue()).max(BigDecimal.ZERO).min(BigDecimal.ONE)
-                .setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP)
-            : BigDecimal.ZERO.setScale(CONFIDENCE_SCALE);
+        return value instanceof Number number ? unit(number.doubleValue()) : BigDecimal.ZERO.setScale(CONFIDENCE_SCALE);
     }
 
     /**

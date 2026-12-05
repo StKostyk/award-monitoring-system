@@ -3,7 +3,6 @@ package ua.edu.chnu.awards.document.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -141,9 +140,7 @@ public final class FieldModel {
         if (definition == null) {
             return null;
         }
-        return BigDecimal.valueOf(definition.right(field, confidence.doubleValue(), features))
-            .max(BigDecimal.ZERO).min(BigDecimal.ONE)
-            .setScale(DocumentReadingUtils.CONFIDENCE_SCALE, RoundingMode.HALF_UP);
+        return DocumentReadingUtils.unit(definition.right(field, confidence.doubleValue(), features));
     }
 
     /**
