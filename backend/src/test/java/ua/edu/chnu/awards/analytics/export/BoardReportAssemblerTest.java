@@ -3,16 +3,22 @@ package ua.edu.chnu.awards.analytics.export;
 import static org.assertj.core.api.Assertions.assertThat;
 import static ua.edu.chnu.awards.analytics.export.ComplianceFixture.compliance;
 import static ua.edu.chnu.awards.analytics.export.ComplianceFixture.quietCompliance;
+import static ua.edu.chnu.awards.analytics.export.UnitAnalyticsFixture.messages;
 import static ua.edu.chnu.awards.analytics.export.UniversityReportFixture.LONG_NAME;
 import static ua.edu.chnu.awards.analytics.export.UniversityReportFixture.empty;
 import static ua.edu.chnu.awards.analytics.export.UniversityReportFixture.report;
 import static ua.edu.chnu.awards.analytics.export.UniversityReportFixture.university;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import ua.edu.chnu.awards.analytics.dto.Figure;
 import ua.edu.chnu.awards.analytics.dto.TrendProjection;
+import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
+import ua.edu.chnu.awards.organization.dto.OrganizationRef;
+import ua.edu.chnu.awards.organization.entity.OrganizationType;
 
 class BoardReportAssemblerTest {
 
@@ -48,10 +54,10 @@ class BoardReportAssemblerTest {
 
         assertThat(years.bars()).extracting(BoardReport.Bar::width).containsExactly(85, 88, 92, 96, 100);
         assertThat(years.bars().getLast()).isEqualTo(new BoardReport.Bar("2026", "26", 100));
-        assertThat(faculties.title()).isEqualTo("Awards per 100 members");
+        assertThat(faculties.title()).isEqualTo("Estimated awards per 100 members");
         assertThat(faculties.bars()).hasSize(8);
-        assertThat(faculties.bars().getFirst()).isEqualTo(new BoardReport.Bar("Faculty 1", "40.0", 36));
-        assertThat(faculties.bars().getLast()).isEqualTo(new BoardReport.Bar("Faculty 8", "110.0", 100));
+        assertThat(faculties.bars().getFirst()).isEqualTo(new BoardReport.Bar("Faculty 8", "98.0", 100));
+        assertThat(faculties.bars().getLast()).isEqualTo(new BoardReport.Bar("Faculty 1", "42.0", 43));
         assertThat(faculties.bars()).extracting(BoardReport.Bar::label).contains(LONG_NAME + " (inactive)");
     }
 
@@ -62,9 +68,47 @@ class BoardReportAssemblerTest {
 
         assertThat(table.rows()).hasSize(9);
         assertThat(table.rows().getFirst())
-            .isEqualTo(new BoardReport.Row("University level", List.of("3", "1", "0", "+1", "—", "0")));
-        assertThat(table.rows().get(1))
-            .isEqualTo(new BoardReport.Row("Faculty 1", List.of("20", "10", "8", "+2 (+25.0 %)", "40.0", "7")));
+            .isEqualTo(new BoardReport.Row("University level", List.of("3", "1", "0", "+1", "—", "—", "0")));
+        assertThat(table.rows().get(1)).isEqualTo(
+            new BoardReport.Row("Faculty 1", List.of("20", "10", "8", "+2 (+25.0 %)", "40.0", "42.0", "7")));
+    }
+
+    @Test
+    void ac1_theComparisonTableShowsTheEstimatedRateNextToTheRawRate() {
+        BoardReport.Page comparison = page(report(university(), compliance(), ReportLanguage.EN), "comparison");
+
+        assertThat(comparison.tables().getFirst().columns()).containsExactly("Faculty or college", "Members",
+            "This period", "Previous period", "Change", "Awards per 100 members", "Estimated per 100 members",
+            "Verified");
+        assertThat(comparison.notes()).singleElement().asString().contains("pulled towards");
+    }
+
+    @Test
+    void ac2_theRateChartIsOrderedByTheEstimateAndLeavesOutRowsWithoutOne() {
+        OrganizationRef university = new OrganizationRef(1L, "University", "Університет", "U",
+            OrganizationType.UNIVERSITY);
+        UnitComparisonRow level = new UnitComparisonRow(university, true, true, 2, Figure.of(3, 0), 2,
+            new BigDecimal("150.0"), null, 0, List.of(), null);
+        List<UnitComparisonRow> units = List.of(level,
+            unit(1, new BigDecimal("50.0"), new BigDecimal("30.0")),
+            unit(2, new BigDecimal("40.0"), new BigDecimal("45.0")),
+            unit(3, null, null));
+
+        BoardReport.Page comparison = BoardFiguresHelper.comparison(units,
+            new ReportLabels(messages(), ReportLanguage.EN));
+
+        assertThat(comparison.charts().getFirst().bars()).containsExactly(new BoardReport.Bar("Unit 2", "45.0", 100),
+            new BoardReport.Bar("Unit 1", "30.0", 67));
+        assertThat(comparison.tables().getFirst().rows().getFirst().values()).contains("150.0");
+    }
+
+    @Test
+    void ac3_theEstimatedRateIsLabelledInUkrainian() {
+        BoardReport.Page comparison = page(report(university(), compliance(), ReportLanguage.UK), "comparison");
+
+        assertThat(comparison.tables().getFirst().columns()).contains("Оцінка на 100 працівників");
+        assertThat(comparison.charts().getFirst().title()).isEqualTo("Оцінка нагород на 100 працівників");
+        assertThat(comparison.notes()).singleElement().asString().contains("наближ");
     }
 
     @Test
@@ -138,12 +182,19 @@ class BoardReportAssemblerTest {
             .isEqualTo("Звіт для ради: Чернівецький національний університет імені Юрія Федьковича");
         assertThat(report.pages()).extracting(BoardReport.Page::title).contains("Ключові показники",
             "Порівняння факультетів і коледжів", "Відповідність");
-        assertThat(page(report, "comparison").charts().getFirst().bars().getFirst().label()).isEqualTo("Факультет 1");
+        assertThat(page(report, "comparison").charts().getFirst().bars().getFirst().label()).isEqualTo("Факультет 8");
         assertThat(page(report, "trend").notes())
             .contains("Прогноз на 2027: близько 31 нагород (90-відсотковий інтервал 22–40), за даними 2022–2025.");
     }
 
     private static BoardReport.Page page(BoardReport report, String key) {
         return report.pages().stream().filter(page -> page.key().equals(key)).findFirst().orElseThrow();
+    }
+
+    private static UnitComparisonRow unit(long id, BigDecimal perHundred, BigDecimal estimated) {
+        OrganizationRef ref = new OrganizationRef(id, "Unit " + id, "Підрозділ " + id, "U" + id,
+            OrganizationType.FACULTY);
+        return new UnitComparisonRow(ref, false, true, 10, Figure.of(2, 1), 2, perHundred, estimated, 0,
+            List.of(), null);
     }
 }

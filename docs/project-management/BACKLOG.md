@@ -284,7 +284,8 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.12 | One analytics page | 5 | ✅ Done | SCRUM-192 | [#514](https://github.com/StKostyk/award-monitoring-system/issues/514) |
 | 9.7.13 | Users search matches names typed in decomposed Unicode | 1 | ✅ Done | SCRUM-193 | [#526](https://github.com/StKostyk/award-monitoring-system/issues/526) |
 | 9.7.14 | Onboarding tour tailored per role | 3 | ✅ Done | SCRUM-202 | [#558](https://github.com/StKostyk/award-monitoring-system/issues/558) |
-| 9.7.15 | Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 3 | 👀 In review | SCRUM-236 | [#655](https://github.com/StKostyk/award-monitoring-system/issues/655) |
+| 9.7.15 | Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 3 | ✅ Done | SCRUM-236 | [#655](https://github.com/StKostyk/award-monitoring-system/issues/655) |
+| 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | 👀 In review | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
 
 ### Later epics
 | ID | Story | Points | Epic |

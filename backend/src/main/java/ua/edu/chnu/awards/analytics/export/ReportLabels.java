@@ -20,6 +20,7 @@ record ReportLabels(MessageSource messages, ReportLanguage language) {
     static final String UNIT_AWARDS = "unitAwards";
     static final String MEMBERS = "members";
     static final String PER_HUNDRED = "perHundredMembers";
+    static final String ESTIMATED_PER_HUNDRED = "estimatedPerHundred";
     static final String VERIFIED = "verified";
 
     String text(String key, Object... args) {
