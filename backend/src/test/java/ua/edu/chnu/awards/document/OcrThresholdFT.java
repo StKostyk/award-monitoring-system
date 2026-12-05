@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
 import ua.edu.chnu.awards.authz.RoleType;
+import ua.edu.chnu.awards.common.AdvisoryLockUtils;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 import ua.edu.chnu.awards.document.service.RiskThresholdJob;
 import ua.edu.chnu.awards.organization.entity.Organization;
@@ -178,7 +179,8 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         long audited = count(COMPUTED);
         Callable<OcrRiskThreshold> run = () -> job.run().orElseThrow();
 
-        List<OcrRiskThreshold> results = AdvisoryLockHelper.behindLock(dataSource, "ocr-risk", List.of(run, run));
+        List<OcrRiskThreshold> results =
+            AdvisoryLockHelper.behindLock(dataSource, AdvisoryLockUtils.OCR_RISK, List.of(run, run));
 
         assertThat(results).extracting(OcrRiskThreshold::threshold).containsOnly(results.get(0).threshold());
         assertThat(count("select count(*) from ocr_risk_thresholds")).isEqualTo(2);

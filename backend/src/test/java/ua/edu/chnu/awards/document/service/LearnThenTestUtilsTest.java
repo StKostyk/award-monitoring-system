@@ -1,7 +1,6 @@
 package ua.edu.chnu.awards.document.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -22,17 +21,6 @@ class LearnThenTestUtilsTest {
     private static final int CALIBRATION_UNITS = 500;
     private static final int LEVELS = 101;
     private static final double WRONG_SLOPE = 0.3;
-
-    @Test
-    void ac5_1_binomial_cdf_matches_the_exact_sum() {
-        assertThat(LearnThenTestUtils.binomialCdf(186, EPSILON, 0)).isCloseTo(Math.pow(0.98, 186), within(1e-12));
-        double exact = 0;
-        for (int i = 0; i <= 2; i++) {
-            exact += choose(10, i) * Math.pow(0.3, i) * Math.pow(0.7, 10 - i);
-        }
-        assertThat(LearnThenTestUtils.binomialCdf(10, 0.3, 2)).isCloseTo(exact, within(1e-12));
-        assertThat(LearnThenTestUtils.binomialCdf(5, 0.3, 5)).isEqualTo(1);
-    }
 
     @Test
     void ac5_1_the_walk_stops_at_the_first_failing_threshold_and_keeps_the_one_before() {
@@ -128,14 +116,6 @@ class LearnThenTestUtilsTest {
 
     private static double wrongShare(int level) {
         return WRONG_SLOPE * (LEVELS - 1 - level) / (LEVELS - 1);
-    }
-
-    private static double choose(int n, int k) {
-        double result = 1;
-        for (int i = 0; i < k; i++) {
-            result = result * (n - i) / (i + 1);
-        }
-        return result;
     }
 
     private static UnitBin bin(String lowest, int units, int wrong) {

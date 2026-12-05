@@ -17,13 +17,6 @@ class CountStatisticsUtilsTest {
     }
 
     @Test
-    void binomialCdfAtHalf() {
-        assertThat(CountStatisticsUtils.binomialCdf(3, 10, 0.5)).isCloseTo(0.171875, within(TOLERANCE));
-        assertThat(CountStatisticsUtils.binomialCdf(-1, 10, 0.5)).isZero();
-        assertThat(CountStatisticsUtils.binomialCdf(10, 10, 0.5)).isEqualTo(1.0);
-    }
-
-    @Test
     void ac1_theTwoSidedExactTestDoublesTheSmallerTail() {
         assertThat(CountStatisticsUtils.periodsPValue(8, 2, 0.5)).isCloseTo(0.109375, within(TOLERANCE));
         assertThat(CountStatisticsUtils.periodsPValue(2, 12, 0.5)).isCloseTo(0.012939453125, within(TOLERANCE));

@@ -23,6 +23,7 @@ import ua.edu.chnu.awards.award.dto.DuplicateFit;
 import ua.edu.chnu.awards.award.service.DuplicateModel;
 import ua.edu.chnu.awards.award.service.DuplicateModelJob;
 import ua.edu.chnu.awards.award.service.DuplicateModelStore;
+import ua.edu.chnu.awards.common.AdvisoryLockUtils;
 import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
 import ua.edu.chnu.awards.support.AdvisoryLockHelper;
@@ -131,7 +132,8 @@ class DuplicateModelFT extends AbstractFunctionalTest {
         award(TITLE, DATE.plusYears(1));
         Callable<DuplicateFit> run = job::run;
 
-        List<DuplicateFit> fits = AdvisoryLockHelper.behindLock(dataSource, "duplicate-fit", List.of(run, run));
+        List<DuplicateFit> fits =
+            AdvisoryLockHelper.behindLock(dataSource, AdvisoryLockUtils.DUPLICATE_FIT, List.of(run, run));
 
         assertThat(fits).extracting(DuplicateFit::source).containsOnly(DuplicateFit.SHIPPED);
         assertThat(jdbc.queryForList("select source from duplicate_model_fits", String.class))

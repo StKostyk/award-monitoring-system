@@ -17,6 +17,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ua.edu.chnu.awards.common.AdvisoryLockUtils;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 import ua.edu.chnu.awards.document.dto.RiskCurvePoint;
 import ua.edu.chnu.awards.document.service.LearnThenTestUtils.UnitBin;
@@ -32,7 +33,7 @@ public class RiskThresholdStore {
 
     private static final TypeReference<List<RiskCurvePoint>> CURVE = new TypeReference<>() {
     };
-    private static final String LOCK = "select count(*) from (select pg_advisory_xact_lock(hashtext('ocr-risk'))) l";
+    private static final String LOCK = AdvisoryLockUtils.transactionLock(AdvisoryLockUtils.OCR_RISK);
     private static final String LATEST = """
         select threshold, epsilon, delta, source, units, errors, computed_at, curve::text as curve
           from ocr_risk_thresholds

@@ -3,6 +3,8 @@ package ua.edu.chnu.awards.analytics.service;
 import java.util.Comparator;
 import java.util.stream.IntStream;
 
+import ua.edu.chnu.awards.common.StatisticsUtils;
+
 /**
  * Distribution functions of the count models behind the analytics highlights: the exact conditional test of two
  * periods, Poisson and negative-binomial funnel tails, the regularized lower incomplete gamma function of the
@@ -40,31 +42,6 @@ final class CountStatisticsUtils {
     }
 
     /**
-     * The probability that a binomial variable is at most k.
-     *
-     * @param k           the bound
-     * @param n           the trials
-     * @param probability the success probability, strictly between 0 and 1
-     * @return P(Bin(n, probability) at most k)
-     */
-    static double binomialCdf(long k, long n, double probability) {
-        if (k < 0) {
-            return 0;
-        }
-        if (k >= n) {
-            return 1;
-        }
-        double logN = logGamma(n + 1.0);
-        double logP = Math.log(probability);
-        double logQ = Math.log1p(-probability);
-        double sum = 0;
-        for (long i = 0; i <= k; i++) {
-            sum += Math.exp(logN - logGamma(i + 1.0) - logGamma(n - i + 1.0) + i * logP + (n - i) * logQ);
-        }
-        return Math.min(1, sum);
-    }
-
-    /**
      * The direction of a change between two periods: the rate and the raw count must agree, so a rate that rose
      * over a shorter running period while the count fell names no direction.
      *
@@ -95,8 +72,8 @@ final class CountStatisticsUtils {
         if (total == 0 || share <= 0 || share >= 1) {
             return 1;
         }
-        double lower = binomialCdf(current, total, share);
-        double upper = binomialCdf(previous, total, 1 - share);
+        double lower = StatisticsUtils.binomialCdf(current, total, share);
+        double upper = StatisticsUtils.binomialCdf(previous, total, 1 - share);
         return Math.min(1, 2 * Math.min(lower, upper));
     }
 
