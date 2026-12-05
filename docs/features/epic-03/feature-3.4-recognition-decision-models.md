@@ -518,8 +518,8 @@ Compose stack rebuilt from develop 733a670 (V064 applied), dev seed; per step AP
 Step 4 again after SCRUM-231 (#641), 2026-12-05: PASS. `ml-dataset.ps1 -Private` on a directory with
 `P1/notes.tiff`, `P2/IMG_0412.HEIC` and `P2/Грамота.heic` prints «Dataset: 3 files skipped, format not read by the
 engine» and one «Dataset: skipped …» line per file, the Cyrillic name intact (read from `ml\skipped.txt`); a missing
-directory stops at once. D2 stays covered by the advisory lock in RiskThresholdStore.lock and
-OcrThresholdFT#ac5_3_ac5_4_*: two backend instances are not runnable on the Compose stack.
+directory stops at once. D2, two instances at once: `OcrThresholdFT#ac5_3_ac5_4_*` runs the job twice in sequence
+only, so the advisory lock in `RiskThresholdStore.lock` gets its concurrency test in 3.4.13 (SCRUM-232).
 
 ## 11. Risks
 
