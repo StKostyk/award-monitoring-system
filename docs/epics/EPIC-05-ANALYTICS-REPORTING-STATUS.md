@@ -53,7 +53,7 @@ addendum: chosen only if PostgreSQL falls short), cross-university analytics (AD
 | 10a | 5.2.4 Unit analytics: retry after a failed unit-list load, export the displayed period, single-year export header | 5.2 | 2 | SCRUM-109 | #308 | no | Done |
 | 10b | 5.3.4 Analytics pages show translation keys after the language switch | 5.3 | 2 | SCRUM-112 | #319 | no | Done |
 | 10c | 5.4.2 Search words and names in every typed form | 5.4 | 3 | SCRUM-113 | #325 | no | Done |
-| 10d | 5.3.4 Statistical highlights and forecast interval | 5.3 | 8 | SCRUM-227 | #630 | no | In review |
+| 10d | 5.3.4 Statistical highlights and forecast interval | 5.3 | 8 | SCRUM-227 | #630 | no | Done |
 
 Total: 55 points (roadmap estimate 55; 5.1.2 raised from 5 to 8 in the 5.1 PRD, 5.2.1 from 5 to 8 in the 5.2 PRD, 5.3.1 from 5 to 8 in the 5.3 PRD), planned for sprints 6 and 7 (2026-10-19 to 2026-11-01).
 

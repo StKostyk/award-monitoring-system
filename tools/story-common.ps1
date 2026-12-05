@@ -119,12 +119,19 @@ function Find-StoriesWithStatus([string]$status) {
 function Find-MergedStories {
     $inReview = @(Find-StoriesWithStatus 'In review')
     if (-not $inReview) { return }
-    $merged = Invoke-WithRetry { gh pr list --state merged --limit 100 --json number,headRefName,baseRefName } |
-        ConvertFrom-Json
+    $merged = Invoke-WithRetry {
+        gh pr list --state merged --limit 100 --json number,headRefName,baseRefName,mergeCommit
+    } | ConvertFrom-Json
+    git fetch -q origin develop 2>$null
     foreach ($story in $inReview) {
         $pr = $merged | Where-Object { $_.headRefName -like "feature/$($story.Key)-*" } | Select-Object -First 1
-        if ($pr -and $pr.baseRefName -notin 'develop', 'main') {
-            Write-Warning "$($story.Key): PR #$($pr.number) was merged into $($pr.baseRefName), not develop; kept In review"
+        $stacked = $pr -and $pr.baseRefName -notin 'develop', 'main'
+        if ($stacked) {
+            git merge-base --is-ancestor $pr.mergeCommit.oid origin/develop 2>$null
+            $stacked = [bool]$LASTEXITCODE
+        }
+        if ($stacked) {
+            Write-Warning "$($story.Key): PR #$($pr.number) was merged into $($pr.baseRefName), not yet in develop; kept In review"
         } elseif ($pr) {
             $story | Add-Member -PassThru Pr $pr.number | Add-Member -PassThru Branch $pr.headRefName
         }

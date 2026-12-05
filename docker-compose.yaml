@@ -141,6 +141,7 @@ services:
       - OCR_TIMEOUT_SECONDS=25
       - OCR_QUEUE=8
       - OCR_PREPROCESS=${OCR_PREPROCESS:-true}
+      - OCR_KIND=${OCR_KIND:-true}
     restart: unless-stopped
     networks:
       - ocr-net
@@ -179,6 +180,10 @@ services:
       - APP_OCR_ENABLED=${APP_OCR_ENABLED:-true}
       - APP_OCR_URL=http://ocr:8090
       - APP_OCR_MODEL_ENABLED=${APP_OCR_MODEL_ENABLED:-true}
+      - "APP_OCR_CALIBRATION_CRON=${APP_OCR_CALIBRATION_CRON:-0 0 5 * * *}"
+      - APP_OCR_RISK_MINUNITS=${APP_OCR_RISK_MINUNITS:-200}
+      - "APP_DUPLICATE_FIT_CRON=${APP_DUPLICATE_FIT_CRON:-0 30 5 * * MON}"
+      - APP_DUPLICATES_MINPAIRS=${APP_DUPLICATES_MINPAIRS:-2000}
       # Authorization server as seen from the browser (nginx proxies it on port 80)
       - AUTH_ISSUER=http://localhost
       - AUTH_FRONTEND_URL=http://localhost

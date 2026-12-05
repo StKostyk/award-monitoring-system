@@ -345,11 +345,11 @@ This Data Dictionary provides comprehensive documentation for all database entit
 | `organization_id` | `BIGINT` | NO | - | FK→organizations | Owner's department at submission (V020); the recipient unit of a unit award |
 | `recipient_org_id` | `BIGINT` | YES | - | FK→organizations; CK: NULL or = `organization_id`; partial index with `award_date` | Faculty or department that received the award; NULL for a personal award (V027) |
 | `category_id` | `BIGINT` | YES (draft) | - | FK→award_categories | Award classification; required outside `DRAFT` |
-| `title` | `VARCHAR(500)` | YES | - | CK: `title` or `title_uk` | English title |
-| `title_uk` | `VARCHAR(500)` | YES | - | CK: `title` or `title_uk` | Ukrainian title |
+| `title` | `VARCHAR(500)` | YES | - | CK: `title` or `title_uk` | English title, stored in NFC (V064) |
+| `title_uk` | `VARCHAR(500)` | YES | - | CK: `title` or `title_uk` | Ukrainian title, stored in NFC (V064) |
 | `description` | `TEXT` | YES | - | App: ≤ 4000 | Detailed description |
 | `description_uk` | `TEXT` | YES | - | App: ≤ 4000 | Ukrainian description |
-| `awarding_organization` | `VARCHAR(255)` | YES (draft) | - | - | Organization that granted the award; required outside `DRAFT` |
+| `awarding_organization` | `VARCHAR(255)` | YES (draft) | - | - | Organization that granted the award; required outside `DRAFT`; stored in NFC (V064) |
 | `award_date` | `DATE` | YES (draft) | - | CK: ≤ today in Europe/Kyiv | Date award was granted; required outside `DRAFT`; the application also refuses dates more than 50 years back |
 | `status` | `VARCHAR(20)` | NO | `'DRAFT'` | CK | Current workflow status |
 | `verification_badge` | `BOOLEAN` | NO | `FALSE` | - | Set when a reviewer approves with «Документи перевірено» (the award has at least one document, 4.1.2) |

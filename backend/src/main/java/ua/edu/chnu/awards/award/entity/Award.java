@@ -1,6 +1,7 @@
 package ua.edu.chnu.awards.award.entity;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -14,6 +15,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -140,6 +143,18 @@ public class Award {
     }
 
     /**
+     * Stores the titles and the awarding organisation in composed form (NFC), so that a decomposed copy of a text
+     * compares equal to it in the duplicate check.
+     */
+    @PrePersist
+    @PreUpdate
+    void composeTexts() {
+        title = composed(title);
+        titleUk = composed(titleUk);
+        awardingOrganization = composed(awardingOrganization);
+    }
+
+    /**
      * Whether the owner may still change or delete the award.
      *
      * @return true while it is a draft
@@ -184,5 +199,9 @@ public class Award {
      */
     public String titleInUkrainian() {
         return titleUk == null ? title : titleUk;
+    }
+
+    private static String composed(String text) {
+        return text == null ? null : Normalizer.normalize(text, Normalizer.Form.NFC);
     }
 }
