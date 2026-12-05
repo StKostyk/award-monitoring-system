@@ -156,6 +156,9 @@ package "ua.edu.chnu.awards" {
     package "document" <<domain>> {
         package "controller" as document_controller {
             class DocumentController
+            class DocumentCheckController
+            class DocumentSharingController
+            class OcrThresholdController
         }
         package "service" as document_service {
             class DocumentService
@@ -167,6 +170,20 @@ package "ua.edu.chnu.awards" {
             class StoredObjectCleanup
             class DocumentSweeper
             class DocumentsOfAwards
+            interface OcrEngine
+            class HttpOcrEngine
+            class DocumentProcessing
+            class ReadingRecorder
+            class FieldExtractor
+            class IssuerAliases
+            class CorrectionRecorder
+            class DocumentCheck
+            class FieldFlagging
+            class DocumentVerification
+            class FieldModel
+            class RiskThresholdJob
+            class RiskThresholds
+            class DocumentErasure
         }
         package "config" as document_config {
             class StorageConfig
@@ -312,8 +329,10 @@ note bottom of award
     Listeners of notification run after commit on the
     event publication registry (common.event, ADR-006 addendum).
     common is an open module used by all; config is used by none.
-    Planned domains: parsing (OCR, deferred), analytics (Epic 5),
-    compliance (Epic 6).
+    Reading (OCR, Epic 3) lives in document: the OcrEngine port,
+    the HttpOcrEngine adapter to the ocr container (ADR-025) and the
+    field model and threshold evaluated in Java (ADR-026).
+    analytics (Epic 5) is not drawn; ADR-022 lists every module.
 end note
 
 @enduml

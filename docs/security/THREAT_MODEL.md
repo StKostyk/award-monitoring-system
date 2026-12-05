@@ -3,7 +3,7 @@
 
 > **Phase 10 Deliverable**: Security Architecture & Privacy Design  
 > **Document Version**: 1.0  
-> **Last Updated**: December 2025  
+> **Last Updated**: December 2026  
 > **Author**: Stefan Kostyk  
 > **Methodology**: STRIDE Threat Modeling  
 > **Classification**: Internal
@@ -208,7 +208,19 @@ Certificates that passed the upload checks above are read by Tesseract in the `o
 | **DoS** | D-OCR-01 | Decompression bomb or oversized PDF | 15 000 × 15 000 PNG of a few KB, a PDF with huge or hundreds of pages | Memory exhaustion, a stuck engine | Size checked before reading (10 MB); image dimensions read from the header before any decoding, over 40 megapixels answers 422; PDF pages measured with `pdfinfo` at 300 DPI, only the first two rendered; 25 s per job, then the processes are killed with their descendants (504); 1 CPU and 768 MB for the container |
 | **DoS** | D-OCR-02 | Queue flooding | Many uploads at once | Long waits, backend threads blocked | One job runs and 8 wait; the next request gets 503 `busy` at once; uploads are already limited to 20 a minute per user (D-DOC-01) |
 | **Info Disclosure** | I-OCR-01 | Certificate text leaking from the engine | Logs, files left on disk, an outbound connection | Disclosure of personal data | The engine logs the status and duration of a job only; each job's directory on the tmpfs is deleted afterwards; no route out of `ocr-net`; no published port |
-| **Spoofing** | S-OCR-01 | Forged engine answers | Another container posing as `ocr` | Wrong suggestions in the form | Only `app` and `ocr` are on `ocr-net`; results are suggestions the owner confirms (3.2.4), never decisions |
+| **Spoofing** | S-OCR-01 | Forged engine answers | Another container posing as `ocr` | Wrong suggestions in the form, a wrong document check | Only `app` and `ocr` are on `ocr-net`; in the form the results are suggestions the owner confirms (3.2.4); for the reviewer they are a document check that supports, never replaces, the decision (3.3.3) |
+
+#### 2.2.5.2 Document Check and Recognition Models (Features 3.3 and 3.4, ADR-026)
+
+Since 3.3 the reading also supports the reviewer: the queue shows a document check per award, matching awards can be approved in one batch (3.3.5), reviewer marks label the field model and choose its threshold (3.4.5), and owners' issuer corrections become aliases (3.2.5, 3.4.7).
+
+| **Threat Category** | **Threat ID** | **Threat Description** | **Attack Vector** | **Impact** | **Control** |
+|---------------------|---------------|------------------------|-------------------|------------|-------------|
+| **Tampering** | T-OCR-01 | Alias poisoning | An owner submits a false awarding organisation for a recognised issuer, repeatedly or from several drafts | Later readings suggest the false name to other owners | One vote per owner and recognised text, the latest wins; another owner's value applies only once two owners voted for it and only when it names a known issuer; titles, dates and names are never voted on; the suggestion is still confirmed by its owner |
+| **Tampering** | T-OCR-02 | Label poisoning | A reviewer marks correct fields as wrong, or approves with `verified: true` without looking | A threshold too strict (fewer `MATCHES`) or too lax (more wrong `MATCHES`) | Marks only from a reviewer who may decide the open request (403, 409 otherwise); unflagged marks only on a final verified approval; the threshold needs 200 documents of marks in 365 days before it leaves the shipped counts, and every change is audited (`OCR_THRESHOLD_COMPUTED`) and shown with its tested values (`GET /ocr/thresholds`). Residual: a reviewer who marks carelessly at scale is not detected automatically |
+| **Repudiation / Elevation** | E-OCR-02 | Bulk approval on a wrong `MATCHES` | Awards that read as matching but carry a wrong field | Approval of an award a reviewer did not really check | `MATCHES` needs all three fields equal and the lowest calibrated probability at the threshold chosen with a bound of 2 % wrong at 90 % confidence (Learn-then-Test); the reviewer selects the items and each decision is audited per item (`REVIEW_BATCH`); a check that changed after the page loaded is named in the result |
+| **Tampering** | T-OCR-03 | Tampered model file | A changed `field-model.json`, `duplicate-model.json` or `kind-model.json` | Confident wrong probabilities | The files ship inside the images from reviewed pull requests; no endpoint or upload changes them; a file with an unknown version, family, feature layout or parameter length is refused at start and the check falls back to the reading confidence (`fieldModel` DEGRADED, `kindModel: off`); the fingerprint of the field model is stored with every check (`document_check_model`) |
+| **Info Disclosure** | I-OCR-02 | Reading shown beyond the award's readers | Extraction or check endpoints called for a foreign award | Disclosure of certificate text | Both follow the award read rule (404 for an unreadable award); the reading is left out of the audit trail and returned in full only in the owner's export |
 
 #### 2.2.6 Review Workflow and Public Achievements (Epic 4)
 

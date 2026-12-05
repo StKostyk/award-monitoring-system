@@ -184,6 +184,8 @@ tls_configuration:
     preload: true
 ```
 
+The policies above are the target design. On the single-host demo (ADR-021) the OCR engine (ADR-025) is its own network zone: the Compose network `ocr-net` is `internal: true` and holds only `app` and `ocr`, so the engine has no route to the internet, MinIO, PostgreSQL or Redis and publishes no port. The container runs as uid 1000 with a read-only root filesystem, `/tmp` as a `noexec` tmpfs, every capability dropped, `no-new-privileges`, one CPU and 768 MB; it holds no credentials and receives the bytes of one file per request from the backend. Untrusted images and PDFs are therefore decoded outside the process that serves the API (THREAT_MODEL §2.2.5.1).
+
 ### 2.3 Data Protection
 
 | **Data State** | **Encryption** | **Key Management** | **Compliance** |

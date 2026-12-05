@@ -101,6 +101,8 @@ src/main/resources/
         ├── V024__award_request_deadlines.sql
         ├── V025__document_type_description.sql
         ├── V026__review_decisions.sql
+        ├── …                            (V027–V064, один файл на зміну схеми;
+        │                                  OCR і моделі розпізнавання: V056–V064)
         ├── R__create_views.sql
         ├── R__create_functions.sql
         ├── R__seed_organizations.sql

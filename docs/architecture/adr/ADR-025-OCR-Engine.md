@@ -64,7 +64,7 @@ PDFs with native libraries.
 | 503 `busy` | One job runs and 8 wait (`OCR_QUEUE`); the next is refused at once |
 | 504 `timeout` | The job ran over 25 s (`OCR_TIMEOUT_SECONDS`); the processes are killed with their descendants |
 
-Errors are `{status, code, detail}`. A 200 answer:
+Any other path answers 404 `not-found`, another method 405 `method`. Errors are `{status, code, detail}`. A 200 answer:
 
 ```json
 {
@@ -156,6 +156,8 @@ languages; without them the process exits and Compose restarts it.
 - Code: `ocr/` (`CertificateReader`, `FormatSniffer`, `ImageHeaderUtils`, `JobGate`, `ProcessCommandRunner`,
   `TesseractReader`, `PdfReader`, `EngineProbe`, `OcrServer`); `ocr/Dockerfile` (multi-stage; package versions in
   `/opt/ocr/versions.properties`).
+- Settings: `OCR_PORT` (8090), `OCR_MAX_BYTES`, `OCR_MAX_PIXELS`, `OCR_MAX_PAGES` (2), `OCR_QUEUE`,
+  `OCR_TIMEOUT_SECONDS`, `OCR_PREPROCESS` and `OCR_KIND` (both on by default); `EngineLimits` reads them.
 - Compose: service `ocr` and network `ocr-net` in `docker-compose.yaml`; `docker-compose.prod.yml` keeps `app` on
   `ocr-net` and sets `OCR_IMAGE`.
 - Tests: unit tests with a scripted command runner; `OcrEngineIT` against the built image with the Compose limits;
@@ -220,6 +222,7 @@ languages; without them the process exits and Compose restarts it.
 | 2026-11-30 | Stefan Kostyk | Initial version | Story 3.2.1 (SCRUM-205) |
 | 2026-11-30 | Stefan Kostyk | Second pass for images read as empty | Story 3.2.6 (SCRUM-210) |
 | 2026-12-04 | Stefan Kostyk | Kind word from the image in the answer; best-quality language data measured, not adopted | Story 3.4.10 (SCRUM-229) |
+| 2026-12-05 | Stefan Kostyk | Other answers (404, 405) and the settings listed | Documentation sync after Epic 3 |
 
 ---
 

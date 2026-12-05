@@ -1064,8 +1064,8 @@ paths:
         role, own or delegated, whose approval level is the request's level or above and whose scope covers the
         award's organisation; awards the caller owns or submitted, and awards of the delegator for a delegated
         role, are left out. Without `level` the queue holds the levels of the caller's roles; with `level` any
-        level up to the caller's highest. Ordered by deadline (so overdue first), then request id
-        (`award:approve:level1`, 4.1.1).
+        level up to the caller's highest. Ordered by deadline (so overdue first), then request id, unless
+        `order=check` (`award:approve:level1`, 4.1.1).
       security:
         - bearerAuth: []
       operationId: listReviews
@@ -1127,7 +1127,7 @@ paths:
         '400':
           description: >
             `urn:awards:problem:invalid-parameter` naming `assigned`, `level` (unknown or above the caller's
-            roles) or `organizationId` (outside the caller's scopes)
+            roles), `organizationId` (outside the caller's scopes), `check` or `order` (unknown value)
           content:
             application/problem+json:
               schema:
@@ -1868,7 +1868,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/DocumentIdParam'
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -1899,7 +1899,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
         '422':
-          description: "`validation-failed` with `fields` `not-read`: a field this document did not read"
+          description: >
+            `validation-failed` with `fields` `required` (no body, or no `fields`) or `not-read` (a field this
+            document did not read, also an unknown field name)
           content:
             application/problem+json:
               schema:
@@ -4242,6 +4244,10 @@ paths:
   /actuator/health:
     get:
       summary: Health check
+      description: >
+        Overall status only for anonymous callers (`show-details: when_authorized`). Components include `ocr`,
+        `DEGRADED` while the OCR engine is unreachable (ranked below `UP`, so the overall status stays `UP` and
+        uploads keep working, ADR-025), and `fieldModel` for the field model file (3.4.4).
       operationId: healthCheck
       responses:
         '200':

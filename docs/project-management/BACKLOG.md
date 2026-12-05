@@ -61,7 +61,7 @@ Feature 2.5 (awards of people without an account) planned 2026-11-16: [feature-2
 | 2.5.6 | Normalise imported text to NFC | 2 | ✅ Done | SCRUM-160 | [#444](https://github.com/StKostyk/award-monitoring-system/issues/444) |
 
 ### Epic 3 — Document Processing (Jira epic SCRUM-34)
-Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload only in this delivery; OCR and confidence scoring (US-006, US-007) are deferred until after Epic 8. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11. OCR returned 2026-11-30: Feature 3.2 PRD approved (23 points, sprints 12 and 13, Tesseract in its own container): [feature-3.2-ocr-parsing.md](../features/epic-03/feature-3.2-ocr-parsing.md). Feature 3.2 done 2026-11-30, passed with notes (AC-3.5 field share 64 % against 70 %, carried into 3.3). Feature 3.3 PRD approved 2026-11-30 (25 points, sprints 12 and 13): [feature-3.3-confidence-review.md](../features/epic-03/feature-3.3-confidence-review.md). Feature 3.3 done 2026-12-03, passed with notes (21 points with the fix SCRUM-224; 3.3.6 moved to 3.4.5; field share 76 %). Feature 3.4 done 2026-12-05, passed with notes (58 points with the fixes 3.4.11 and 3.4.12): [feature-3.4-recognition-decision-models.md](../features/epic-03/feature-3.4-recognition-decision-models.md).
+Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload first (Features 3.0, 3.1); OCR and confidence scoring (US-006, US-007) were deferred until after Epic 8 and delivered in Features 3.2 to 3.4. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11. OCR returned 2026-11-30: Feature 3.2 PRD approved (23 points, sprints 12 and 13, Tesseract in its own container): [feature-3.2-ocr-parsing.md](../features/epic-03/feature-3.2-ocr-parsing.md). Feature 3.2 done 2026-11-30, passed with notes (AC-3.5 field share 64 % against 70 %, carried into 3.3). Feature 3.3 PRD approved 2026-11-30 (25 points, sprints 12 and 13): [feature-3.3-confidence-review.md](../features/epic-03/feature-3.3-confidence-review.md). Feature 3.3 done 2026-12-03, passed with notes (21 points with the fix SCRUM-224; 3.3.6 moved to 3.4.5; field share 76 %). Feature 3.4 done 2026-12-05, passed with notes (58 points with the fixes 3.4.11 and 3.4.12): [feature-3.4-recognition-decision-models.md](../features/epic-03/feature-3.4-recognition-decision-models.md). Documentation synced with the code on 2026-12-05.
 
 | ID | Story | Points | Status | Jira | Issue |
 |----|-------|--------|--------|------|-------|
@@ -285,8 +285,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 ### Later epics
 | ID | Story | Points | Epic |
 |----|-------|--------|------|
-| US-006 | AI-Powered Document Parsing (deferred) | 21 | Documents |
-| US-007 | Confidence Score Display (deferred) | 8 | Documents |
+| - | None: US-006 and US-007 were delivered by Features 3.2 to 3.4 (2026-12-05) | - | - |
 
 ---
 

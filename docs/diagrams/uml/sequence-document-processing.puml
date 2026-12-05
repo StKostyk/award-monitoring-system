@@ -1,0 +1,76 @@
+@startuml Sequence_Document_Processing
+!theme plain
+skinparam sequenceMessageAlign center
+
+title Document Reading and Document Check Sequence Diagram (Features 3.2 to 3.4, as built)
+
+actor "Owner" as owner
+actor "Reviewer\n(award:approve:level1)" as reviewer
+participant "Angular app" as webapp
+participant "DocumentController /\nDocumentUpload" as upload
+participant "Event publication\nregistry" as registry
+participant "DocumentProcessing\n(@Async listener)" as processing
+participant "ReadingRecorder /\nFieldExtractor / FieldModel" as recorder
+participant "ocr engine\n(ocr-net, ADR-025)" as ocr
+participant "DocumentCheck /\nRiskThresholds" as check
+database "PostgreSQL" as db
+database "MinIO" as s3
+
+== Upload (3.1) and queueing (3.2.2) ==
+owner -> webapp: attach a certificate to the draft
+webapp -> upload: POST /api/v1/awards/{id}/documents
+upload -> s3: put object (after ClamAV and content sniffing)
+upload -> db: INSERT documents (processing_status PENDING)
+upload -> registry: DocumentQueued (stored in event_publication,\nsame transaction)
+upload --> webapp: 201 Document
+
+== Reading, outside any transaction ==
+registry -> processing: onDocumentQueued (after commit)
+processing -> recorder: begin: PROCESSING, attempt n,\nreviewer marks of the document deleted
+alt attempt n > app.ocr.max-attempts
+    processing -> recorder: fail(error) -> FAILED
+else
+    processing -> s3: get object
+    processing -> ocr: POST /v1/read (file bytes, Content-Type)
+    alt 200
+        ocr --> processing: text, pages, words, confidence, angle,\ngrayRange, kind word
+        processing -> recorder: succeed
+        recorder -> recorder: extract titleUk, descriptionUk,\nawardingOrganization, awardDate;\napply learned issuer aliases;\nreading features (3.4.1)
+        recorder -> recorder: calibrated probability per field\n(field model on, ADR-026)
+        recorder -> db: UPDATE documents (parsed_metadata, confidence_score,\nCOMPLETED or MANUAL_REVIEW below 0.7)
+        recorder -> check: award PENDING? recompute its check
+    else 413, 415, 422
+        ocr --> processing: problem {status, code, detail}
+        processing -> recorder: fail(code) -> FAILED
+    else 503, 504 or no connection
+        processing -> processing: rethrow; the registry retries later\n(FAILED with unavailable after the last attempt)
+    end
+end
+
+== Suggestions in the form (3.2.4) ==
+loop every few seconds while the reading is PENDING or PROCESSING
+    webapp -> upload: GET /api/v1/documents/{id}/extraction
+    upload --> webapp: status, fields with probability
+end
+webapp --> owner: fills empty fields, shows the probability
+owner -> webapp: submit
+note right of webapp
+    Submission stores the outcome per suggested field
+    (ACCEPTED, CORRECTED, CLEARED) and an issuer
+    correction as a vote in ocr_alias_votes (3.2.5).
+end note
+
+== Document check for the reviewer (3.3.3 to 3.4.5) ==
+check -> db: per field MATCH, LOW, DIFFERS or NOT_FOUND;\naward MATCHES when all match and the lowest\nprobability reaches the threshold in force
+reviewer -> webapp: open the review queue (check filter, order=check)
+webapp -> check: GET /api/v1/awards/{id}/document-check
+check --> webapp: fields with read and submitted values, probability
+reviewer -> webapp: mark misread fields
+webapp -> recorder: PUT /api/v1/documents/{id}/field-flags
+note over reviewer, db
+    A final approval with verified: true sets the documents VERIFIED and stores unflagged marks
+    for the shown fields; the nightly RiskThresholdJob recomputes the threshold from the marks
+    (Learn-then-Test, ocr_risk_thresholds) and rechecks the pending awards.
+end note
+
+@enduml

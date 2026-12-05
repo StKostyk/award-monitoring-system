@@ -84,6 +84,12 @@ Rel(document_processor, storage, "Store/retrieve files", "REST")
 Rel(notification_service, smtp, "Send emails", "SMTP")
 Rel(notification_service, sms, "Send SMS", "REST")
 
+note as AsBuiltOcr
+  Addendum 2026-12-05: the cloud AI service was not adopted.
+  Certificates are read by a self-hosted Tesseract container
+  on an internal network (ADR-025); as built: c4-container-as-built.puml
+end note
+
 @enduml
 
 

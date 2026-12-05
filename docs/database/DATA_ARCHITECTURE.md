@@ -713,6 +713,27 @@ Epic 3 delivered document upload (Feature 3.1); OCR and confidence scoring (Feat
 - **Demo seed**: `db/seed/demo/R__seed_users_demo.sql` creates fictional accounts on a deployed demo only when
   `DEMO_PASSWORD_HASH` is set.
 
+## Addendum 2026-12-05: As Built After the OCR Features of Epic 3
+
+Features 3.2 to 3.4 delivered reading, the document check and the recognition models (V056 to V064). The
+"AI extraction" and "AI model output" rows of §3.3 describe the target design; as built:
+
+- **Parsing columns**: a certificate or diploma is uploaded as `PENDING` and read by the OCR engine (ADR-025);
+  every other document is `SKIPPED`, and V056 moved the earlier `PENDING` rows to `SKIPPED`, so the reader never
+  picks up a document uploaded before it existed. `parsed_metadata` holds the text, the fields with their
+  confidence and reading features and the submission outcome; `confidence_score` is the lowest field confidence,
+  the calibrated field probability since 3.4.4 (ADR-026). `VERIFIED` marks a document of an award approved with
+  `verified: true`. Since V056 the audit trigger leaves `parsed_metadata` out of `documents` snapshots.
+- **New tables**: `ocr_alias_votes` (issuer corrections of owners, V057, V058), `ocr_field_reviews` (reviewer
+  marks, the labels of the field model, V060), `ocr_risk_thresholds` (runs of the threshold calibration, V062) and
+  `duplicate_model_fits` (fits of the duplicate model, V063); DATA_DICTIONARY §2.5 to §2.8.
+- **New award columns**: `document_check`, `document_confidence` (V059) and `document_check_model` (V061).
+- **Indexes**: trigram GIN on `lower(title)` and `lower(title_uk)` for the duplicate candidates (V063).
+- **Normalisation**: `title`, `title_uk` and `awarding_organization` are stored in NFC; V064 composed the rows
+  saved earlier.
+- **Personal data**: readings go with their document; alias votes are exported and erased with the owner;
+  reviewer marks are exported and lose their reviewer on erasure; the two model tables hold aggregates only.
+
 ---
 
 ## 8. Implementation Roadmap

@@ -114,7 +114,8 @@ loop every 60 s while the award page is open and the request is not final
 end
 
 note over owner, db
-    Planned: OCR of uploaded documents (deferred), reviewer decisions (Epic 4),
+    Not drawn here: reading of uploaded certificates and the document check
+    (sequence-document-processing.puml, Epic 3), reviewer decisions (Epic 4),
     notifications to reviewers (Epic 7).
 end note
 

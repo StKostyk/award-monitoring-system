@@ -1,178 +1,79 @@
-@startuml StateMachine_Document_UA
+@startuml StateMachine_Document
 !theme plain
 skinparam state {
-    BackgroundColor<<uploading>> LightYellow
-    BackgroundColor<<uploaded>> LightBlue
+    BackgroundColor<<queued>> LightYellow
     BackgroundColor<<processing>> Orange
-    BackgroundColor<<processed>> LightGreen
-    BackgroundColor<<verified>> Green
+    BackgroundColor<<read>> LightGreen
     BackgroundColor<<manual>> LightCoral
-    BackgroundColor<<archived>> DarkGray
+    BackgroundColor<<verified>> Green
     BackgroundColor<<failed>> Red
+    BackgroundColor<<skipped>> LightGray
 }
 
-title Діаграма Скінченного Автомата Обробки Документа
+title Діаграма станів обробки документа (реалізація, documents.processing_status, V056)
 
-[*] --> UPLOADING <<uploading>> : Користувач ініціює завантаження
-
-state UPLOADING <<uploading>> {
-    [*] --> Validating
-    Validating --> FileTypeCheck : Перевірка типу файлу
-    FileTypeCheck --> FileSizeCheck : Тип OK (PDF, JPEG, PNG, WEBP)
-    FileSizeCheck --> Uploading : Розмір OK (< 10MB)
-    Uploading --> [*] : Завантаження завершено
-    
-    FileTypeCheck --> UploadError : Невалідний тип файлу
-    FileSizeCheck --> UploadError : Файл завеликий
-    Uploading --> UploadError : Помилка завантаження
+state "Перевірки завантаження" as Checks {
+    [*] --> Validated : тип, розмір, квота, ClamAV,\nперевірка вмісту (3.1)
 }
-
-UPLOADING --> UPLOADED <<uploaded>> : Завантаження успішне
-UPLOADING --> UPLOAD_FAILED <<failed>> : Завантаження невдале
-
-state UPLOAD_FAILED <<failed>>
-
-note right of UPLOAD_FAILED
-    Користувач повідомлений про причину невдачі
-    Можна повторити з валідним файлом
+note right of Checks
+    Відхилене завантаження не зберігає рядка:
+    415, 413, 422 malware-detected,
+    503, поки ClamAV недоступний.
 end note
 
-UPLOAD_FAILED --> [*] : Користувач відмовляється
-UPLOAD_FAILED --> UPLOADING : Користувач повторює
+[*] --> Checks : власник завантажує до чернетки
+Checks --> PENDING <<queued>> : CERTIFICATE або DIPLOMA,\nчитання ввімкнено\n[DocumentQueued у реєстрі подій]
+Checks --> SKIPPED <<skipped>> : інший тип документа\nабо читання вимкнено (APP_OCR_ENABLED=false)
 
-state UPLOADED <<uploaded>> {
-    [*] --> StoredTemporarily
-    StoredTemporarily --> QueuedForProcessing : Додано до черги ШІ
-}
-
-note right of UPLOADED
-    Файл збережено в тимчасовому
-    місці до ШІ-обробки
-    --
-    У реалізації (функція 3.1): UPLOADED — це
-    рядок documents із processing_status
-    PENDING; об'єкт зберігається в
-    приватному бакеті awards/<award>/<UUID>.
-    Розмір, обмеження, антивірусна перевірка
-    ClamAV (відмова за замовчуванням) і тип
-    (за вмістом) перевіряються до будь-якого
-    збереження. Функція 3.2: сертифікати й
-    дипломи стають у чергу (PENDING) і їх
-    читає контейнер Tesseract (ADR-025);
-    інші документи SKIPPED. Поріг 0.7.
-end note
-
-UPLOADED --> PROCESSING <<processing>> : ШІ-обробка починається
-UPLOADED --> SKIPPED : Не сертифікат і не диплом,\nабо читання вимкнено
-
-state SKIPPED
-SKIPPED --> [*]
+PENDING --> PROCESSING <<processing>> : спроба починається\n(DocumentProcessing, поза транзакцією)
 
 state PROCESSING <<processing>> {
-    [*] --> OCRInProgress
-    OCRInProgress --> TextExtracted : OCR завершено
-    TextExtracted --> NLPInProgress : Почати NLP аналіз
-    NLPInProgress --> MetadataExtracted : NLP завершено
-    MetadataExtracted --> ConfidenceCalculated : Розрахувати оцінки
-    ConfidenceCalculated --> [*]
+    [*] --> Reading
+    Reading : POST /v1/read до рушія ocr
+    Reading --> Extracting : 200
+    Extracting : FieldExtractor: titleUk,\ndescriptionUk, awardingOrganization,\nawardDate; ознаки читання (3.4.1)
+    Extracting --> Scoring
+    Scoring : найнижча впевненість поля або\nкалібрована ймовірність моделі полів,\nпоки вона ввімкнена (3.4.4)
+    Scoring --> [*]
+    Reading --> Waiting : рушій недоступний\n(503, 504, з'єднання)
+    Waiting --> Reading : наступна спроба\n(app.ocr.max-attempts = 3)
 }
-
 note right of PROCESSING
-    Вилучені поля:
-    - Назва нагороди
-    - Організація-нагороджувач
-    - Дата
-    - Категорія (запропонована)
+    Перезапуск лишає рядок тут, і реєстр
+    подій повторює його; нова спроба
+    видаляє позначки рецензентів
+    документа (3.4.7).
 end note
 
-PROCESSING --> PROCESSED <<processed>> : Обробка завершена\n[Впевненість >= 70%]
-PROCESSING --> MANUAL_REVIEW <<manual>> : Обробка завершена\n[Впевненість < 70%]
-PROCESSING --> PROCESS_FAILED <<failed>> : Рушій відмовив,\nабо недоступний 3 спроби
+PROCESSING --> COMPLETED <<read>> : оцінка >= 0.7
+PROCESSING --> MANUAL_REVIEW <<manual>> : оцінка < 0.7
+PROCESSING --> FAILED <<failed>> : відхилено (413, 415, 422),\nвмісту немає або\nнедоступний 3 спроби
 
-state PROCESS_FAILED <<failed>>
+COMPLETED --> VERIFIED <<verified>> : остаточне затвердження з\nverified: true (3.3.4)
+MANUAL_REVIEW --> VERIFIED : остаточне затвердження з\nverified: true (3.3.4)
 
-note right of PROCESS_FAILED
-    Читання невдале: власник заповнює
-    форму вручну. Спроби, поки рушій
-    недоступний, повторює реєстр подій
-    (стан PROCESSING зберігається).
+note bottom of COMPLETED
+    Власник бачить пропозиції у формі
+    (GET /documents/{id}/extraction) і заповнює
+    порожні поля; рецензент бачить перевірку
+    документа нагороди (3.3.3).
 end note
 
-PROCESS_FAILED --> MANUAL_REVIEW : Перейти до ручного введення
+SKIPPED --> [*]
+FAILED --> [*]
+VERIFIED --> [*]
 
-state PROCESSED <<processed>> {
-    [*] --> HighConfidence
-    HighConfidence : Впевненість >= 70%
-    HighConfidence : Форма автозаповнена
-    HighConfidence : Користувач може переглянути/редагувати
-}
+note "Кожен стан завершується, коли документ видаляється\nразом із чернеткою або стирається з власником." as N1
 
-note right of PROCESSED
-    Результати з високою впевненістю
-    автоматично заповнюють форму нагороди
-    Користувач перевіряє перед поданням
-end note
-
-state MANUAL_REVIEW <<manual>> {
-    [*] --> LowConfidence
-    LowConfidence : Впевненість < 70%
-    LowConfidence : Позначені поля підсвічено
-    LowConfidence : Користувач повинен верифікувати/виправити
-}
-
-note right of MANUAL_REVIEW
-    Поля з низькою впевненістю
-    вимагають верифікації користувача
-end note
-
-PROCESSED --> VERIFIED <<verified>> : Нагороду подано\n& рецензент підтверджує
-MANUAL_REVIEW --> VERIFIED <<verified>> : Користувач верифікує\n& нагороду подано
-
-state VERIFIED <<verified>> {
-    [*] --> DocumentVerified
-    DocumentVerified : Сертифікат валідовано
-    DocumentVerified : Метадані підтверджено
-    DocumentVerified : Придатний для значка верифікації
-}
-
-note right of VERIFIED
-    Верифіковані документи:
-    - Відображають значок верифікації
-    - Зберігаються постійно
-    - Індексуються для пошуку
-end note
-
-VERIFIED --> PUBLISHED : Нагороду схвалено
-PUBLISHED --> ARCHIVED <<archived>> : Період зберігання минув
-
-state ARCHIVED <<archived>>
-
-note right of ARCHIVED
-    Архівовані документи:
-    - Переміщено в холодне сховище
-    - Метадані збережено
-    - Файл може бути видалено згідно політики зберігання
-end note
-
-ARCHIVED --> [*]
-
-' Адміністративне перевизначення
-MANUAL_REVIEW --> VERIFIED : Адмін примусово верифікує
-
-' Легенда
 legend right
-    |= Стан |= Опис |
-    | UPLOADING | Файл завантажується |
-    | UPLOADED | Готовий до ШІ-обробки |
-    | PROCESSING | ШІ вилучає метадані |
-    | PROCESSED | Вилучення з високою впевненістю |
-    | MANUAL_REVIEW | Низька впевненість, потрібен користувач |
-    | VERIFIED | Підтверджено рецензентом |
-    | ARCHIVED | Період зберігання завершено |
-    | FAILED | Сталася помилка |
-    | SKIPPED | Не читається |
+    |= Стан |= Значення |
+    | PENDING | Грамота чи диплом у черзі на читання |
+    | PROCESSING | Спроба триває або чекає на рушій |
+    | COMPLETED | Прочитано з оцінкою 0.7 або більше |
+    | MANUAL_REVIEW | Прочитано з оцінкою нижче 0.7; власник перевіряє |
+    | FAILED | Відхилено або рушій недоступний 3 спроби |
+    | SKIPPED | Не читається (тип, раніше завантаження, читання вимкнено) |
+    | VERIFIED | Підтверджено перевіреним остаточним затвердженням рецензента |
 endlegend
 
 @enduml
-
-
