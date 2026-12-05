@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 
+from common import FIELDS
+
 ISSUERS = ("ministry", "university", "school", "sport", "city", "foundation")
 RULES = ("ANCHORED", "POSITIONAL", "FALLBACK", "GUESSED")
 CERTAINTY = {"ANCHORED": 1.0, "POSITIONAL": 0.8, "FALLBACK": 0.6, "GUESSED": 0.75}
-FIELDS = ("titleUk", "awardingOrganization", "awardDate")
 
 
 def rows(documents: int, seed: int, persons: int = 0, prefix: str = "") -> list[dict]:

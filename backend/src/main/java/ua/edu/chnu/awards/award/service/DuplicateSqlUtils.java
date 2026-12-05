@@ -1,5 +1,9 @@
 package ua.edu.chnu.awards.award.service;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+
 /**
  * The SQL of the comparison vector of two awards of one block (story 3.4.6, AC-6.1), shared by the duplicate check
  * and the weekly fit.
@@ -47,5 +51,17 @@ final class DuplicateSqlUtils {
      */
     static String pairs(String columns, String where) {
         return PAIRS.replace(":columns", columns).replace(":where", where);
+    }
+
+    /**
+     * The comparison vector of the current row, one level per field in the order of the model fields.
+     *
+     * @param row the row of a query with the level columns
+     * @return the levels
+     * @throws SQLException when a column cannot be read
+     */
+    static List<Integer> levels(ResultSet row) throws SQLException {
+        return List.of(row.getInt("title_level"), row.getInt("date_level"), row.getInt("issuer_level"),
+            row.getInt("category_level"), row.getInt("file_level"));
     }
 }

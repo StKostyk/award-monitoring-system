@@ -28,6 +28,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import replace_section  # noqa: E402
 from dataset import documents  # noqa: E402
 from kind_pages import KINDS, OTHER  # noqa: E402
 
@@ -180,7 +181,8 @@ def clopper(k: int, n: int) -> tuple[float, float]:
     return low, high
 
 
-def ece(p: np.ndarray, right: np.ndarray, bins: int = 10) -> float:
+def equal_width_ece(p: np.ndarray, right: np.ndarray, bins: int = 10) -> float:
+    """Calibration error over equal-width bins of the kind score, unlike the equal-mass ECE of the field study."""
     total = 0.0
     for i in range(bins):
         mask = (p >= i / bins) & ((p < (i + 1) / bins) if i < bins - 1 else (p <= 1))
@@ -261,7 +263,7 @@ def evaluate(docs: list[dict]) -> dict:
     tau = threshold(p, right)
     answered = p >= tau
     no_line = np.array([d["rule"] in ("POSITIONAL", "IMAGE", "NONE") for d in docs])
-    return {"top1": round(float(right.mean()), 4), "ece": round(ece(p, right), 4), "threshold": tau,
+    return {"top1": round(float(right.mean()), 4), "ece": round(equal_width_ece(p, right), 4), "threshold": tau,
             "answered": int(answered.sum()), "answeredRight": int((answered & right).sum()),
             "precision": round(float(right[answered].mean()), 4) if answered.any() else None,
             "precisionInterval": [round(v, 3) for v in clopper(int((answered & right).sum()), int(answered.sum()))],
@@ -346,14 +348,7 @@ def publish(result: dict, classes: list[str], mean: np.ndarray, scale: np.ndarra
 
 def report_section(section: str) -> None:
     """Replaces this study's section of docs/ml/MODEL_REPORT.md, or appends it."""
-    text = MODEL_REPORT.read_text(encoding="utf-8") if MODEL_REPORT.is_file() else ""
-    if SECTION in text:
-        head, _, tail = text.partition(SECTION)
-        rest = tail.split("\n## ", 1)
-        text = head + section + ("\n## " + rest[1] if len(rest) > 1 else "")
-    else:
-        text = text.rstrip("\n") + "\n\n" + section
-    MODEL_REPORT.write_text(text, encoding="utf-8")
+    replace_section(MODEL_REPORT, SECTION, section)
 
 
 def write_report(result: dict) -> None:

@@ -249,13 +249,13 @@ class DocumentCheckTest {
 
         assertThat(result.fields().get(FieldExtractor.TITLE))
             .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::shown)
-            .containsExactly(FieldResult.MATCH, new BigDecimal("0.9013"));
+            .containsExactly(FieldResult.MATCH, FieldModelFixture.ANCHORED_TITLE);
         assertThat(result.fields().get(FieldExtractor.ISSUER))
             .extracting(DocumentCheck.FieldCheck::result, DocumentCheck.FieldCheck::confidence,
                 DocumentCheck.FieldCheck::probability)
-            .containsExactly(FieldResult.LOW, new BigDecimal("0.4000"), new BigDecimal("0.2174"));
+            .containsExactly(FieldResult.LOW, new BigDecimal("0.4000"), FieldModelFixture.FALLBACK_0_40);
         assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
-        assertThat(result.confidence()).isEqualByComparingTo("0.2174");
+        assertThat(result.confidence()).isEqualByComparingTo(FieldModelFixture.FALLBACK_0_40);
     }
 
     @Test
@@ -279,10 +279,11 @@ class DocumentCheckTest {
         DocumentCheck.Result result = modelled.evaluate(award);
 
         assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::probability)
-            .containsExactlyInAnyOrder(new BigDecimal("1.0000"), new BigDecimal("1.0000"), new BigDecimal("0.2174"));
+            .containsExactlyInAnyOrder(new BigDecimal("1.0000"), new BigDecimal("1.0000"),
+                FieldModelFixture.FALLBACK_0_40);
         assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::result)
             .containsExactlyInAnyOrder(FieldResult.MATCH, FieldResult.MATCH, FieldResult.LOW);
-        assertThat(result.confidence()).isEqualByComparingTo("0.2174");
+        assertThat(result.confidence()).isEqualByComparingTo(FieldModelFixture.FALLBACK_0_40);
     }
 
     @Test

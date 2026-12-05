@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+from common import replace_section
+
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = ROOT / "backend" / "src" / "main" / "resources" / "duplicates" / "duplicate-model.json"
 REPORT = ROOT / "docs" / "ml" / "MODEL_REPORT.md"
@@ -398,14 +400,7 @@ def report(results: dict) -> str:
 
 
 def publish(section: str) -> None:
-    text = REPORT.read_text(encoding="utf-8") if REPORT.is_file() else ""
-    if SECTION in text:
-        head, _, tail = text.partition(SECTION)
-        rest = tail.split("\n## ", 1)
-        text = head + section + ("\n## " + rest[1] if len(rest) > 1 else "")
-    else:
-        text = text.rstrip("\n") + "\n\n" + section
-    REPORT.write_text(text, encoding="utf-8")
+    replace_section(REPORT, SECTION, section)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,7 +1,6 @@
 package ua.edu.chnu.awards.document.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -29,7 +28,7 @@ public class ReadingRecorder {
     /** Key of the attempt count in {@code parsed_metadata}. */
     public static final String ATTEMPTS = "attempts";
 
-    private static final int CONFIDENCE_SCALE = 4;
+    private static final int CONFIDENCE_SCALE = DocumentReadingUtils.CONFIDENCE_SCALE;
 
     private final DocumentRepository documents;
     private final OcrProperties properties;
@@ -85,8 +84,7 @@ public class ReadingRecorder {
             fields.forEach((key, field) -> stored.put(key, stored(key, field, numbers)));
             metadata.put("fields", stored);
             BigDecimal confidence = model.active() ? lowestProbability(fields, numbers)
-                : BigDecimal.valueOf(FieldExtractor.score(fields)).max(BigDecimal.ZERO).min(BigDecimal.ONE)
-                    .setScale(CONFIDENCE_SCALE, RoundingMode.HALF_UP);
+                : DocumentReadingUtils.unit(FieldExtractor.score(fields));
             DocumentProcessingStatus status = confidence.compareTo(properties.threshold()) >= 0
                 ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW;
             document.finishReading(status, confidence, metadata, Instant.now(clock));

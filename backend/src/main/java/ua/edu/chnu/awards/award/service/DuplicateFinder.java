@@ -27,11 +27,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DuplicateFinder {
 
-    /**
-     * The title similarity of the import screening of past awards, which keeps the rule before 3.4.6.
-     */
-    static final double THRESHOLD = 0.6;
-
     private static final int REPORTED_TITLE_LEVEL = 2;
     private static final double ROUNDING = 1000.0;
     private static final String QUERY = DuplicateSqlUtils.pairs(
@@ -54,8 +49,7 @@ public class DuplicateFinder {
             return found;
         }
         jdbc.query(QUERY, Map.of("ids", awardIds), row -> {
-            double probability = model.probability(List.of(row.getInt("title_level"), row.getInt("date_level"),
-                row.getInt("issuer_level"), row.getInt("category_level"), row.getInt("file_level")));
+            double probability = model.probability(DuplicateSqlUtils.levels(row));
             if (row.getInt("title_level") <= REPORTED_TITLE_LEVEL && probability >= properties.probability()) {
                 found.computeIfAbsent(row.getLong("award_id"), id -> new ArrayList<>()).add(new DuplicateMatch(
                     row.getLong("match_id"), row.getString("title"), row.getString("title_uk"),

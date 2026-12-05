@@ -2,8 +2,6 @@ package ua.edu.chnu.awards.award.service;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -26,7 +24,6 @@ import ua.edu.chnu.awards.award.dto.DuplicateParameters;
 public final class DuplicateModel {
 
     static final String RESOURCE = "duplicates/duplicate-model.json";
-    private static final int SHARE_SCALE = 5;
 
     private final DuplicateModelStore store;
     private final DuplicateFit shipped;
@@ -89,8 +86,7 @@ public final class DuplicateModel {
                 throw new IllegalStateException("Shipped duplicate model has other classes or fields");
             }
             return new DuplicateFit(DuplicateFit.SHIPPED, root.path("pairs").asLong(),
-                BigDecimal.valueOf(parameters.weights().get(0)).setScale(SHARE_SCALE, RoundingMode.HALF_UP),
-                parameters, 0, null);
+                DuplicateModelUtils.matchShare(parameters), parameters, 0, null);
         } catch (IOException e) {
             throw new IllegalStateException("Shipped duplicate model is not readable", e);
         }

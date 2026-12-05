@@ -75,9 +75,8 @@ public class DuplicateModelStore {
      * @return the distinct vectors with their pair counts
      */
     public List<Pattern> patterns() {
-        return jdbc.query(PATTERNS, Map.of("perBlock", PER_BLOCK), (rs, row) -> new Pattern(List.of(
-            rs.getInt("title_level"), rs.getInt("date_level"), rs.getInt("issuer_level"), rs.getInt("category_level"),
-            rs.getInt("file_level")), rs.getLong("pairs")));
+        return jdbc.query(PATTERNS, Map.of("perBlock", PER_BLOCK), (rs, row) ->
+            new Pattern(DuplicateSqlUtils.levels(rs), rs.getLong("pairs")));
     }
 
     /**

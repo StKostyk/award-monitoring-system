@@ -31,6 +31,7 @@ import ua.edu.chnu.awards.organization.repository.OrganizationRepository;
 import ua.edu.chnu.awards.support.AbstractFunctionalTest;
 import ua.edu.chnu.awards.support.AdvisoryLockHelper;
 import ua.edu.chnu.awards.support.AwardApi;
+import ua.edu.chnu.awards.support.DocumentCheckHelper;
 import ua.edu.chnu.awards.user.repository.UserRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -75,7 +76,8 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     void createAccounts() {
         Organization university = organizationRepository.findById(UNIVERSITY_ID).orElseThrow();
         Organization faculty = organizationRepository.findById(FACULTY_ID).orElseThrow();
-        Organization department = organizationRepository.findById(departmentOf()).orElseThrow();
+        Organization department = organizationRepository.findById(DocumentCheckHelper.departmentOf(jdbc, FACULTY_ID))
+            .orElseThrow();
         withRole(ADMIN, university, RoleType.SYSTEM_ADMIN, university);
         withRole(SECRETARY, faculty, RoleType.FACULTY_SECRETARY, faculty);
         withRole(EMPLOYEE, department, RoleType.EMPLOYEE, department);
@@ -204,14 +206,10 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     }
 
     private void certificate(long awardId) {
-        jdbc.update("insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key,"
-            + " uploaded_by, document_type, processing_status, confidence_score, parsed_metadata)"
-            + " select award_id, 'cert.pdf', 'PDF', 1024, 'awards', 'risk/open/' || award_id, user_id, 'CERTIFICATE',"
-            + " 'COMPLETED', 0.9, cast(? as jsonb) from awards where award_id = ?",
+        DocumentCheckHelper.certificate(jdbc, awardId, "risk/open/" + awardId, "0.9",
             ("{\"fields\": {\"titleUk\": {\"value\": \"%s\", \"confidence\": 0.9},"
                 + " \"awardingOrganization\": {\"value\": \"%s\", \"confidence\": 0.9},"
-                + " \"awardDate\": {\"value\": \"%s\", \"confidence\": 0.9}}}").formatted(TITLE, ISSUER, date),
-            awardId);
+                + " \"awardDate\": {\"value\": \"%s\", \"confidence\": 0.9}}}").formatted(TITLE, ISSUER, date));
     }
 
     private void stale(long awardId) {
@@ -228,12 +226,5 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         Long count = jdbc.queryForObject(sql, Long.class);
         assertThat(count).isNotNull();
         return count;
-    }
-
-    private long departmentOf() {
-        Long id = jdbc.queryForObject("select min(org_id) from organizations where parent_org_id = ?"
-            + " and org_type = 'DEPARTMENT' and is_active", Long.class, FACULTY_ID);
-        assertThat(id).isNotNull();
-        return id;
     }
 }
