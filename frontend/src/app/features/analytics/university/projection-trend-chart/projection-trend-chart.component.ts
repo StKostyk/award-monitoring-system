@@ -14,11 +14,15 @@ export interface TrendYear {
   projected: number | null;
 }
 
-/** A column of the chart: the approved part and the hatched rest of a year still running, as shares of the tallest. */
+/**
+ * A column of the chart: the approved part and the hatched rest of a year still running, as shares of the tallest,
+ * and the 90 % interval of the projected year as a whisker (null elsewhere).
+ */
 export interface TrendColumn extends TrendYear {
   approvedShare: number;
   restShare: number;
   running: boolean;
+  interval: { bottom: number; height: number } | null;
 }
 
 /**
@@ -70,15 +74,26 @@ export class ProjectionTrendChartComponent {
   );
   protected readonly columns = computed<TrendColumn[]>(() => {
     const rows = this.rows();
-    const tallest = Math.max(1, ...rows.map((row) => Math.max(row.total ?? 0, row.projected ?? 0)));
+    const { lower, upper } = this.projection();
+    const tallest = Math.max(
+      1,
+      upper ?? 0,
+      ...rows.map((row) => Math.max(row.total ?? 0, row.projected ?? 0)),
+    );
+    const share = (value: number): number => (value / tallest) * 100;
     return rows.map((row) => {
       const approved = row.total ?? 0;
-      const rest = row.projected === null ? 0 : Math.max(0, row.projected - approved);
+      const running = row.projected !== null;
+      const rest = running ? Math.max(0, (row.projected ?? 0) - approved) : 0;
       return {
         ...row,
-        approvedShare: (approved / tallest) * 100,
-        restShare: (rest / tallest) * 100,
-        running: row.projected !== null,
+        approvedShare: share(approved),
+        restShare: share(rest),
+        running,
+        interval:
+          running && lower !== null && upper !== null
+            ? { bottom: share(lower), height: share(upper - lower) }
+            : null,
       };
     });
   });
@@ -94,6 +109,9 @@ export class ProjectionTrendChartComponent {
     return this.transloco.translate('universityAnalytics.projection.sentence', {
       year: projection.year,
       estimate: projection.estimate,
+      lower: projection.lower,
+      upper: projection.upper,
+      model: this.transloco.translate(`universityAnalytics.projection.models.${projection.model}`),
       from: projection.basis.from,
       to: projection.basis.to,
     });

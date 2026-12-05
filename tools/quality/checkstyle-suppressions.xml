@@ -34,6 +34,9 @@
     <!-- The achievements lists take their filters, search text and page as separate query parameters -->
     <suppress files="[\\/](Public)?AchievementController\.java$" checks="ParameterNumber"/>
     <suppress files="[\\/]award[\\/]controller[\\/]AwardController\.java$" checks="ParameterNumber"/>
+    <suppress files="[\\/]award[\\/]controller[\\/]ReviewController\.java$" checks="ParameterNumber"/>
+    <!-- The award entity's mapping annotations and column types count toward its fan-out -->
+    <suppress files="[\\/]award[\\/]entity[\\/]Award\.java$" checks="ClassFanOutComplexity"/>
 
     <!-- Allow more complex tests -->
     <suppress files=".*Test\.java$" checks="CyclomaticComplexity"/>

@@ -169,6 +169,12 @@ end note
 ' Block attackers
 attackers -[#red]-> waf : Blocked by WAF
 
+note bottom of azure
+  Target design. As built (ADR-025): no cloud OCR;
+  a Tesseract container on an internal network
+  with no route out reads the documents.
+end note
+
 @enduml
 
 

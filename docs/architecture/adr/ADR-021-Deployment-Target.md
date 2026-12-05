@@ -1,6 +1,6 @@
 # ADR-021: Deployment Target for the Thesis Defense
 
-**Status**: Accepted; amended 2026-11-11 (AWS EC2 instead of Hetzner, see the addendum of that date)  
+**Status**: Accepted; amended 2026-11-11 (AWS EC2 instead of Hetzner) and 2026-12-05 (OCR engine), see the addenda  
 **Date**: 2026-10-02  
 **Author**: Stefan Kostyk  
 **Stakeholders**: Project Architect, Thesis Supervisor
@@ -187,6 +187,18 @@ with ClamAV in it.
   same instance, volume and address. A second backend instance needs shared sessions and a scheduler lock, which
   are production work (addendum 2026-10-05).
 
+## Addendum 2026-12-05: OCR engine on the demo host (Epic 3)
+
+Features 3.2 to 3.4 add one service, `ocr` (ADR-025), to the same host; the single-host decision stands.
+
+- **Limits**: `mem_limit` 768 MB and one CPU, on the internal network `ocr-net` only, no published port, no
+  storage credentials. The memory limits of the long-running services now add up to about 6.8 GB (7.1 GB with the
+  two init containers, which exit after start), so the 8 GB instance still holds the stack; the engine uses about
+  0.2 GB at idle.
+- **Delivery**: CI builds a third image (`<repository>-ocr`), and `.env.release` names three images (`BACKEND_IMAGE`,
+  `FRONTEND_IMAGE`, `OCR_IMAGE`); the deploy scans and pulls all three.
+- **No new outbound route**: the engine reaches neither the internet nor MinIO; the backend sends it the file.
+
 ---
 
 ## Revision History
@@ -198,6 +210,7 @@ with ClamAV in it.
 | 2026-10-05 | Stefan Kostyk | Addendum: production on university infrastructure, Epic 9 hardening | Design review of 2026-10-04 |
 | 2026-10-05 | Stefan Kostyk | ClamAV (`clamav/clamav:stable`, about 1.2 GB) joins the Compose stack; the backend depends on it being healthy | Feature 3.1.3, PRD assumption A4 |
 | 2026-11-11 | Stefan Kostyk | Addendum: AWS EC2 `m7i-flex.large` in `eu-central-1` on sign-up credits instead of Hetzner, S3 backups in `eu-north-1`, `deploy-demo` job, log rotation and memory limits | Feature 9.2 (D-10, AC-3.6); credits instead of a paid server |
+| 2026-12-05 | Stefan Kostyk | Addendum: OCR engine on the demo host (768 MB, one CPU, internal network, third image) | Documentation sync after Epic 3 |
 
 ---
 

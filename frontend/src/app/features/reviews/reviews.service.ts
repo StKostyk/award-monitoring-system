@@ -40,6 +40,10 @@ export interface ReviewItem {
   overdue: boolean;
   overdueNoticedAt: string | null;
   documentCount: number;
+  /** How the submitted fields compare with the recognised document; null without a recognised document. */
+  documentCheck: DocumentCheck | null;
+  /** The lowest field probability (confidence while the field model is off), 0 to 1; null when not read yet. */
+  documentConfidence: number | null;
   delegatedFrom: UserRef | null;
   /** Set by `item()`, null on queue pages and claim responses. */
   canTakeOver: boolean | null;
@@ -112,6 +116,7 @@ export interface BatchItemResult {
   detail?: string;
   status?: AwardStatus;
   level?: ApprovalLevel;
+  documentCheck?: DocumentCheck;
 }
 
 /** A ready-made reviewer comment in the caller's language. */
@@ -125,12 +130,71 @@ export interface ReviewTemplate {
 /** Whose requests the queue shows: the caller's, nobody's or everybody's (null). */
 export type ReviewAssignment = 'me' | 'unassigned';
 
+/**
+ * The bound on the share of checked awards that match their document and have a wrong field (`epsilon`), holding
+ * with probability 1 − `delta`; `guaranteed` is false while no threshold passed or the field model is off.
+ */
+export interface RiskBound {
+  guaranteed: boolean;
+  epsilon: number;
+  delta: number;
+}
+
+/** The comparison of an award's fields with its recognised document. */
+export type DocumentCheck = 'MATCHES' | 'CHECK' | 'PENDING';
+
+/** The fields the document check compares. */
+export type CheckedField = 'titleUk' | 'awardingOrganization' | 'awardDate';
+
+/** How one field compares with the best reading of it. */
+export type FieldResult = 'MATCH' | 'LOW' | 'DIFFERS' | 'NOT_FOUND';
+
+/** One compared field; `documentId` is the document of the reading, null when no document read the field. */
+export interface DocumentCheckField {
+  field: CheckedField;
+  awardValue: string | null;
+  readValue: string | null;
+  confidence: number | null;
+  /** Calibrated probability that the read value is right; null when not found or the field model is off. */
+  probability: number | null;
+  threshold: number;
+  result: FieldResult;
+  documentId: number | null;
+  /** A reviewer marked the reading of this field as wrong. */
+  flagged: boolean;
+}
+
+/** The live comparison of an award's fields with its recognised documents; a draft has no check and no fields. */
+export interface DocumentCheckResult {
+  awardId: number;
+  check: DocumentCheck | null;
+  confidence: number | null;
+  /** The recipient's surname appears in a read document; null without text or for a unit award. */
+  recipientNamed: boolean | null;
+  fields: DocumentCheckField[];
+}
+
+/** The document check the queue filters by; `NONE` lists requests without one. */
+export type DocumentCheckFilter = DocumentCheck | 'NONE';
+
+export const DOCUMENT_CHECK_FILTERS: readonly DocumentCheckFilter[] = [
+  'CHECK',
+  'PENDING',
+  'MATCHES',
+  'NONE',
+];
+
+/** The queue order: `check` puts requests to check first; null keeps the deadline order. */
+export type ReviewOrder = 'check';
+
 export interface ReviewFilters {
   assigned: ReviewAssignment | null;
   level: ApprovalLevel | null;
   organizationId: number | null;
   /** True for requests whose missed deadline the next level was told about; null shows all. */
   noticed: true | null;
+  check: DocumentCheckFilter | null;
+  order: ReviewOrder | null;
 }
 
 /** The working days each faculty level has for a request of the faculty. */
@@ -147,6 +211,8 @@ export const NO_REVIEW_FILTERS: ReviewFilters = {
   level: null,
   organizationId: null,
   noticed: null,
+  check: null,
+  order: null,
 };
 
 /** The reviewer queue and who works on a request. */
@@ -200,12 +266,36 @@ export class ReviewsService {
     return this.http.post<BatchItemResult[]>(`${environment.apiUrl}/reviews/decisions`, request);
   }
 
+  /** The error bound of approving awards that match their documents together (story 3.4.5). */
+  riskBound(): Observable<RiskBound> {
+    return this.http.get<RiskBound>(`${environment.apiUrl}/ocr/thresholds/bound`);
+  }
+
   /** The comment templates of a decision, in the language the interface shows. */
   templates(decision: DecisionType): Observable<ReviewTemplate[]> {
     return this.http.get<ReviewTemplate[]>(`${environment.apiUrl}/reviews/templates`, {
       params: { decision },
       headers: { 'Accept-Language': this.language.current() },
     });
+  }
+
+  /** How the award's fields compare with its recognised documents. */
+  documentCheck(awardId: number): Observable<DocumentCheckResult> {
+    return this.http.get<DocumentCheckResult>(`${this.base}/${awardId}/document-check`);
+  }
+
+  /**
+   * Replaces the fields of a document whose reading the caller marks as wrong; an empty list clears them.
+   *
+   * @param documentId the document
+   * @param fields every field of that document marked as wrong
+   * @returns the marked fields of the document
+   */
+  flagFields(documentId: number, fields: CheckedField[]): Observable<{ fields: CheckedField[] }> {
+    return this.http.put<{ fields: CheckedField[] }>(
+      `${environment.apiUrl}/documents/${documentId}/field-flags`,
+      { fields },
+    );
   }
 
   candidates(awardId: number): Observable<ReviewerCandidate[]> {

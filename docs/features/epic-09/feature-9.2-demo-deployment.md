@@ -202,7 +202,7 @@ Carried from AC-3.7 of Feature 8.1, restricted to the two pages of F-2.
 - **AC-3.5** (Memory limits) Given `docker stats` over the manual scenario of DEMO_DEPLOYMENT on the rehearsal
   stack (peak per service recorded in §10), then every service of the production override has `mem_limit` at
   about 1.5 times its peak, rounded up to 64 MB steps, the backend `-XX:MaxRAMPercentage` fits its limit, and the
-  limits add up to at most 6.5 GB, leaving room for the host on an 8 GB server.
+  limits add up to at most 6.5 GB, leaving room for the host on an 8 GB server (7.25 GB since the OCR engine, PRD 3.2).
 - **AC-3.6** (ADR) Given ADR-021, then an addendum records AWS EC2 `m7i-flex.large` (2 vCPU, 8 GB, free-plan
   eligible) in `eu-central-1` on sign-up credits instead of Hetzner, the backup bucket in `eu-north-1`, the
   `sslip.io` address on an Elastic IP, the deploy job and the environment of §2.1 with the reasons for one instance
@@ -577,11 +577,14 @@ Preconditions for 9.2.8: Compose stack from the branch, `admin` and `dean.iptcs`
 Preconditions for 9.2.9: Compose stack from the branch, `employee.fmi` and `secretary.fmi` (local seed).
 
 23. As `employee.fmi`, submit a university award; as `secretary.fmi`, open it from `/reviews` and return it with
-    the comment "Додайте скан наказу". Expected: the chip "На доопрацюванні" counts it; `?tab=rework` lists it with
-    «0 дн.», the pane names the secretary, the date and the comment, and has no decision buttons. (AC-9.1, AC-9.3)
+    the comment "Додайте скан наказу". Expected: about 10 s after the return (when «Скасувати» lapses), without a
+    reload, the chip "На доопрацюванні" counts it (9.2.13); `?tab=rework` lists it with «0 дн.», the pane names the
+    secretary, the date and the comment, and has no decision buttons. (AC-9.1, AC-9.3)
 24. As `employee.fmi`, submit the award again. Expected: as `secretary.fmi`, the award is gone from the tab and
-    back in the queue; the count went down by one. At 360 px and in English and dark mode, the tab reads
-    "In rework" and scrolls only vertically; with nothing returned the empty state shows. (AC-9.2, AC-9.4)
+    back in the queue; the count went down by one; the old link `/reviews?tab=rework&returned=<id>` shows the
+    notice «Цієї нагороди немає на цій сторінці списку…» under «До черги розгляду» (9.2.13). At 360 px and in English and dark
+    mode, the tab reads "In rework" and scrolls only vertically; with nothing returned the empty state shows.
+    (AC-9.2, AC-9.4)
 
 Preconditions for 9.2.11: Compose stack from the branch (`docker compose up -d --build app`), Mailpit.
 
@@ -810,9 +813,9 @@ instead of "no manifest". Undelivered mail and the lockout notice no longer log 
 §5.2 "Application logs"). The frontend image has a `.dockerignore`: the build context sent the local `node_modules`.
 The demo server gets `/usr/local/bin/dc` for Compose calls (DEMO_DEPLOYMENT §3).
 
-**Open findings** (recorded, no test): the «На доопрацюванні» count is read once per visit of `/reviews` and stays
-behind after a return from the queue; a link `?tab=rework&returned=<id>` to an award that has left the tab shows an
-empty pane without a notice; a rollback across a migration is not rehearsed (the runbook asks for a restore); access
-tokens issued after a dump stay valid after its restore until they expire; the catch-up and the nightly erasure rely
-on the row locks without an IT; `DocumentSweeper` runs at 03:30 in the JVM zone (UTC on the server), the other jobs
-in Europe/Kyiv. The refactor sweep's cleanup items are in the tracker's technical notes.
+**Open findings** (recorded, no test): a rollback across a migration is not rehearsed (the runbook asks for a
+restore); access tokens issued after a dump stay valid after its restore until they expire; the catch-up and the
+nightly erasure rely on the row locks without an IT. Fixed in 9.2.13 (SCRUM-203): the «На доопрацюванні» count is read
+again after every sent decision and batch; a link `?tab=rework&returned=<id>` to an award that has left the tab shows
+a notice; `DocumentSweeper` runs at 04:30 Europe/Kyiv (was 03:30 in the JVM zone, UTC on the server), outside the
+clock change, like the other nightly jobs. The refactor sweep's cleanup items are in the tracker's technical notes.

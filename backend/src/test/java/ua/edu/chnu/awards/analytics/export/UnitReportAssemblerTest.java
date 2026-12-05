@@ -103,7 +103,9 @@ class UnitReportAssemblerTest {
                 BigDecimal.valueOf(6));
         assertThat(report.peopleNamed()).isEqualTo(5);
         assertThat(rows(report, "highlights")).extracting(UnitReport.Row::key, UnitReport.Row::label).containsExactly(
-            tuple("GROWTH", "Strength: Department 1: 12 awards, 4 in the previous period"),
+            tuple("GROWTH", "Strength: Department 1: 12 awards, 4 in the previous period (p = 0.038)"),
+            tuple("ABOVE_AVERAGE",
+                "Strength: Department 1: 12 awards, above the upper funnel limit of the faculty (p < 0.001)"),
             tuple("NO_AWARDS_EVER", "Gap: Department 4: no awards in this period or the previous one"));
     }
 

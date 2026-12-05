@@ -19,7 +19,10 @@ The system replaces spreadsheets and paper forms with one workflow:
 - **Privacy**: users can export all data held about them; uploaded files are scanned for malware, encrypted at
   rest and readable only by those who may read the award.
 
-Automatic extraction of award data from certificates (OCR) is planned but not yet implemented.
+Uploaded certificates and diplomas are read on the university's own server (Tesseract OCR in an isolated
+container): the form suggests the title, issuer and date, and reviewers see whether an award matches its
+documents, with a calibrated probability per field and a threshold chosen with a stated error bound; similar
+awards are flagged as possible duplicates by a probabilistic model.
 
 ## Current status
 
@@ -29,7 +32,7 @@ Development runs in one-week sprints. Delivered so far:
 |------|---------|-------|
 | 1 User management | Registration, sign-in on the embedded authorization server, roles scoped to organisational units, delegation, profile, GDPR data export | Done |
 | 2 Award lifecycle | Drafts, validation, categories, duplicate detection, version history, review status | Done |
-| 3 Documents | Certificate upload with malware scanning and per-user limits; production configuration; university brand and dark theme | Done (OCR deferred) |
+| 3 Documents | Certificate upload with malware scanning and per-user limits; production configuration; university brand and dark theme; OCR reading with field suggestions, document check in the review queue with reviewer marks and bulk approval of matching awards, calibrated field model, threshold with an error guarantee, probabilistic duplicate check | Done |
 | 4 Approval workflow | Reviewer queue with claim and hand-over, decisions and batch review with template answers, withdrawal and resubmission, per-faculty review period, overdue notice to the next level, corrections by reviewers, achievements pages shared with colleagues or the public | Done |
 | 7 Notifications | Events kept in the publication registry until handled, module boundaries checked by a test, notification centre in the toolbar, e-mail and in-app choice per notification type, delivery log, HTML e-mails in the university brand | Done |
 | 6 Compliance and audit | Versioned privacy notice and consents, privacy centre, legal holds, erasure of an account after a 30-day grace period across modules, nightly retention job with configurable policies, compliance page for the GDPR officer | Done |
@@ -45,6 +48,7 @@ Detailed progress: [backlog](docs/project-management/BACKLOG.md), [epic trackers
 |-------|--------------|
 | Backend | Java 21, Spring Boot 3.5, Spring Security with Spring Authorization Server (OAuth 2.1, OpenID Connect), Flyway |
 | Data | PostgreSQL 17, Redis 7, MinIO (S3-compatible object storage), ClamAV |
+| Document reading | Tesseract 5 in its own container; models fitted offline in Python (scikit-learn) and evaluated in Java |
 | Frontend | Angular 21, Angular Material, NgRx, Transloco (Ukrainian and English) |
 | Delivery | Docker Compose, GitHub Actions |
 | Quality | JUnit 5, Testcontainers, REST-assured, JaCoCo, Vitest, Playwright, Checkstyle, PMD, SpotBugs, ESLint |
@@ -68,6 +72,9 @@ docker compose up -d postgres redis mailpit minio clamav
 cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 cd frontend && npm ci && npm start    # http://localhost:4200
 ```
+
+A backend run this way does not read certificates (`APP_OCR_ENABLED` is off outside Compose, and the `ocr`
+container publishes no port), so uploaded certificates stay `SKIPPED`; use the full Compose stack to try reading.
 
 The local profile seeds demonstration accounts (for example `employee.fmi@chnu.edu.ua`); e-mails are caught by
 Mailpit at http://localhost:8025. Uploads are refused until ClamAV has loaded its signatures. Further details:

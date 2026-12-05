@@ -90,6 +90,9 @@ public class UnitComparison {
             }
         }
         rows.sort(Comparator.comparing(row -> name(row.unit()), UKRAINIAN));
+        RatePrior prior = RatePrior.of(rows);
+        rows.replaceAll(row -> RatePrior.counted(row)
+            ? row.withEstimatedPerHundred(prior.perHundred(row.approved().current(), row.members())) : row);
         UnitComparisonRow own = row(units.get(parentId), true, UnitFiguresHelper.in(parentLevel), figures,
             period, previous);
         if (own.members() > 0 || own.approved().current() + own.approved().previous() > 0) {
@@ -106,8 +109,8 @@ public class UnitComparison {
             unit.getCode(), unit.getOrgType()), facultyLevel, unit.isActive(), members,
             Figure.of(approved, UnitFiguresHelper.approved(figures, part, previous)),
             UnitFiguresHelper.awardedPeople(figures, part, true), UnitFiguresHelper.perHundred(approved, members),
-            UnitFiguresHelper.verified(figures, part, period), UnitFiguresHelper.yearSeries(figures, part, period),
-            null);
+            null, UnitFiguresHelper.verified(figures, part, period),
+            UnitFiguresHelper.yearSeries(figures, part, period), null);
     }
 
     private static String name(OrganizationRef unit) {

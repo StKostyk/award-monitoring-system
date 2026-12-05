@@ -145,9 +145,11 @@ class UniversityAnalyticsServiceTest {
         assertThat(analytics.projection().status()).isEqualTo(TrendProjection.Status.PROJECTED);
         assertThat(analytics.projection().basis()).isEqualTo(new YearRange(2022, 2025));
         assertThat(analytics.projection().estimate()).isEqualTo(18L);
+        assertThat(analytics.projection().model()).isEqualTo(TrendProjection.Model.DRIFT);
+        assertThat(analytics.projection().lower()).isEqualTo(11L);
+        assertThat(analytics.projection().upper()).isEqualTo(25L);
         assertThat(analytics.highlights()).extracting(UnitHighlight::type, highlight -> highlight.unit().id())
-            .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, HISTORY),
-                tuple(UnitHighlight.Type.ABOVE_AVERAGE, FMI));
+            .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, HISTORY), tuple(UnitHighlight.Type.GROWTH, FMI));
     }
 
     private void assertInvalid(Integer from, Integer to, String parameter) {

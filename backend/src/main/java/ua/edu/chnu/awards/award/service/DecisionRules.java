@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import ua.edu.chnu.awards.award.AwardDocuments;
 import ua.edu.chnu.awards.award.dto.ReviewDecisionRequest;
 import ua.edu.chnu.awards.award.dto.ReviewDecisionRequest.Decision;
+import ua.edu.chnu.awards.award.entity.Award;
+import ua.edu.chnu.awards.award.entity.AwardStatus;
 import ua.edu.chnu.awards.common.web.ApiProblemException;
 import ua.edu.chnu.awards.common.web.FieldViolation;
 
@@ -83,6 +85,21 @@ public class DecisionRules {
         if (body.isVerified() && documents.countOf(awardId) == 0) {
             throw ApiProblemException.validationFailed("The award has no documents to verify",
                 List.of(new FieldViolation("verified", "no-documents", "The award has no documents to verify")));
+        }
+    }
+
+    /**
+     * Records a "documents verified" approval: the badge on the award and the verified documents (AC-4.5), only
+     * when the approval completes the award; an approval that passes the request on verifies nothing.
+     *
+     * @param award    the award, locked by the caller, with the status of this decision
+     * @param body     the decision
+     * @param callerId the reviewer
+     */
+    public void recordVerified(Award award, ReviewDecisionRequest body, long callerId) {
+        if (body.isVerified() && body.decision() == Decision.APPROVE && award.getStatus() == AwardStatus.APPROVED) {
+            award.setVerificationBadge(true);
+            documents.verify(award.getId(), callerId);
         }
     }
 

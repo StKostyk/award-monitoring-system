@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   Injector,
@@ -13,7 +14,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatAnchor, MatButton } from '@angular/material/button';
@@ -38,6 +39,7 @@ import {
   distinctUntilChanged,
   filter,
   finalize,
+  first,
   map,
   merge,
   of,
@@ -68,8 +70,15 @@ import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-
 import { PeopleService, Person } from '../../admin/people.service';
 import { AwardDocumentsComponent } from '../award-documents/award-documents.component';
 import {
+  AwardDocument,
+  DocumentsService,
+  ExtractedField,
+  ExtractedFields,
+} from '../award-documents/documents.service';
+import {
   AwardUploadStepComponent,
   UploadStepResult,
+  titleFromFile,
 } from '../award-upload-step/award-upload-step.component';
 import {
   DESCRIPTION_LIMIT,
@@ -101,12 +110,22 @@ import {
   isRecent,
 } from '../awards.service';
 import { confirmAction } from '../confirm-dialog/confirm-dialog.component';
+import {
+  EXTRACTED_FIELD_NAMES,
+  ExtractedFieldName,
+  ExtractionOutcome,
+  appliesTo,
+  awaitExtraction,
+  awaitsReading,
+  fieldsToFill,
+} from './award-extraction';
 import { DuplicateDialogComponent } from '../duplicate-dialog/duplicate-dialog.component';
 
 const COPY_DEBOUNCE = 400;
 /** Stored key of a new award saved without a connection, shared by every tab of the user. */
 const NEW_KEY = 'award-new-key';
 const SUGGEST_DEBOUNCE = 400;
+const PERCENT = 100;
 /** Characters of each text sent for suggestions; enough for the rules and short enough for a request line. */
 const SUGGEST_TEXT_LIMIT = 300;
 const KNOWN_PROBLEMS = [
@@ -188,6 +207,10 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly documents = inject(DocumentsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly readDocuments = new Set<number>();
+  private fileTitles: string[] = [];
 
   private id: number | null = null;
   private owner: string | null = null;
@@ -238,6 +261,20 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   readonly titleNeeded = signal(false);
   readonly notStored = signal(false);
   readonly submitRefused = signal(false);
+  /** The number of documents whose reading the form waits for. */
+  readonly reading = signal(0);
+  /** A reading failed or gave no fields; said once per visit. */
+  readonly readingFailed = signal(false);
+  /** The fields filled from a document, until the person edits them. */
+  readonly marks = signal<Partial<Record<ExtractedFieldName, ExtractedField>>>({});
+  /** The number of fields the last reading filled, for the screen reader. */
+  readonly readingFilled = signal<number | null>(null);
+  readonly readingSummary = computed(() => {
+    const marks = Object.values(this.marks());
+    return marks.length
+      ? { filled: marks.length, check: marks.filter((mark) => mark.needsReview).length }
+      : null;
+  });
   readonly offlineNotice = computed(() => {
     if (this.titleNeeded()) {
       return 'awards.offline.titleNeeded';
@@ -345,6 +382,11 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     this.form.controls.categoryId.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((id) => this.categoryChosen.set(id !== null));
+    for (const name of EXTRACTED_FIELD_NAMES) {
+      this.form.controls[name].valueChanges
+        .pipe(takeUntilDestroyed())
+        .subscribe((value) => this.unmark(name, value));
+    }
     this.form.controls.recipient.valueChanges.pipe(takeUntilDestroyed()).subscribe((choice) => {
       this.unitChosen.set(choice === 'UNIT');
       this.colleagueChosen.set(choice === 'COLLEAGUE');
@@ -610,6 +652,105 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   documentsLost(error: unknown): void {
     if (!this.saving()) {
       this.failed(error);
+    }
+  }
+
+  /**
+   * Waits for the reading of each new document of the draft that is still being read, or that was read
+   * after the draft was last saved, and fills the empty fields from it.
+   *
+   * @param documents the documents of the draft
+   */
+  documentsListed(documents: AwardDocument[]): void {
+    this.fileTitles = documents.map((document) => titleFromFile(document.fileName));
+    const award = this.current();
+    if (award?.status !== 'DRAFT') {
+      return;
+    }
+    const savedAt = award.updatedAt;
+    for (const document of documents) {
+      if (!this.readDocuments.has(document.id) && awaitsReading(document, savedAt)) {
+        this.readDocuments.add(document.id);
+        this.reading.update((count) => count + 1);
+        awaitExtraction(this.documents, document.id)
+          .pipe(
+            finalize(() => this.reading.update((count) => count - 1)),
+            takeUntilDestroyed(this.destroyRef),
+          )
+          .subscribe((outcome) => this.readingEnded(document.id, outcome, savedAt));
+      }
+    }
+  }
+
+  /**
+   * The mark of a field filled from a document.
+   *
+   * @param name the field
+   * @returns its recognition, or null once edited
+   */
+  markOf(name: ExtractedFieldName): ExtractedField | null {
+    return this.marks()[name] ?? null;
+  }
+
+  /**
+   * The calibrated probability of a recognised field in whole percent, its confidence while the field model is off.
+   *
+   * @param mark the recognition
+   * @returns the percentage
+   */
+  percentOf(mark: ExtractedField): number {
+    return Math.round((mark.probability ?? mark.confidence) * PERCENT);
+  }
+
+  private readingEnded(id: number, outcome: ExtractionOutcome, savedAt: string): void {
+    if (outcome.kind === 'found') {
+      this.fill(outcome.fields, outcome.processedAt, savedAt);
+    } else if (outcome.kind === 'failed' && this.offline()) {
+      this.readDocuments.delete(id);
+    } else if (outcome.kind === 'failed') {
+      this.readingFailed.set(true);
+    }
+  }
+
+  private fill(fields: ExtractedFields, processedAt: string | null, savedAt: string): void {
+    if (this.saving()) {
+      toObservable(this.saving, { injector: this.injector })
+        .pipe(first((saving) => !saving))
+        .subscribe(() => this.fill(fields, processedAt, savedAt));
+      return;
+    }
+    if (this.current()?.status !== 'DRAFT' || !appliesTo(processedAt, savedAt)) {
+      return;
+    }
+    const filled = fieldsToFill(fields, this.form.getRawValue(), this.fileTitles, this.today);
+    if (!filled.length) {
+      return;
+    }
+    for (const [name, field] of filled) {
+      const control = this.form.controls[name];
+      control.setValue(field.value);
+      control.markAsDirty();
+    }
+    const title = this.form.controls.title;
+    if (
+      filled.some(([name]) => name === 'titleUk') &&
+      this.fileTitles.includes(title.value?.trim() ?? '')
+    ) {
+      title.setValue('');
+      title.markAsDirty();
+    }
+    this.marks.update((marks) => ({ ...marks, ...Object.fromEntries(filled) }));
+    this.readingFilled.set(Object.keys(this.marks()).length);
+  }
+
+  private unmark(name: ExtractedFieldName, value: string | null): void {
+    const mark = this.marks()[name];
+    if (mark && mark.value !== value) {
+      this.marks.update((marks) => {
+        const rest = { ...marks };
+        delete rest[name];
+        return rest;
+      });
     }
   }
 

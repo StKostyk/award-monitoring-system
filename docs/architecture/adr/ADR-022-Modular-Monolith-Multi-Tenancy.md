@@ -1,6 +1,6 @@
 # ADR-022: Modular Monolith and Multi-University Deployment
 
-**Status**: Accepted (2026-10-15; steps 1 and 2 done, steps 3 and 4 wait for their trigger)  
+**Status**: Accepted (2026-10-15; steps 1 and 2 done; step 3 done 2026-11-30 with the OCR engine, ADR-025; step 4 waits for its trigger)  
 **Date**: 2026-10-05  
 **Author**: Stefan Kostyk  
 **Stakeholders**: Project Architect, Thesis Supervisor, IT departments of interested universities
@@ -25,7 +25,8 @@ documents also expect a later move to microservices (ADR-006, ADR-008, ADR-018) 
 ### Assumptions
 - A university has at most a few hundred concurrent users; one 8 GB server carries one university (ADR-021).
 - Fewer than ten universities in the foreseeable future.
-- Document parsing with OCR (Epic 3, deferred) is the first workload with a different runtime profile.
+- Document parsing with OCR (Epic 3, deferred) is the first workload with a different runtime profile (delivered
+  2026-11-30, see the addendum of that date).
 
 ---
 
@@ -174,10 +175,16 @@ when a module meets the extraction criteria below.**
   repository's names and transaction behaviour.
 - Besides `User` and `Organization`, the entities of `award`, `delegation` and `auth` are readable by other
   modules (the document mapping and the data export read them); they are changed only by their own module.
+- Addendum 2026-11-30 (3.2.1, step 3): the OCR engine is the first extracted service, under criteria 1 (CPU-heavy
+  native runtime) and 2 (parsing untrusted files must not affect award submission). It runs in its own container
+  without a database of its own: stateless, it receives the file bytes from `app` over the internal network
+  `ocr-net` and keeps nothing after a job (ADR-025). The `document` module calls it through an `OcrEngine` port
+  from a registry event listener (3.2.2), so no gateway (ADR-008) or orchestration (ADR-018) is needed for one
+  internal service on the same host.
 - `ModularityTest` also writes the C4 component diagram and the module canvases; the copies are in
   `docs/architecture/diagrams/modules/` (`metrics` has no relationship and appears only in its own diagram).
 3. When OCR returns (after Epic 8): evaluate document parsing against the extraction criteria; it is the first
-   expected service, fed by document events.
+   expected service, fed by document events. Done 2026-11-30 (addendum below, ADR-025).
 4. A second university: document the onboarding steps in `docs/deployment/` and parameterise the organisation
    tree seed.
 
@@ -232,9 +239,11 @@ when a module meets the extraction criteria below.**
 | 2026-10-16 | Stefan Kostyk | Erasure contributor contract in `common.erasure` | Story 6.1.5 (SCRUM-90) |
 | 2026-10-18 | Stefan Kostyk | Retention policy contract in `common.retention` | Story 6.2.1 (SCRUM-91) |
 | 2026-10-18 | Stefan Kostyk | Named interfaces are whole packages (addendum) | Documentation sync, Epic 6 |
+| 2026-11-30 | Stefan Kostyk | Step 3 done: the OCR engine as the first extracted service (addendum, ADR-025) | Story 3.2.1 (SCRUM-205) |
+| 2026-12-05 | Stefan Kostyk | Status line: step 3 done | Documentation sync after Epic 3 |
 
 ---
 
 **Document Status**: Approved  
-**Next Review Date**: When OCR returns (step 3) or a second university joins (step 4)  
+**Next Review Date**: When a second university joins (step 4)  
 **ADR Category**: Architecture

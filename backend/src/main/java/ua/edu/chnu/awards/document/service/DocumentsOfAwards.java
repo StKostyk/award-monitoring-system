@@ -27,6 +27,9 @@ public class DocumentsOfAwards implements AwardDocuments {
     private final DocumentRepository documents;
     private final DocumentService service;
     private final DocumentSharing sharing;
+    private final CorrectionRecorder corrections;
+    private final DocumentCheck check;
+    private final DocumentVerification verification;
 
     @Override
     @Transactional(readOnly = true)
@@ -56,6 +59,21 @@ public class DocumentsOfAwards implements AwardDocuments {
     @Override
     public void hideFromColleagues(Award award) {
         sharing.clear(award);
+    }
+
+    @Override
+    public void recordOutcome(Award award) {
+        corrections.record(award);
+    }
+
+    @Override
+    public void verify(long awardId, long reviewerId) {
+        verification.verify(awardId, reviewerId);
+    }
+
+    @Override
+    public void checkDocuments(Award award) {
+        check.refresh(award);
     }
 
     private static SharedDocument listing(Document document) {

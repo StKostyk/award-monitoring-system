@@ -78,6 +78,24 @@
   overflow-wrap: anywhere;
 }
 
+.award-form__reading p,
+.award-form__reading-summary {
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__mark {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__mark--check {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-left: 4px solid var(--mat-sys-tertiary);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
 .award-form__inline {
   margin: -8px 0 8px;
   font: var(--mat-sys-body-small);

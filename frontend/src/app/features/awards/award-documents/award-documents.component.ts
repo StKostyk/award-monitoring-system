@@ -139,6 +139,8 @@ export class AwardDocumentsComponent {
   readonly replaceId = linkedSignal(() => this.replaceable());
   /** The number of stored documents, after every load and change. */
   readonly countChange = output<number>();
+  /** The stored documents, after every load and change. */
+  readonly listChange = output<AwardDocument[]>();
   /** The refusal of an upload because the award was deleted or submitted elsewhere. */
   readonly lost = output<unknown>();
 
@@ -516,6 +518,7 @@ export class AwardDocumentsComponent {
   private show(documents: AwardDocument[]): void {
     this.documents.set(documents);
     this.countChange.emit(documents.length);
+    this.listChange.emit(documents);
     this.resetType();
   }
 

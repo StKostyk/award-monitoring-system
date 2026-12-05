@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.award.repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -7,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -17,6 +20,7 @@ import org.springframework.stereotype.Component;
 import ua.edu.chnu.awards.award.dto.ReviewQuery;
 import ua.edu.chnu.awards.award.entity.ApprovalLevel;
 import ua.edu.chnu.awards.award.entity.AwardRequest;
+import ua.edu.chnu.awards.award.entity.DocumentCheckStatus;
 import ua.edu.chnu.awards.award.entity.RequestStatus;
 
 /**
@@ -31,6 +35,8 @@ public class ReviewSpecifications {
     private static final String OWNER = "owner";
     private static final String SUBMITTER = "submitter";
     private static final String ID = "id";
+    private static final String DOCUMENT_CHECK = "documentCheck";
+    private static final int MATCHES_RANK = 3;
 
     /**
      * Open requests inside one of the reaches, neither owned nor submitted by the caller, matching the filters.
@@ -62,6 +68,12 @@ public class ReviewSpecifications {
             }
             if (query.noticed()) {
                 predicates.add(builder.isNotNull(root.get("overdueNoticedAt")));
+            }
+            if (query.check() != null) {
+                predicates.add(check(root, builder, query.check()));
+            }
+            if (query.order() == ReviewQuery.Order.CHECK && !Long.class.equals(criteria.getResultType())) {
+                criteria.orderBy(checkOrder(root, builder));
             }
             return builder.and(predicates.toArray(Predicate[]::new));
         };
@@ -108,6 +120,27 @@ public class ReviewSpecifications {
 
     private static Path<Long> organization(Root<AwardRequest> root) {
         return root.get(AWARD).get("organization").get(ID);
+    }
+
+    private static Predicate check(Root<AwardRequest> root, CriteriaBuilder builder, ReviewQuery.CheckFilter check) {
+        Path<DocumentCheckStatus> status = root.get(AWARD).get(DOCUMENT_CHECK);
+        return check == ReviewQuery.CheckFilter.NONE ? builder.isNull(status)
+            : builder.equal(status, DocumentCheckStatus.valueOf(check.name()));
+    }
+
+    private static List<Order> checkOrder(Root<AwardRequest> root, CriteriaBuilder builder) {
+        Path<DocumentCheckStatus> status = root.get(AWARD).get(DOCUMENT_CHECK);
+        Expression<Integer> rank = builder.<Integer>selectCase()
+            .when(builder.equal(status, DocumentCheckStatus.CHECK), 0)
+            .when(builder.equal(status, DocumentCheckStatus.PENDING), 1)
+            .when(builder.isNull(status), 2)
+            .otherwise(MATCHES_RANK);
+        Expression<BigDecimal> confidence = builder.<BigDecimal>selectCase()
+            .when(builder.equal(status, DocumentCheckStatus.CHECK),
+                builder.coalesce(root.get(AWARD).<BigDecimal>get("documentConfidence"), BigDecimal.ZERO))
+            .otherwise(BigDecimal.ZERO);
+        return List.of(builder.asc(rank), builder.asc(confidence), builder.asc(root.get("deadline")),
+            builder.asc(root.get(ID)));
     }
 
     private static Predicate assigned(Root<AwardRequest> root, CriteriaBuilder builder,

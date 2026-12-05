@@ -1,0 +1,921 @@
+{
+ "calibration": {
+  "a": 0.408281,
+  "b": -0.958565,
+  "formula": "sigmoid(a * logit(p) + b)",
+  "method": "platt"
+ },
+ "calibrationUnits": {
+  "bins": [
+   {
+    "lowest": 0.0,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.03,
+    "units": 2,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.06,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.08,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.09,
+    "units": 2,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.1,
+    "units": 2,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.12,
+    "units": 2,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.14,
+    "units": 2,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.16,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.17,
+    "units": 3,
+    "wrong": 3
+   },
+   {
+    "lowest": 0.18,
+    "units": 2,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.19,
+    "units": 2,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.22,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.25,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.26,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.28,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.29,
+    "units": 2,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.32,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.33,
+    "units": 2,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.36,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.5,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.56,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.57,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.58,
+    "units": 3,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.6,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.61,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.62,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.63,
+    "units": 2,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.64,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.68,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.7,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.72,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.73,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.76,
+    "units": 3,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.79,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.8,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.81,
+    "units": 2,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.82,
+    "units": 1,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.84,
+    "units": 1,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.86,
+    "units": 2,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.87,
+    "units": 3,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.89,
+    "units": 8,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.9,
+    "units": 4,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.91,
+    "units": 6,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.92,
+    "units": 13,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.93,
+    "units": 18,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.94,
+    "units": 20,
+    "wrong": 2
+   },
+   {
+    "lowest": 0.95,
+    "units": 14,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.96,
+    "units": 21,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.97,
+    "units": 16,
+    "wrong": 0
+   },
+   {
+    "lowest": 0.98,
+    "units": 17,
+    "wrong": 1
+   },
+   {
+    "lowest": 0.99,
+    "units": 8,
+    "wrong": 0
+   }
+  ],
+  "source": "real",
+  "step": 0.01,
+  "units": 206,
+  "wrong": 46
+ },
+ "fallback": {
+  "input": "confidence",
+  "method": "isotonic",
+  "output": "probability right",
+  "x": [
+   0.0,
+   0.4421,
+   0.4763,
+   0.579,
+   0.5793,
+   0.5803,
+   0.5829,
+   0.6425,
+   0.6451,
+   0.9642,
+   0.9643,
+   0.9908
+  ],
+  "y": [
+   0.217391,
+   0.217391,
+   0.5,
+   0.5,
+   0.714286,
+   0.714286,
+   0.909091,
+   0.909091,
+   0.930556,
+   0.930556,
+   1.0,
+   1.0
+  ]
+ },
+ "family": "logistic",
+ "features": [
+  {
+   "column": "pages",
+   "name": "pages",
+   "transform": "identity"
+  },
+  {
+   "column": "angle",
+   "name": "angle",
+   "transform": "abs"
+  },
+  {
+   "column": "grayRange",
+   "name": "grayRange",
+   "transform": "identity"
+  },
+  {
+   "column": "meanConfidence",
+   "name": "meanConfidence",
+   "transform": "identity"
+  },
+  {
+   "column": "lineCount",
+   "name": "lineCount",
+   "transform": "log1p"
+  },
+  {
+   "column": "lineConfidence",
+   "name": "lineConfidence",
+   "transform": "identity"
+  },
+  {
+   "column": "issuerSimilarity",
+   "name": "issuerSimilarity",
+   "transform": "identity"
+  },
+  {
+   "column": "length",
+   "name": "length",
+   "transform": "log1p"
+  },
+  {
+   "column": "letterShare",
+   "name": "letterShare",
+   "transform": "identity"
+  },
+  {
+   "column": "dateComplete",
+   "name": "dateComplete",
+   "transform": "identity"
+  },
+  {
+   "column": "confidence",
+   "name": "confidence",
+   "transform": "identity"
+  },
+  {
+   "column": "field",
+   "name": "field=titleUk",
+   "transform": "oneHot",
+   "value": "titleUk"
+  },
+  {
+   "column": "field",
+   "name": "field=awardingOrganization",
+   "transform": "oneHot",
+   "value": "awardingOrganization"
+  },
+  {
+   "column": "field",
+   "name": "field=awardDate",
+   "transform": "oneHot",
+   "value": "awardDate"
+  },
+  {
+   "column": "rule",
+   "name": "rule=ANCHORED",
+   "transform": "oneHot",
+   "value": "ANCHORED"
+  },
+  {
+   "column": "rule",
+   "name": "rule=POSITIONAL",
+   "transform": "oneHot",
+   "value": "POSITIONAL"
+  },
+  {
+   "column": "rule",
+   "name": "rule=FALLBACK",
+   "transform": "oneHot",
+   "value": "FALLBACK"
+  },
+  {
+   "column": "rule",
+   "name": "rule=GUESSED",
+   "transform": "oneHot",
+   "value": "GUESSED"
+  },
+  {
+   "column": "source",
+   "name": "source=OCR",
+   "transform": "oneHot",
+   "value": "OCR"
+  },
+  {
+   "column": "source",
+   "name": "source=TEXT_LAYER",
+   "transform": "oneHot",
+   "value": "TEXT_LAYER"
+  }
+ ],
+ "featuresVersion": 1,
+ "hyperparameters": {
+  "c": 100.0
+ },
+ "metrics": {
+  "chosen": "M1",
+  "mainScheme": "leave-one-person-out",
+  "rule": "lowest grouped Brier score; the simplest model whose interval overlaps it",
+  "schemes": {
+   "issuer-5-fold": {
+    "M0": {
+     "auc": [
+      0.779697,
+      0.755556,
+      0.931818
+     ],
+     "brier": [
+      0.111343,
+      0.092289,
+      0.188249
+     ],
+     "ece": [
+      0.12766,
+      0.093126,
+      0.214245
+     ]
+    },
+    "M1": {
+     "auc": [
+      0.883075,
+      0.868249,
+      1.0
+     ],
+     "brier": [
+      0.133993,
+      0.10557,
+      0.149543
+     ],
+     "ece": [
+      0.191851,
+      0.166061,
+      0.220255
+     ]
+    },
+    "M2": {
+     "auc": [
+      0.898913,
+      0.876923,
+      1.0
+     ],
+     "brier": [
+      0.122819,
+      0.009318,
+      0.12894
+     ],
+     "ece": [
+      0.200114,
+      0.058682,
+      0.220506
+     ]
+    },
+    "M3": {
+     "auc": [
+      0.580823,
+      0.503788,
+      1.0
+     ],
+     "brier": [
+      0.146242,
+      0.007381,
+      0.153974
+     ],
+     "ece": [
+      0.191095,
+      0.062899,
+      0.20839
+     ]
+    },
+    "M4": {
+     "auc": [
+      0.540683,
+      0.503788,
+      1.0
+     ],
+     "brier": [
+      0.137892,
+      0.079245,
+      0.146156
+     ],
+     "ece": [
+      0.170606,
+      0.116281,
+      0.175702
+     ]
+    },
+    "M5": {
+     "auc": [
+      0.887539,
+      0.874063,
+      1.0
+     ],
+     "brier": [
+      0.130013,
+      0.12361,
+      0.220817
+     ],
+     "ece": [
+      0.127202,
+      0.11841,
+      0.266722
+     ]
+    }
+   },
+   "leave-one-person-out": {
+    "M0": {
+     "auc": [
+      0.784239,
+      0.676728,
+      0.86167
+     ],
+     "brier": [
+      0.084528,
+      0.073481,
+      0.127939
+     ],
+     "ece": [
+      0.035473,
+      0.026859,
+      0.142676
+     ]
+    },
+    "M1": {
+     "auc": [
+      0.91545,
+      0.845247,
+      0.952609
+     ],
+     "brier": [
+      0.056463,
+      0.038153,
+      0.068546
+     ],
+     "ece": [
+      0.030816,
+      0.031726,
+      0.104022
+     ]
+    },
+    "M2": {
+     "auc": [
+      0.915295,
+      0.853197,
+      0.954616
+     ],
+     "brier": [
+      0.058992,
+      0.040949,
+      0.070867
+     ],
+     "ece": [
+      0.038003,
+      0.031842,
+      0.092289
+     ]
+    },
+    "M3": {
+     "auc": [
+      0.881172,
+      0.824183,
+      0.950093
+     ],
+     "brier": [
+      0.065822,
+      0.037231,
+      0.085756
+     ],
+     "ece": [
+      0.049599,
+      0.032848,
+      0.082578
+     ]
+    },
+    "M4": {
+     "auc": [
+      0.888665,
+      0.842815,
+      0.970505
+     ],
+     "brier": [
+      0.064945,
+      0.040781,
+      0.069557
+     ],
+     "ece": [
+      0.060146,
+      0.043548,
+      0.088543
+     ]
+    },
+    "M5": {
+     "auc": [
+      0.849301,
+      0.812324,
+      0.933889
+     ],
+     "brier": [
+      0.077523,
+      0.056895,
+      0.098122
+     ],
+     "ece": [
+      0.036555,
+      0.030313,
+      0.113079
+     ]
+    }
+   },
+   "synthetic-plus-real": {
+    "M0": {
+     "auc": [
+      0.770419,
+      0.725463,
+      0.847062
+     ],
+     "brier": [
+      0.094862,
+      0.0853,
+      0.133097
+     ],
+     "ece": [
+      0.055367,
+      0.047503,
+      0.134553
+     ]
+    },
+    "M1": {
+     "auc": [
+      0.741615,
+      0.705555,
+      0.839661
+     ],
+     "brier": [
+      0.081988,
+      0.068839,
+      0.093399
+     ],
+     "ece": [
+      0.100026,
+      0.086806,
+      0.135401
+     ]
+    },
+    "M2": {
+     "auc": [
+      0.754891,
+      0.713724,
+      0.846805
+     ],
+     "brier": [
+      0.082038,
+      0.070352,
+      0.094969
+     ],
+     "ece": [
+      0.085346,
+      0.077495,
+      0.134452
+     ]
+    },
+    "M3": {
+     "auc": [
+      0.795613,
+      0.739496,
+      0.908968
+     ],
+     "brier": [
+      0.077277,
+      0.062384,
+      0.089917
+     ],
+     "ece": [
+      0.058683,
+      0.052408,
+      0.104721
+     ]
+    },
+    "M4": {
+     "auc": [
+      0.800699,
+      0.756603,
+      0.938841
+     ],
+     "brier": [
+      0.080216,
+      0.062228,
+      0.088653
+     ],
+     "ece": [
+      0.068708,
+      0.062936,
+      0.095959
+     ]
+    },
+    "M5": {
+     "auc": [
+      0.717003,
+      0.644424,
+      0.860751
+     ],
+     "brier": [
+      0.087864,
+      0.070456,
+      0.100064
+     ],
+     "ece": [
+      0.08544,
+      0.076196,
+      0.131237
+     ]
+    }
+   },
+   "synthetic-to-real": {
+    "M0": {
+     "auc": [
+      0.786491,
+      0.75235,
+      0.854442
+     ],
+     "brier": [
+      0.095226,
+      0.085742,
+      0.13256
+     ],
+     "ece": [
+      0.045728,
+      0.045543,
+      0.129964
+     ]
+    },
+    "M1": {
+     "auc": [
+      0.662888,
+      0.60611,
+      0.766807
+     ],
+     "brier": [
+      0.097649,
+      0.086367,
+      0.117787
+     ],
+     "ece": [
+      0.118811,
+      0.111347,
+      0.175607
+     ]
+    },
+    "M2": {
+     "auc": [
+      0.674301,
+      0.612592,
+      0.775686
+     ],
+     "brier": [
+      0.099177,
+      0.08619,
+      0.122286
+     ],
+     "ece": [
+      0.119536,
+      0.103151,
+      0.174776
+     ]
+    },
+    "M3": {
+     "auc": [
+      0.711918,
+      0.657878,
+      0.815739
+     ],
+     "brier": [
+      0.14689,
+      0.130241,
+      0.177149
+     ],
+     "ece": [
+      0.181945,
+      0.162546,
+      0.261115
+     ]
+    },
+    "M4": {
+     "auc": [
+      0.714441,
+      0.657855,
+      0.814397
+     ],
+     "brier": [
+      0.18181,
+      0.148507,
+      0.207675
+     ],
+     "ece": [
+      0.188401,
+      0.168603,
+      0.21865
+     ]
+    },
+    "M5": {
+     "auc": [
+      0.475505,
+      0.385412,
+      0.581638
+     ],
+     "brier": [
+      0.320082,
+      0.285866,
+      0.4615
+     ],
+     "ece": [
+      0.365139,
+      0.339797,
+      0.5123
+     ]
+    }
+   }
+  }
+ },
+ "model": "M1",
+ "parameters": {
+  "coefficients": [
+   0.0,
+   0.007422,
+   -0.591048,
+   0.827972,
+   0.280215,
+   -2.467887,
+   -1.289828,
+   -2.272197,
+   -8.651824,
+   -4.681051,
+   2.818568,
+   0.291736,
+   3.948837,
+   -4.681051,
+   -0.00518,
+   1.764831,
+   1.491665,
+   -1.290837,
+   -0.018144,
+   0.018144
+  ],
+  "intercept": -3.113314,
+  "mean": [
+   1.0,
+   0.047546,
+   0.789764,
+   0.711221,
+   2.613289,
+   0.859381,
+   0.134011,
+   2.492923,
+   0.803302,
+   0.162577,
+   0.787856,
+   0.634969,
+   0.202454,
+   0.162577,
+   0.331288,
+   0.196319,
+   0.116564,
+   0.030675,
+   0.984663,
+   0.015337
+  ],
+  "scale": [
+   1.0,
+   0.265692,
+   0.126302,
+   0.15683,
+   0.376308,
+   0.15538,
+   0.312495,
+   0.792702,
+   0.360368,
+   0.368979,
+   0.190569,
+   0.481439,
+   0.401829,
+   0.368979,
+   0.470677,
+   0.397213,
+   0.320901,
+   0.172435,
+   0.122891,
+   0.122891
+  ]
+ },
+ "target": "probability that the read value is wrong; shown as 1 - calibrated probability",
+ "trainedAt": "2026-12-04",
+ "version": 1
+}

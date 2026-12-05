@@ -87,6 +87,7 @@ export function facultyAnalytics(): UnitAnalytics {
         approved: figure(1, 1),
         awardedPeople: 1,
         perHundredMembers: 25,
+        estimatedPerHundred: null,
         verified: 1,
         byYear: [0, 1, 0],
       },
@@ -98,6 +99,7 @@ export function facultyAnalytics(): UnitAnalytics {
         approved: figure(11, 5),
         awardedPeople: 4,
         perHundredMembers: 55,
+        estimatedPerHundred: 50.2,
         verified: 7,
         byYear: [3, 3, 5],
       },
@@ -109,6 +111,7 @@ export function facultyAnalytics(): UnitAnalytics {
         approved: figure(3, 8),
         awardedPeople: 1,
         perHundredMembers: 18.75,
+        estimatedPerHundred: 21.4,
         verified: 1,
         byYear: [1, 1, 1],
       },
@@ -150,8 +153,22 @@ export function facultyAnalytics(): UnitAnalytics {
       ],
     },
     highlights: [
-      { type: 'GROWTH', unit: ref(ALGEBRA), current: 11, previous: 5 },
-      { type: 'DECLINE', unit: ref(ANALYSIS), current: 3, previous: 8 },
+      {
+        type: 'GROWTH',
+        unit: ref(ALGEBRA),
+        current: 11,
+        previous: 5,
+        pValue: 0.012,
+        posterior: null,
+      },
+      {
+        type: 'DECLINE',
+        unit: ref(ANALYSIS),
+        current: 3,
+        previous: 8,
+        pValue: 0.0004,
+        posterior: null,
+      },
     ],
   };
 }

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { DashboardPreferences } from './dashboard-preferences';
+import { DashboardPreferences, PreferencesChange } from './dashboard-preferences';
 
 /** The colour scheme and dashboard layouts the signed-in account keeps. */
 @Injectable({ providedIn: 'root' })
@@ -16,12 +16,12 @@ export class PreferencesService {
   }
 
   /**
-   * Replaces the stored preferences.
+   * Changes only the scheme or the dashboards named, so a change from a stale page keeps everything else.
    *
-   * @param preferences the scheme and every layout
-   * @return the stored preferences
+   * @param change the scheme, or the layouts to replace (null restores a dashboard's default)
+   * @return the stored preferences after the change
    */
-  save(preferences: DashboardPreferences): Observable<DashboardPreferences> {
-    return this.http.put<DashboardPreferences>(this.url, preferences);
+  change(change: PreferencesChange): Observable<DashboardPreferences> {
+    return this.http.patch<DashboardPreferences>(this.url, change);
   }
 }

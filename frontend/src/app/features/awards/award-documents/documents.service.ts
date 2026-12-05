@@ -41,6 +41,48 @@ export interface AwardDocument {
   uploadedBy: { id: number; name: string };
   /** The owner shows it to signed-in colleagues while the award is shared. */
   shownToColleagues: boolean;
+  /** Where the reading by the OCR engine stands (Feature 3.2); used by the award form from 3.2.4. */
+  processing?: DocumentProcessing;
+}
+
+/** Reading states of a document, as in the API. */
+export type DocumentProcessingStatus =
+  'PENDING' | 'PROCESSING' | 'COMPLETED' | 'MANUAL_REVIEW' | 'FAILED' | 'SKIPPED' | 'VERIFIED';
+
+/** Where the reading of a document stands. */
+export interface DocumentProcessing {
+  status: DocumentProcessingStatus;
+  processedAt: string | null;
+}
+
+/** One award field recognised on a document. */
+export interface ExtractedField {
+  value: string;
+  /** The confidence of the reading, between 0 and 1. */
+  confidence: number;
+  /** The calibrated probability that the value is right, between 0 and 1; null while the field model is off. */
+  probability?: number | null;
+  /** The probability (the confidence while the field model is off) is below the threshold in force. */
+  needsReview: boolean;
+}
+
+/** The award fields recognised on a document; a field not found is absent. */
+export interface ExtractedFields {
+  titleUk?: ExtractedField;
+  descriptionUk?: ExtractedField;
+  awardingOrganization?: ExtractedField;
+  /** An ISO date. */
+  awardDate?: ExtractedField;
+}
+
+/** The result of reading a document, without the recognised text. */
+export interface DocumentExtraction {
+  documentId: number;
+  status: DocumentProcessingStatus;
+  processedAt: string | null;
+  confidence: number | null;
+  source: 'OCR' | 'TEXT_LAYER' | null;
+  fields: ExtractedFields;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -84,6 +126,16 @@ export class DocumentsService {
    */
   download(id: number): Observable<Blob> {
     return this.http.get(`${this.base}/documents/${id}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Where the reading of a document stands, with the award fields recognised on it.
+   *
+   * @param id the document
+   * @returns the extraction
+   */
+  extraction(id: number): Observable<DocumentExtraction> {
+    return this.http.get<DocumentExtraction>(`${this.base}/documents/${id}/extraction`);
   }
 
   /**

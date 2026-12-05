@@ -49,4 +49,27 @@ public interface AwardDocuments {
      * @param award the award, locked by the caller
      */
     void hideFromColleagues(Award award);
+
+    /**
+     * Records, for each read document of an award being submitted, what the owner did with the suggested fields.
+     *
+     * @param award the award, locked by the caller
+     */
+    void recordOutcome(Award award);
+
+    /**
+     * Compares the submitted title, awarding organisation and date of a pending award with what its certificates
+     * and diplomas read, and stores the result on the award.
+     *
+     * @param award the award, locked by the caller
+     */
+    void checkDocuments(Award award);
+
+    /**
+     * Records a verified approval on the read certificates and diplomas of an award, in the caller's transaction.
+     *
+     * @param awardId    the award
+     * @param reviewerId the reviewer who approved
+     */
+    void verify(long awardId, long reviewerId);
 }

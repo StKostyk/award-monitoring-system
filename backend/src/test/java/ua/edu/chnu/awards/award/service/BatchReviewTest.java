@@ -37,6 +37,7 @@ import ua.edu.chnu.awards.award.dto.ReviewDecisionRequest.Decision;
 import ua.edu.chnu.awards.award.entity.ApprovalLevel;
 import ua.edu.chnu.awards.award.entity.AwardRequest;
 import ua.edu.chnu.awards.award.entity.AwardStatus;
+import ua.edu.chnu.awards.award.entity.DocumentCheckStatus;
 import ua.edu.chnu.awards.award.entity.RequestStatus;
 import ua.edu.chnu.awards.common.web.ApiProblemException;
 
@@ -68,6 +69,15 @@ class BatchReviewTest {
         assertThat(results.getFirst().level()).isEqualTo(ApprovalLevel.FACULTY_SECRETARY);
         verify(decisions).decide(5L, new ReviewDecisionRequest(Decision.APPROVE, 2L, null, null));
         verify(decisions).decide(3L, new ReviewDecisionRequest(Decision.APPROVE, 4L, null, null));
+    }
+
+    @Test
+    void ac5_2_aDecidedItemAnswersTheCheckTheAwardHadWhenDecided() {
+        when(decisions.decide(eq(5L), any())).thenReturn(outcome(5L));
+
+        List<BatchItemResult> results = batch.decide(body(Decision.APPROVE, null, item(5L, 2L)));
+
+        assertThat(results.getFirst().documentCheck()).isEqualTo(DocumentCheckStatus.CHECK);
     }
 
     @Test
@@ -179,6 +189,6 @@ class BatchReviewTest {
 
     private static DecisionOutcome outcome(long awardId) {
         return new DecisionOutcome(awardId, AwardStatus.APPROVED, RequestStatus.APPROVED,
-            ApprovalLevel.FACULTY_SECRETARY, 2L);
+            ApprovalLevel.FACULTY_SECRETARY, 2L, DocumentCheckStatus.CHECK);
     }
 }

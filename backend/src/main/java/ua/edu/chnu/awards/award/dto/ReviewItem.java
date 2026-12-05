@@ -1,8 +1,10 @@
 package ua.edu.chnu.awards.award.dto;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import ua.edu.chnu.awards.award.entity.ApprovalLevel;
+import ua.edu.chnu.awards.award.entity.DocumentCheckStatus;
 import ua.edu.chnu.awards.award.entity.RequestStatus;
 import ua.edu.chnu.awards.organization.dto.OrganizationRef;
 
@@ -26,6 +28,8 @@ import ua.edu.chnu.awards.organization.dto.OrganizationRef;
  * @param overdue        whether the deadline has passed
  * @param overdueNoticedAt when the next level was told about the missed deadline, null while not yet
  * @param documentCount  how many documents the award has
+ * @param documentCheck  how the award compares with its certificates; null without a certificate or diploma
+ * @param documentConfidence the lowest confidence among the compared fields; null without a reading
  * @param delegatedFrom  the person whose delegation lets the caller review it, null under an own role
  * @param canTakeOver    whether the caller may take the request over from its holder; set only on the item of one award
  * @param canEscalate    whether the caller may escalate the request; set only on the item of one award
@@ -35,7 +39,8 @@ public record ReviewItem(Long awardId, Long requestId, Long requestVersion, Stri
                          AwardRecipient recipient, UserRef owner, OrganizationRef organization, CategoryRef category,
                          ApprovalLevel level, RequestStatus status, UserRef reviewer, Instant submittedAt,
                          Instant deadline, boolean overdue, Instant overdueNoticedAt, long documentCount,
-                         UserRef delegatedFrom, Boolean canTakeOver, Boolean canEscalate) {
+                         DocumentCheckStatus documentCheck, BigDecimal documentConfidence, UserRef delegatedFrom,
+                         Boolean canTakeOver, Boolean canEscalate) {
 
     /**
      * The same item with the flags of what the caller is offered set.
@@ -47,6 +52,6 @@ public record ReviewItem(Long awardId, Long requestId, Long requestVersion, Stri
     public ReviewItem withOffers(boolean takeOver, boolean escalate) {
         return new ReviewItem(awardId, requestId, requestVersion, title, titleUk, recipient, owner, organization,
             category, level, status, reviewer, submittedAt, deadline, overdue, overdueNoticedAt, documentCount,
-            delegatedFrom, takeOver, escalate);
+            documentCheck, documentConfidence, delegatedFrom, takeOver, escalate);
     }
 }

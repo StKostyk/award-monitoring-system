@@ -24,7 +24,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ImportDuplicates {
 
-    private static final double THRESHOLD = DuplicateFinder.THRESHOLD;
+    /**
+     * The title similarity of the import screening of past awards, which keeps the rule before 3.4.6.
+     */
+    static final double THRESHOLD = 0.6;
     private static final int GRAM = 3;
     private static final Pattern NON_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final String QUERY = """

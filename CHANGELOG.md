@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Concurrency tests for the advisory locks of the threshold and duplicate-model jobs (3.4.13).
+- Certificate kind word (Грамота, Подяка, Диплом, …) recognised from the image when the text has none, used as the title (precision 0.96)
+- Possible duplicates by a three-class Fellegi-Sunter model with a weekly EM refit; a date typo no longer hides a duplicate, a yearly event is not reported, and the dialog shows the duplicate probability (3.4.6)
+- Document check threshold chosen nightly by Learn-then-Test, so at most 2 % of checked MATCHES awards hold a wrong field with probability 90 %; the batch dialog states the bound (3.4.5)
+- Model study of recognised fields (ml/study.py): six models compared with grouped validation and calibration; field-model.json and docs/ml/MODEL_REPORT.md
+- tools/ml-dataset.ps1 builds the labelled set of the recognition models from 45 synthetic templates under seven conditions, and ml/label.py labels private certificates on 127.0.0.1 only; real data stays in its private directory
+- Stored readings keep numeric reading features per field (rule, line confidence, issuer similarity, page angle and gray range) for the recognition models; no answer returns them
+- Reviewers approve awards that match their documents in one batch with the documents marked verified; awards whose check changed meanwhile are named in the result
+- Review pane compares the award with its recognised document; reviewers mark misread fields; verified approval marks documents VERIFIED
+- Review queue shows whether each award matches its recognised document, filters by it and can list the awards to check first.
+- OCR engine straightens pages skewed up to 15° and stretches faded ones before reading (OCR_PREPROCESS, on by default); skewed scans drop from 29.4 % to 1.2 % median CER.
+- Submitting an award records what happened to each field suggested from its certificate, and a corrected awarding organisation is suggested for the owner's later certificates (3.2.5).
+- Award form fills empty fields from the certificate reading, with a confidence mark per field and a check request below 70 % (3.2.4).
+- Certificate readings suggest the title, description, issuer and date with a confidence each; the document's status follows the weakest required field (3.2.3).
+- Uploaded certificates and diplomas are read by the OCR engine in the background; the processing status and reading are stored on the document (3.2.2)
+- OCR engine: Tesseract 5 (Ukrainian and English) in an isolated container on an internal network, with size, pixel, page, time and queue limits, and a synthetic benchmark (3.2.1)
 - Award form in three steps on phones (award, issue, details and documents): Next checks the step, errors lead back to their step, the single page stays on wider screens
 - Review queue: an «In rework» tab lists awards sent back for rework in the reviewer's scope, with who returned them, when, why and the days waiting (9.2.9).
 - Document thumbnails and an in-place viewer for images and PDFs (pages, zoom, download) on the award page, the review queue and shared achievements (SCRUM-195)
@@ -108,6 +124,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- OCR suggestions name the award by its kind as printed («Почесна грамота», «Сертифікат учасника») without the issuer, take the issuing unit above its parent body, and no longer turn award verbs or misread lines into titles; the field model is refitted on these readings and the shipped threshold is 0.96 (3.4.9)
+- Analytics highlights carry their test: growth and decline by an exact binomial test with Benjamini-Hochberg, lagging units by an empirical-Bayes posterior, above average by a funnel limit; the comparison ranks by the estimate and the projection shows a 90 % interval with the chosen model (5.3.4)
+- Document check and review pane use the calibrated probability that a read field is right (field model, APP_OCR_MODEL_ENABLED) (3.4.4)
+- Wrong-field model trained on the private set of real certificates (leave-one-person-out AUC 0.946, Brier 0.057), with lookup baselines in the model report; the labelling tool renders PDF pages itself.
+- OCR suggestions read misread script-font kind words (title marked at 75 %) and never take stamp text such as «Печатка» for the title; the field bench reaches 76 % (go).
 - The getting-started tour shows each role its own stops: the award path for employees, the review queue and unit analytics for reviewers, users and compliance for the administrator and the data protection officer.
 - Outgoing mail shows the sender name «Award Monitoring System» (`APP_MAIL_FROM_NAME`).
 - The first visit after sign-in starts the language, brand and sign-in requests while the page loads; Lighthouse reports first and repeat visits separately.
@@ -166,6 +187,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- The kind read from the image as «Dyplom» suggests the Ukrainian title «Диплом» (3.4.16).
+- The field mark in the document check panel names the reviewer who holds the request on a 409 request-claimed and reloads the pane (SCRUM-234).
+- The award form and the status of a new reading judge a recognised field by its calibrated probability against the threshold in force, as the review pane does (SCRUM-233).
+- The private dataset run names the files it skips for their format on the console (3.4.12).
+- Threshold calibration skips while the field model is off; award titles and issuers are stored in NFC so decomposed copies are found as duplicates; a missing issuer counts as missing in the duplicate model.
+- Review labels: documents are verified only on the final approval, only the fields the pane showed are confirmed, marks reset on a new reading, and an issuer alias needs two owners (3.4.7)
+- A refused field mark or hand-over keeps its reason on screen instead of the generic 'request no longer in the queue' notice.
+- The OCR engine answers an upload over the size limit with a 413 the client receives, instead of resetting the connection (SCRUM-223).
+- Issuer alias votes follow the recognised text, one certificate per award votes, and vote values are normalised
+- OCR engine reads an image again as one block, then as sparse text, when the automatic page layout finds no text (stamped, skewed scans)
+- Dashboard preferences are saved per field, so a theme picked on a stale page keeps another device's layout, and a failed save returns to the last saved choice with a notice (9.4.9).
+- Review queue: the in-rework count stays current after a decision, a link to an award no longer in the tab shows a notice, and the document sweep runs at 04:30 Kyiv time
 - Backup health and the restore lock survive a deploy (state on its own volume); a restore names an unreachable remote; mail failures and lockout notices log no e-mail address
 - A secretary or administrator can move a confirmed employee to another department from the user card; the role dialog notes that an extra Employee role does not move the person.
 - User and people searches find names typed with combining marks, and registration, profile and added-person names accept them (stored composed).

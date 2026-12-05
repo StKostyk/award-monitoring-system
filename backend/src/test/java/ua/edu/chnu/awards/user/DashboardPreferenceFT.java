@@ -3,7 +3,9 @@ package ua.edu.chnu.awards.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -136,10 +138,40 @@ class DashboardPreferenceFT extends AbstractFunctionalTest {
     }
 
     @Test
+    void ac1_ac2_aPatchChangesOnlyTheSchemeOrTheOneDashboardItNames() {
+        put(Map.of("colorScheme", "LIGHT", "layouts", Map.of(
+            "MY_AWARDS", Map.of("order", List.of("RANK", "KPI")),
+            "HALL_OF_FAME", Map.of("order", List.of("TOP"))))).statusCode(HttpStatus.OK.value());
+
+        patch(Map.of("colorScheme", "DARK")).statusCode(HttpStatus.OK.value())
+            .body("colorScheme", equalTo("DARK"))
+            .body("layouts.MY_AWARDS.order", contains("RANK", "KPI"))
+            .body("layouts.HALL_OF_FAME.order", contains("TOP"));
+        Map<String, Object> reset = new HashMap<>();
+        reset.put("HALL_OF_FAME", null);
+        reset.put("MY_AWARDS", Map.of("order", List.of("KPI")));
+        patch(Map.of("layouts", reset)).statusCode(HttpStatus.OK.value())
+            .body("colorScheme", equalTo("DARK"))
+            .body("layouts.MY_AWARDS.order", contains("KPI"))
+            .body("layouts.HALL_OF_FAME", nullValue());
+        patch(Map.of("colorScheme", "BLUE")).statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("parameter", equalTo("colorScheme"));
+
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where log_id > ? and user_id = ?",
+            Integer.class, lastLogId, personId)).isZero();
+    }
+
+    @Test
     void ac1_1_anAnonymousCallerIsUnauthorised() {
         RestAssured.get(PREFERENCES).then().statusCode(HttpStatus.UNAUTHORIZED.value());
         RestAssured.given().contentType(ContentType.JSON).body(Map.of("colorScheme", "DARK")).put(PREFERENCES)
             .then().statusCode(HttpStatus.UNAUTHORIZED.value());
+        RestAssured.given().contentType(ContentType.JSON).body(Map.of("colorScheme", "DARK")).patch(PREFERENCES)
+            .then().statusCode(HttpStatus.UNAUTHORIZED.value());
+    }
+
+    private ValidatableResponse patch(Map<String, Object> body) {
+        return as(token).contentType(ContentType.JSON).body(body).patch(PREFERENCES).then();
     }
 
     private void assertNothingStored() {

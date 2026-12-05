@@ -200,6 +200,20 @@ class ReviewDecisionsTest {
         service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true));
 
         assertThat(award.isVerificationBadge()).isTrue();
+        verify(documents).verify(AWARD, caller.getId());
+    }
+
+    @Test
+    void ac1_aVerifiedApprovalBelowTheFinalLevelVerifiesNothing() {
+        award.setCategory(AwardCategory.builder().level(RecognitionLevel.NATIONAL).build());
+        when(documents.countOf(AWARD)).thenReturn(1L);
+        when(startLevel.from(ApprovalLevel.DEAN, FACULTY, owner.getId())).thenReturn(ApprovalLevel.DEAN);
+
+        service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true));
+
+        assertThat(award.getStatus()).isEqualTo(AwardStatus.PENDING);
+        assertThat(award.isVerificationBadge()).isFalse();
+        verify(documents, never()).verify(AWARD, caller.getId());
     }
 
     @Test
@@ -207,6 +221,7 @@ class ReviewDecisionsTest {
         assertProblem(() -> service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true)),
             HttpStatus.UNPROCESSABLE_ENTITY, "validation-failed");
         assertThat(award.isVerificationBadge()).isFalse();
+        verify(documents, never()).verify(AWARD, caller.getId());
     }
 
     @Test

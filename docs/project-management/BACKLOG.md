@@ -61,7 +61,7 @@ Feature 2.5 (awards of people without an account) planned 2026-11-16: [feature-2
 | 2.5.6 | Normalise imported text to NFC | 2 | ✅ Done | SCRUM-160 | [#444](https://github.com/StKostyk/award-monitoring-system/issues/444) |
 
 ### Epic 3 — Document Processing (Jira epic SCRUM-34)
-Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload only in this delivery; OCR and confidence scoring (US-006, US-007) are deferred until after Epic 8. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11.
+Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCESSING-STATUS.md). Upload first (Features 3.0, 3.1); OCR and confidence scoring (US-006, US-007) were deferred until after Epic 8 and delivered in Features 3.2 to 3.4. Feature 3.1 PRD approved 2026-10-02: [feature-3.1-document-upload-storage.md](../features/epic-03/feature-3.1-document-upload-storage.md). Feature 3.1 validated 2026-10-05 and its fixes merged (3.1.5); documentation synced with the code on 2026-10-05; the epic closes after the manual run of 2026-10-11. OCR returned 2026-11-30: Feature 3.2 PRD approved (23 points, sprints 12 and 13, Tesseract in its own container): [feature-3.2-ocr-parsing.md](../features/epic-03/feature-3.2-ocr-parsing.md). Feature 3.2 done 2026-11-30, passed with notes (AC-3.5 field share 64 % against 70 %, carried into 3.3). Feature 3.3 PRD approved 2026-11-30 (25 points, sprints 12 and 13): [feature-3.3-confidence-review.md](../features/epic-03/feature-3.3-confidence-review.md). Feature 3.3 done 2026-12-03, passed with notes (21 points with the fix SCRUM-224; 3.3.6 moved to 3.4.5; field share 76 %). Feature 3.4 done 2026-12-05, passed with notes (58 points with the fixes 3.4.11 and 3.4.12): [feature-3.4-recognition-decision-models.md](../features/epic-03/feature-3.4-recognition-decision-models.md). Documentation synced with the code on 2026-12-05.
 
 | ID | Story | Points | Status | Jira | Issue |
 |----|-------|--------|--------|------|-------|
@@ -74,6 +74,36 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.1.4 | CI fixes after SCRUM-37 | 1 | ✅ Done (Sprint 4) | SCRUM-44 | [#133](https://github.com/StKostyk/award-monitoring-system/issues/133) |
 | 3.1.5 | Fixes and refactor sweep from the Feature 3.1 validation | 3 | ✅ Done (Sprint 4) | SCRUM-45 | [#135](https://github.com/StKostyk/award-monitoring-system/issues/135) |
 | 3.1.6 | CI fixes: nginx proxy snippet and Kyiv dates | 1 | ✅ Done (Sprint 4) | SCRUM-46 | [#140](https://github.com/StKostyk/award-monitoring-system/issues/140) |
+| 3.2.1 | OCR engine container and the synthetic benchmark | 5 | ✅ Done | SCRUM-205 | [#571](https://github.com/StKostyk/award-monitoring-system/issues/571) |
+| 3.2.2 | Document processing after upload | 5 | ✅ Done | SCRUM-206 | [#572](https://github.com/StKostyk/award-monitoring-system/issues/572) |
+| 3.2.3 | Field extraction with confidence | 5 | ✅ Done | SCRUM-207 | [#573](https://github.com/StKostyk/award-monitoring-system/issues/573) |
+| 3.2.4 | Suggestions in the award form | 5 | ✅ Done | SCRUM-208 | [#574](https://github.com/StKostyk/award-monitoring-system/issues/574) |
+| 3.2.5 | Corrections and learned issuer aliases | 3 | ✅ Done | SCRUM-209 | [#575](https://github.com/StKostyk/award-monitoring-system/issues/575) |
+| 3.2.6 | Stamped skewed scans read as empty text | 2 | ✅ Done | SCRUM-210 | [#584](https://github.com/StKostyk/award-monitoring-system/issues/584) |
+| 3.2.7 | Issuer alias votes keyed on the recognised text | 2 | ✅ Done | SCRUM-211 | [#587](https://github.com/StKostyk/award-monitoring-system/issues/587) |
+| 3.2.8 | OCR engine drains an oversized body before refusing it | 1 | ✅ Done | SCRUM-223 | [#612](https://github.com/StKostyk/award-monitoring-system/issues/612) |
+| 3.3.1 | Deskew and contrast in the OCR engine | 5 | ✅ Done | SCRUM-212 | [#591](https://github.com/StKostyk/award-monitoring-system/issues/591) |
+| 3.3.2 | Script-font titles and stamp words in the extraction | 3 | ✅ Done | SCRUM-213 | [#592](https://github.com/StKostyk/award-monitoring-system/issues/592) |
+| 3.3.3 | Document check of submitted awards in the queue | 5 | ✅ Done | SCRUM-214 | [#593](https://github.com/StKostyk/award-monitoring-system/issues/593) |
+| 3.3.4 | Document check in the review pane with reviewer marks | 5 | ✅ Done | SCRUM-215 | [#594](https://github.com/StKostyk/award-monitoring-system/issues/594) |
+| 3.3.5 | Bulk approval of awards that match their documents | 2 | ✅ Done | SCRUM-216 | [#595](https://github.com/StKostyk/award-monitoring-system/issues/595) |
+| 3.3.6 | Stale field mark shows why it was refused | 1 | ✅ Done | SCRUM-224 | [#615](https://github.com/StKostyk/award-monitoring-system/issues/615) |
+| 3.4.5 | Document check threshold with an error guarantee | 5 | ✅ Done | SCRUM-217 | [#596](https://github.com/StKostyk/award-monitoring-system/issues/596) |
+| 3.4.1 | Reading features in the engine answer and the stored reading | 5 | ✅ Done | SCRUM-218 | [#601](https://github.com/StKostyk/award-monitoring-system/issues/601) |
+| 3.4.2 | Labelled set: synthetic generator at scale and the labelling tool | 5 | ✅ Done | SCRUM-219 | [#602](https://github.com/StKostyk/award-monitoring-system/issues/602) |
+| 3.4.3 | Model study: wrong-field prediction and calibration | 5 | ✅ Done | SCRUM-220 | [#603](https://github.com/StKostyk/award-monitoring-system/issues/603) |
+| 3.4.4 | Calibrated field probability in the document check | 5 | ✅ Done | SCRUM-221 | [#604](https://github.com/StKostyk/award-monitoring-system/issues/604) |
+| 3.4.6 | Probabilistic duplicate detection | 5 | ✅ Done | SCRUM-222 | [#605](https://github.com/StKostyk/award-monitoring-system/issues/605) |
+| 3.4.7 | Review labels: final approval, shown fields, marks reset, alias votes | 3 | ✅ Done | SCRUM-225 | [#623](https://github.com/StKostyk/award-monitoring-system/issues/623) |
+| 3.4.8 | Real-set field model and report | 3 | ✅ Done | SCRUM-226 | [#625](https://github.com/StKostyk/award-monitoring-system/issues/625) |
+| 3.4.9 | Extractor fixes and field model retrain | 5 | ✅ Done | SCRUM-228 | [#631](https://github.com/StKostyk/award-monitoring-system/issues/631) |
+| 3.4.10 | Kind word recognition from the image | 8 | ✅ Done | SCRUM-229 | [#634](https://github.com/StKostyk/award-monitoring-system/issues/634) |
+| 3.4.11 | Validation fixes: threshold with the model off, NFC duplicates, missing issuer | 3 | ✅ Done | SCRUM-230 | [#637](https://github.com/StKostyk/award-monitoring-system/issues/637) |
+| 3.4.12 | Name the skipped files in the dataset run | 1 | ✅ Done | SCRUM-231 | [#639](https://github.com/StKostyk/award-monitoring-system/issues/639) |
+| 3.4.13 | Concurrency tests for the model job locks | 1 | ✅ Done | SCRUM-232 | [#643](https://github.com/StKostyk/award-monitoring-system/issues/643) |
+| 3.4.14 | Judge read fields by the calibrated probability against the threshold in force | 2 | ✅ Done | SCRUM-233 | [#648](https://github.com/StKostyk/award-monitoring-system/issues/648) |
+| 3.4.15 | Field flag honours 409 request-claimed in the document check panel | 1 | ✅ Done | SCRUM-234 | [#650](https://github.com/StKostyk/award-monitoring-system/issues/650) |
+| 3.4.16 | Kind class dyplom suggests the Ukrainian title «Диплом», not the Latin «Dyplom» | 1 | 👀 In review | SCRUM-235 | [#652](https://github.com/StKostyk/award-monitoring-system/issues/652) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
@@ -157,6 +187,7 @@ Tracker: [EPIC-05-ANALYTICS-REPORTING-STATUS.md](../epics/EPIC-05-ANALYTICS-REPO
 | 5.3.2 | Executive dashboard | 5 | ✅ Done | SCRUM-105 | [#292](https://github.com/StKostyk/award-monitoring-system/issues/292) |
 | 5.3.3 | Presentation-ready board report | 3 | ✅ Done | SCRUM-106 | [#293](https://github.com/StKostyk/award-monitoring-system/issues/293) |
 | 5.3.4 | Analytics pages show translation keys after the language switch | 2 | ✅ Done | SCRUM-112 | [#319](https://github.com/StKostyk/award-monitoring-system/issues/319) |
+| 5.3.4 | Statistical highlights and forecast interval | 8 | ✅ Done | SCRUM-227 | [#630](https://github.com/StKostyk/award-monitoring-system/issues/630) |
 | 5.4.1 | Full-text award search on PostgreSQL | 5 | ✅ Done | SCRUM-107 | [#294](https://github.com/StKostyk/award-monitoring-system/issues/294) |
 | 5.4.2 | Search words and names in every typed form | 3 | ✅ Done | SCRUM-113 | [#325](https://github.com/StKostyk/award-monitoring-system/issues/325) |
 
@@ -179,7 +210,7 @@ Tracker: [EPIC-08-MOBILE-ACCESSIBILITY-STATUS.md](../epics/EPIC-08-MOBILE-ACCESS
 | 8.2.4 | Show a not-found page for unknown paths | 1 | ✅ Done | SCRUM-125 | [#361](https://github.com/StKostyk/award-monitoring-system/issues/361) |
 
 ### Epic 9 — Production Hardening (Jira epic SCRUM-128)
-Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HARDENING-STATUS.md). Kickoff 2026-10-29; token values hashed at rest, rate limits by account and address, Lighthouse 90 on the signed-in pages, nightly backups with a restore drill, a CI deploy job and the demo server on AWS EC2 (mid-November). Backend-for-frontend with an HttpOnly cookie as a stretch; Spring Session on Redis and ShedLock out (one backend instance). Feature 9.1 PRD approved 2026-10-29: [feature-9.1-security-hardening.md](../features/epic-09/feature-9.1-security-hardening.md). Feature 9.2 PRD approved 2026-11-10: [feature-9.2-demo-deployment.md](../features/epic-09/feature-9.2-demo-deployment.md). Feature 9.3 PRD approved 2026-11-14, Done 2026-11-16 (41 points with five fixes): [feature-9.3-new-look.md](../features/epic-09/feature-9.3-new-look.md). Feature 9.4 PRD approved 2026-11-17 (23 points): [feature-9.4-dashboards.md](../features/epic-09/feature-9.4-dashboards.md). Feature 9.5 PRD approved 2026-11-20, Done 2026-11-22 (36 points with three fixes): [feature-9.5-page-layouts.md](../features/epic-09/feature-9.5-page-layouts.md). Feature 9.6 PRD approved 2026-11-23, Done 2026-11-26 (29 points; step 25 of the manual run accepted on a unit spec): [feature-9.6-widget-redesign.md](../features/epic-09/feature-9.6-widget-redesign.md). Feature 9.7 PRD approved 2026-11-24, Done 2026-11-25 (42 points with fix 9.7.13): [feature-9.7-preship-polish.md](../features/epic-09/feature-9.7-preship-polish.md).
+Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HARDENING-STATUS.md). Kickoff 2026-10-29; token values hashed at rest, rate limits by account and address, Lighthouse 90 on the signed-in pages, nightly backups with a restore drill, a CI deploy job and the demo server on AWS EC2 (mid-November). Backend-for-frontend with an HttpOnly cookie as a stretch; Spring Session on Redis and ShedLock out (one backend instance). Feature 9.1 PRD approved 2026-10-29: [feature-9.1-security-hardening.md](../features/epic-09/feature-9.1-security-hardening.md). Feature 9.2 PRD approved 2026-11-10: [feature-9.2-demo-deployment.md](../features/epic-09/feature-9.2-demo-deployment.md). Feature 9.3 PRD approved 2026-11-14, Done 2026-11-16 (41 points with five fixes): [feature-9.3-new-look.md](../features/epic-09/feature-9.3-new-look.md). Feature 9.4 PRD approved 2026-11-17 (23 points), Done 2026-11-29 (30 points with fixes 9.4.6 to 9.4.9): [feature-9.4-dashboards.md](../features/epic-09/feature-9.4-dashboards.md). Feature 9.5 PRD approved 2026-11-20, Done 2026-11-22 (36 points with three fixes): [feature-9.5-page-layouts.md](../features/epic-09/feature-9.5-page-layouts.md). Feature 9.6 PRD approved 2026-11-23, Done 2026-11-26 (29 points; step 25 of the manual run accepted on a unit spec): [feature-9.6-widget-redesign.md](../features/epic-09/feature-9.6-widget-redesign.md). Feature 9.7 PRD approved 2026-11-24, Done 2026-11-25 (42 points with fix 9.7.13): [feature-9.7-preship-polish.md](../features/epic-09/feature-9.7-preship-polish.md).
 
 | ID | Story | Points | Sprint | Jira | Issue |
 |----|-------|--------|--------|------|-------|
@@ -199,6 +230,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.10 | Reliable uptime check for the demo server | 2 | ✅ Done | SCRUM-199 | [#548](https://github.com/StKostyk/award-monitoring-system/issues/548) |
 | 9.2.11 | Sender display name in outgoing mail | 1 | ✅ Done | SCRUM-200 | [#553](https://github.com/StKostyk/award-monitoring-system/issues/553) |
 | 9.2.12 | Award form in steps on phones | 5 | ✅ Done | SCRUM-136 | [#381](https://github.com/StKostyk/award-monitoring-system/issues/381) |
+| 9.2.13 | Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 2 | ✅ Done | SCRUM-203 | [#563](https://github.com/StKostyk/award-monitoring-system/issues/563) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |
@@ -220,6 +252,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.4.6 | Role-aware navigation, personal tabs and dashboard facts | 3 | ✅ Done | SCRUM-161 | [#450](https://github.com/StKostyk/award-monitoring-system/issues/450) |
 | 9.4.7 | KPI card names the compared months | 1 | ✅ Done | SCRUM-162 | [#453](https://github.com/StKostyk/award-monitoring-system/issues/453) |
 | 9.4.8 | Logo opens the home of a signed-in person | 1 | ✅ Done | SCRUM-170 | [#471](https://github.com/StKostyk/award-monitoring-system/issues/471) |
+| 9.4.9 | Preferences saved per field and rolled back on failure | 2 | ✅ Done | SCRUM-204 | [#567](https://github.com/StKostyk/award-monitoring-system/issues/567) |
 | 9.5.1 | Page kit and shell fixes | 3 | ✅ Done | SCRUM-163 | [#456](https://github.com/StKostyk/award-monitoring-system/issues/456) |
 | 9.5.2 | My dashboard in the split layout | 5 | ✅ Done | SCRUM-164 | [#457](https://github.com/StKostyk/award-monitoring-system/issues/457) |
 | 9.5.3 | Achievements as a story feed | 3 | ✅ Done | SCRUM-165 | [#458](https://github.com/StKostyk/award-monitoring-system/issues/458) |
@@ -255,8 +288,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 ### Later epics
 | ID | Story | Points | Epic |
 |----|-------|--------|------|
-| US-006 | AI-Powered Document Parsing (deferred) | 21 | Documents |
-| US-007 | Confidence Score Display (deferred) | 8 | Documents |
+| - | None: US-006 and US-007 were delivered by Features 3.2 to 3.4 (2026-12-05) | - | - |
 
 ---
 

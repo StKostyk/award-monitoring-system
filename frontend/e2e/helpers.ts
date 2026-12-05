@@ -175,8 +175,12 @@ export function signedInShell(page: Page): Locator {
 
 /** Closes the drawer opened on a phone, from inside it as a keyboard user would. */
 export async function closeDrawer(page: Page): Promise<void> {
-  await page.getByTestId('side-nav').press('Escape');
+  const drawer = page.getByTestId('side-nav');
+  const moving = () => drawer.evaluate((element) => element.getAnimations().length);
+  await expect.poll(moving).toBe(0);
+  await drawer.press('Escape');
   await expect(page.locator('.mat-drawer-backdrop.mat-drawer-shown')).toHaveCount(0);
+  await expect.poll(moving).toBe(0);
 }
 
 /**
@@ -325,14 +329,25 @@ export function expireOpenRequests(condition: string): void {
 
 /**
  * Answers the page's preference requests in the browser, starting from the system scheme and no layouts and keeping
- * the last save for the next read, so that a test on a shared seed account can switch the scheme without storing it
+ * each change for the next read, so that a test on a shared seed account can switch the scheme without storing it
  * for the other tests.
  */
 export async function keepPreferencesLocal(page: Page): Promise<void> {
-  let stored: unknown = { colorScheme: 'SYSTEM', layouts: {} };
+  const stored = { colorScheme: 'SYSTEM', layouts: {} as Record<string, unknown> };
   await page.route('**/users/me/dashboard-preferences', (route) => {
-    if (route.request().method() === 'PUT') {
-      stored = route.request().postDataJSON();
+    if (route.request().method() === 'PATCH') {
+      const change = route.request().postDataJSON() as {
+        colorScheme?: string;
+        layouts?: Record<string, unknown>;
+      };
+      stored.colorScheme = change.colorScheme ?? stored.colorScheme;
+      for (const [dashboard, layout] of Object.entries(change.layouts ?? {})) {
+        if (layout === null) {
+          delete stored.layouts[dashboard];
+        } else {
+          stored.layouts[dashboard] = layout;
+        }
+      }
     }
     return route.fulfill({ json: stored });
   });
@@ -359,6 +374,30 @@ export function sql(statement: string): string {
     ],
     { encoding: 'utf-8' },
   ).trim();
+}
+
+/**
+ * Runs one `insert`, `update` or `delete … returning …` statement like {@link sql} and answers the returned rows
+ * only, without the command tag (`INSERT 0 1`) that psql prints after them.
+ */
+export function sqlReturning(statement: string): string[] {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'award-postgres',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'award_monitoring',
+      '-qtAc',
+      statement,
+    ],
+    { encoding: 'utf-8' },
+  ).trim();
+  return output === '' ? [] : output.split('\n');
 }
 
 /** How many award form copies this browser keeps. */

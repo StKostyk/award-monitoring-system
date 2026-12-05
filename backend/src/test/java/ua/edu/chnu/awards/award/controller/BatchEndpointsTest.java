@@ -44,7 +44,7 @@ class BatchEndpointsTest extends AbstractAwardEndpointsTest {
     void ac4_1_aBatchAnswersOneResultPerItemInOrder() throws Exception {
         when(batch.decide(any())).thenReturn(List.of(
             BatchItemResult.done(new DecisionOutcome(5L, AwardStatus.APPROVED, RequestStatus.APPROVED,
-                ApprovalLevel.FACULTY_SECRETARY, 4L)),
+                ApprovalLevel.FACULTY_SECRETARY, 4L, null)),
             BatchItemResult.failed(6L, "request-claimed", "Claimed by another reviewer")));
 
         mockMvc.perform(post(DECISIONS).with(secretary()).contentType(MediaType.APPLICATION_JSON).content(BODY))

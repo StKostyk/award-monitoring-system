@@ -319,7 +319,7 @@ Our solution provides a **transparent, automated platform** with unique differen
 ### 6.2 External Service Integrations
 
 #### **Cloud AI Services**
-- **Document Processing**: Azure Cognitive Services or Google Cloud AI for OCR
+- **Document Processing**: Tesseract 5 OCR self-hosted in an isolated container (ADR-025); cloud OCR services were rejected to keep certificates on the university's server
 - **Natural Language Processing**: AI-powered text analysis and categorization
 - **Machine Learning**: Predictive analytics and pattern recognition
 - **Integration Approach**: RESTful API integration with fallback mechanisms

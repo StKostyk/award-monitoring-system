@@ -121,6 +121,9 @@ package "award" <<Rectangle>> {
         -status: AwardStatus
         -verificationBadge: boolean
         -visibility: AwardVisibility
+        -source: AwardSource
+        -documentCheck: DocumentCheckStatus
+        -documentConfidence: BigDecimal
         -impactScore: Integer
         -externalUrl: String
         -createdAt: Instant
@@ -278,6 +281,23 @@ package "document" <<Rectangle>> {
         -shownToColleagues: boolean
         -uploadedAt: Instant
         -uploadedBy: User
+        -processingStatus: DocumentProcessingStatus
+        -processedAt: Instant
+        -confidenceScore: BigDecimal
+        -parsedMetadata: Map<String, Object>
+        +verify(): void
+        +startReading(metadata): void
+        +finishReading(status, confidence, metadata): void
+    }
+
+    enum DocumentProcessingStatus {
+        PENDING
+        PROCESSING
+        COMPLETED
+        MANUAL_REVIEW
+        FAILED
+        SKIPPED
+        VERIFIED
     }
 
     enum DocumentFormat {
@@ -296,8 +316,12 @@ package "document" <<Rectangle>> {
 
     note bottom of Document
         Лише метадані; файл — це об'єкт у MinIO
-        (awards/<award>/<UUID>). Ще не відображено:
-        request_id (епік 4), стовпці парсингу (OCR, відкладено).
+        (awards/<award>/<UUID>). Ще не відображено: request_id.
+        Читання OCR (епік 3) — у parsedMetadata; позначки рецензентів
+        (ocr_field_reviews), голоси за псевдоніми (ocr_alias_votes),
+        пороги й підгонки моделі дублікатів пишуться через JDBC
+        і сутностей JPA не мають. Award.documentCheckModel
+        (V061) так само записується лише через JDBC.
     end note
 }
 

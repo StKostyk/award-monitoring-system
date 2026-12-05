@@ -30,7 +30,7 @@ class AwardWarningsTest {
     private final AwardWarnings warnings = new AwardWarnings(new AwardDateRules(Clock.fixed(
         Instant.parse("2026-09-28T09:00:00Z"), ZoneId.of("Europe/Kyiv"))), duplicates);
     private final DuplicateMatch match = new DuplicateMatch(9L, null, "Грамота МОН", KYIV_TODAY.minusYears(1),
-        AwardStatus.PENDING);
+        AwardStatus.PENDING, 0.97);
 
     @Test
     void ac2_3_aRecentDraftCarriesTheRecentDateWarning() {

@@ -191,7 +191,7 @@ class AwardEndpointsTest extends AbstractAwardEndpointsTest {
         when(submission.submit(5L, new SubmitRequest(3L, false))).thenThrow(new ApiProblemException(
             HttpStatus.CONFLICT, "award-possible-duplicate", "Looks like an award already entered",
             Map.of("matches", List.of(new DuplicateMatch(9L, null, "Грамота МОН", LocalDate.of(2025, 5, 1),
-                AwardStatus.PENDING)))));
+                AwardStatus.PENDING, 0.97)))));
 
         mockMvc.perform(post(AWARD + "/submit").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":3,\"acknowledgeDuplicate\":false}").with(employee()))

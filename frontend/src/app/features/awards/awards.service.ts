@@ -164,13 +164,15 @@ export interface AwardStatusView {
   decisions: ReviewDecision[];
 }
 
-/** An own award that looks like the one being entered. */
+/** An award of the same owner or unit that may be the one being entered. */
 export interface DuplicateMatch {
   id: number;
   title: string | null;
   titleUk: string | null;
   awardDate: string;
   status: AwardStatus;
+  /** Probability that both are the same award (0-1). */
+  matchProbability: number;
 }
 
 export interface AwardWarning {

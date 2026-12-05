@@ -1147,6 +1147,115 @@
             },
             "description": "Own draft only; the object is removed after the commit."
           }
+        },
+        {
+          "name": "Document reading",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}/extraction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}",
+                "extraction"
+              ]
+            },
+            "description": "The OCR reading of a certificate or diploma: status, fields with calibrated probabilities, kind word (3.2.4, 3.4.4); readers of the award (award:read:own)."
+          }
+        },
+        {
+          "name": "Award document check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/awards/{{awardId}}/document-check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "awards",
+                "{{awardId}}",
+                "document-check"
+              ]
+            },
+            "description": "Per-field comparison of the award with its read certificates and diplomas, overall MATCHES, CHECK or PENDING (3.3.3); readers of the award (award:read:own)."
+          }
+        },
+        {
+          "name": "Mark misread fields",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documents/{{documentId}}/field-flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documents",
+                "{{documentId}}",
+                "field-flags"
+              ]
+            },
+            "description": "Replaces the reviewer's marks on fields read wrong (3.3.4); only a reviewer who may decide the open request (403, 409 request-closed or request-claimed).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": [\n    \"awardingOrganization\"\n  ]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "OCR",
+      "description": "Epic 3: the document check threshold of the field model (3.4.5).",
+      "item": [
+        {
+          "name": "Threshold in force",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ocr/thresholds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ocr",
+                "thresholds"
+              ]
+            },
+            "description": "The threshold in force, its source (MARKS or SHIPPED) and every tested value with its p-value (system:configure)."
+          }
+        },
+        {
+          "name": "Batch error bound",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ocr/thresholds/bound",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ocr",
+                "thresholds",
+                "bound"
+              ]
+            },
+            "description": "The bound shown in the batch approval dialog for awards that match their documents (award:approve:level1)."
+          }
         }
       ]
     },
@@ -1248,7 +1357,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/reviews?assigned=me&level=DEAN&organizationId=&noticed=true&overdue=true&page=0&size=20",
+              "raw": "{{baseUrl}}/reviews?assigned=me&level=DEAN&organizationId=&noticed=true&overdue=true&check=CHECK&order=check&page=0&size=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1279,6 +1388,16 @@
                 {
                   "key": "overdue",
                   "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "check",
+                  "value": "CHECK",
+                  "disabled": true
+                },
+                {
+                  "key": "order",
+                  "value": "check",
                   "disabled": true
                 },
                 {

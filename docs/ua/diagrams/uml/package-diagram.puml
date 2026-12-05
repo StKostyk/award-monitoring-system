@@ -156,6 +156,9 @@ package "ua.edu.chnu.awards" {
     package "document" <<domain>> {
         package "controller" as document_controller {
             class DocumentController
+            class DocumentCheckController
+            class DocumentSharingController
+            class OcrThresholdController
         }
         package "service" as document_service {
             class DocumentService
@@ -167,6 +170,20 @@ package "ua.edu.chnu.awards" {
             class StoredObjectCleanup
             class DocumentSweeper
             class DocumentsOfAwards
+            interface OcrEngine
+            class HttpOcrEngine
+            class DocumentProcessing
+            class ReadingRecorder
+            class FieldExtractor
+            class IssuerAliases
+            class CorrectionRecorder
+            class DocumentCheck
+            class FieldFlagging
+            class DocumentVerification
+            class FieldModel
+            class RiskThresholdJob
+            class RiskThresholds
+            class DocumentErasure
         }
         package "config" as document_config {
             class StorageConfig
@@ -312,8 +329,10 @@ note bottom of award
     Слухачі notification працюють після коміту на
     реєстрі публікацій подій (common.event, доповнення до ADR-006).
     common — відкритий модуль для всіх; config не використовує жоден.
-    Заплановані домени: parsing (OCR, відкладено), analytics (епік 5),
-    compliance (епік 6).
+    Читання (OCR, епік 3) розміщено в document: порт OcrEngine,
+    адаптер HttpOcrEngine до контейнера ocr (ADR-025), а також
+    модель полів і поріг, що обчислюються в Java (ADR-026).
+    analytics (епік 5) не показано; ADR-022 перелічує всі модулі.
 end note
 
 @enduml

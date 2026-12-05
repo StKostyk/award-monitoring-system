@@ -1,6 +1,10 @@
 package ua.edu.chnu.awards.document.entity;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +19,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import ua.edu.chnu.awards.award.entity.Award;
 import ua.edu.chnu.awards.user.entity.User;
@@ -31,11 +37,12 @@ import lombok.ToString;
  */
 @Entity
 @Table(name = "documents")
+@SuppressWarnings("PMD.TooManyFields")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
-@ToString(exclude = {"award", "uploadedBy"})
+@ToString(exclude = {"award", "uploadedBy", "parsedMetadata"})
 public class Document {
 
     @Id
@@ -87,6 +94,22 @@ public class Document {
     @JoinColumn(name = "uploaded_by", nullable = false, updatable = false)
     private User uploadedBy;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "processing_status", nullable = false, length = 20)
+    @Builder.Default
+    private DocumentProcessingStatus processingStatus = DocumentProcessingStatus.SKIPPED;
+
+    @Column(name = "processed_at")
+    private Instant processedAt;
+
+    @Column(name = "confidence_score", precision = 5, scale = 4)
+    private BigDecimal confidenceScore;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "parsed_metadata")
+    @Getter(AccessLevel.NONE)
+    private Map<String, Object> parsedMetadata;
+
     /**
      * Records the owner's choice to show the document to colleagues.
      *
@@ -94,6 +117,69 @@ public class Document {
      */
     public void showToColleagues(boolean shown) {
         shownToColleagues = shown;
+    }
+
+    /**
+     * Records that a reviewer checked the read document against its award and approved it as verified.
+     *
+     * @return true when the status changed: only a reading that completed or needs review becomes verified
+     */
+    public boolean verify() {
+        if (processingStatus != DocumentProcessingStatus.COMPLETED
+            && processingStatus != DocumentProcessingStatus.MANUAL_REVIEW) {
+            return false;
+        }
+        processingStatus = DocumentProcessingStatus.VERIFIED;
+        return true;
+    }
+
+    /**
+     * The metadata of the reading: engine, source, attempts, pages, time, recognised text and fields.
+     *
+     * @return a read-only view, empty before the first attempt
+     */
+    public Map<String, Object> getParsedMetadata() {
+        return parsedMetadata == null ? Map.of() : Collections.unmodifiableMap(parsedMetadata);
+    }
+
+    /**
+     * Starts a reading attempt.
+     *
+     * @param metadata the metadata with the attempt count
+     */
+    public void startReading(Map<String, Object> metadata) {
+        processingStatus = DocumentProcessingStatus.PROCESSING;
+        parsedMetadata = new LinkedHashMap<>(metadata);
+    }
+
+    /**
+     * Stores the outcome of a reading.
+     *
+     * @param status     {@link DocumentProcessingStatus#COMPLETED}, {@link DocumentProcessingStatus#MANUAL_REVIEW}
+     *                   or {@link DocumentProcessingStatus#FAILED}
+     * @param confidence the confidence, null for a failure
+     * @param metadata   what the engine returned
+     * @param at         when the reading finished
+     */
+    public void finishReading(DocumentProcessingStatus status, BigDecimal confidence, Map<String, Object> metadata,
+                              Instant at) {
+        processingStatus = status;
+        confidenceScore = confidence;
+        parsedMetadata = new LinkedHashMap<>(metadata);
+        processedAt = at;
+    }
+
+    /**
+     * Adds one entry to the metadata of the reading, keeping the rest.
+     *
+     * @param key   the key
+     * @param value the value
+     */
+    public void addToMetadata(String key, Object value) {
+        Map<String, Object> metadata = parsedMetadata == null ? new LinkedHashMap<>()
+            : new LinkedHashMap<>(parsedMetadata);
+        metadata.put(key, value);
+        parsedMetadata = metadata;
     }
 
     /**

@@ -70,9 +70,9 @@ class BoardPdfWriterTest {
             String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
 
             assertThat(text).contains("Approved awards 120 100 +20 (+20.0 %)",
-                "Projected for 2027: about 31 awards, based on 2022–2025.", "Faculty 8 110.0",
+                "Projected for 2027: about 31 awards (90 % interval 22–40), based on 2022–2025.", "Faculty 8 110.0",
                 "Privacy notice 1.2 acknowledged 180 of 220", "Some award reviews are overdue.",
-                "under half of the university's average per member");
+                "rate below three quarters of the university's average with probability 0.93");
         }
     }
 

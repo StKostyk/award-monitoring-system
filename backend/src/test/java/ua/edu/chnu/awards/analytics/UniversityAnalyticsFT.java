@@ -174,6 +174,10 @@ class UniversityAnalyticsFT extends AbstractFunctionalTest {
             .body("trends.sources", allOf(hasKey("rising"), hasKey("falling")))
             .body("projection.status", equalTo("PROJECTED")).body("projection.year", equalTo(CURRENT_YEAR))
             .body("projection.basis.to", equalTo(CURRENT_YEAR - 1))
+            .body("projection.model", oneOf("MEAN", "DRIFT", "LINEAR"))
+            .body("projection.lower", notNullValue()).body("projection.upper", notNullValue())
+            .body("units.findAll { !it.facultyLevel && it.members > 0 }.estimatedPerHundred",
+                everyItem(notNullValue()))
             .body("highlights.unit.type", everyItem(oneOf("FACULTY", "COLLEGE")))
             .body("$", not(hasKey("topPerformers")))
             .extract().asString();

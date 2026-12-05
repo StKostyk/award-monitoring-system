@@ -68,21 +68,64 @@ async function selectInQueue(page: Page, title: string, department = DEPARTMENT)
   await filtered;
   await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
   const open = page.getByTestId('queue-open');
+  const shown = async () => (await open.textContent())?.trim() ?? '';
   const next = page.locator('.mat-mdc-paginator-navigation-next');
   for (;;) {
     await expect(open).toBeVisible();
     const count = await page.getByTestId('review-item').count();
-    for (let step = 0; step < count && (await open.textContent())?.trim() !== title; step++) {
+    for (let step = 0; step < count && (await shown()) !== title; step++) {
+      const before = await shown();
       await page.locator('main h1').click();
       await page.keyboard.press('j');
+      const moved = await expect
+        .poll(shown, { timeout: 2000 })
+        .not.toBe(before)
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!moved) {
+        break;
+      }
     }
-    if ((await open.textContent())?.trim() === title || !(await next.isEnabled())) {
+    if ((await shown()) === title || !(await next.isEnabled())) {
       break;
     }
     await next.click();
     await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
   }
   await expect(open).toHaveText(title);
+}
+
+/**
+ * A recognised certificate of the award whose reading names the owner Петренко and reads the award's date.
+ * The fields carry no stored features, so the field model scores them through its confidence fallback map
+ * and a refit of the model does not move them below the check threshold.
+ */
+function certificate(awardId: string, title: string, issuer: string): string {
+  const date = sql(`select award_date from awards where award_id = ${awardId}`);
+  const reading = JSON.stringify({
+    text: `Нагороджується Петренко ${title}`,
+    fields: {
+      titleUk: { value: title, confidence: 0.97 },
+      awardingOrganization: { value: issuer, confidence: 0.98 },
+      awardDate: { value: date, confidence: 0.99 },
+    },
+  });
+  sql(
+    `insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key, uploaded_by,
+       document_type, processing_status, confidence_score, parsed_metadata)
+     select award_id, 'cert.pdf', 'PDF', 1024, 'awards', 'e2e/check/' || award_id, user_id, 'CERTIFICATE',
+       'COMPLETED', 0.93, cast('${reading}' as jsonb) from awards where award_id = ${awardId}`,
+  );
+  return sql(`select max(document_id) from documents where award_id = ${awardId}`);
+}
+
+/** The marks of a document as `field:flag` pairs. */
+function flags(documentId: string): string {
+  return sql(
+    `select string_agg(field || ':' || flagged, ',' order by field) from ocr_field_reviews where document_id = ${documentId}`,
+  );
 }
 
 async function approveWithKeyboard(page: Page): Promise<void> {
@@ -182,6 +225,160 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
         `select count(*) from award_requests where award_id = ${id} and current_reviewer_id is not null`,
       ),
     ).toBe('0');
+    await page.context().close();
+  });
+
+  test('ac3_5 the queue shows the document check, filters and orders by it and keeps both in the url', async ({
+    browser,
+  }) => {
+    const token = uniqueToken();
+    const matches = await submittedBy(browser, owner, `Збіг з документом ${token}`);
+    const check = await submittedBy(browser, owner, `Поля до перевірки ${token}`);
+    sql(
+      `update awards set document_check = 'MATCHES', document_confidence = 0.95 where award_id = ${matches}`,
+    );
+    sql(
+      `update awards set document_check = 'CHECK', document_confidence = 0.4 where award_id = ${check}`,
+    );
+    const page = await signedInAs(browser, reviewer, FRESH_PASSWORD);
+
+    await page.goto('/reviews?check=CHECK&order=check');
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+    const rows = page.getByTestId('review-item');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().getByTestId('review-title')).toContainText(token);
+    await expect(rows.first().getByTestId('review-check')).toHaveText('Перевірте поля');
+    await expect(page.getByTestId('review-order-check')).toHaveClass(/mat-button-toggle-checked/);
+
+    await page.getByTestId('review-filter-check').click();
+    await page.getByRole('option', { name: 'Збігається з документом', exact: true }).click();
+    await expect(page).toHaveURL(/check=MATCHES/);
+    await page.reload();
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+    await expect(page.getByTestId('review-filter-check')).toContainText('Збігається з документом');
+    await expect(page.getByTestId('review-order-check')).toHaveClass(/mat-button-toggle-checked/);
+    await expect(rows.filter({ hasText: token }).getByTestId('review-check')).toHaveText(
+      'Збігається з документом',
+    );
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.context().close();
+  });
+
+  test('ac4_3 ac4_4 the pane compares the fields with the document and keeps the reviewer marks', async ({
+    browser,
+  }) => {
+    const title = `Грамота з документом ${uniqueToken()}`;
+    const id = await submittedBy(browser, owner, title);
+    const differing = await submittedBy(browser, owner, `${title} інша`);
+    sql(`update users set last_name = 'Петренко' where user_id = ${user(owner)}`);
+    certificate(id, title, 'Міністерство освіти і науки України');
+    const document = certificate(differing, `${title} інша`, 'Чернівецька міська рада');
+    sql(
+      `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
+       values (0.70, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+    );
+    sql(
+      `update awards set document_check = 'MATCHES', document_confidence = 0.93 where award_id = ${id}`,
+    );
+    sql(
+      `update awards set document_check = 'CHECK', document_confidence = 0.81 where award_id = ${differing}`,
+    );
+    const page = await signedInAs(browser, reviewer, FRESH_PASSWORD);
+
+    await page.goto(`/reviews?request=${id}`);
+    const panel = page.getByTestId('document-check');
+    await expect(panel).toContainText('Перевірка документа');
+    const rows = panel.getByTestId('document-check-field');
+    await expect(rows).toHaveCount(3);
+    for (const row of await rows.all()) {
+      await expect(row.getByTestId('document-check-result')).toContainText('✓ збігається');
+    }
+    await expect(rows.first()).toContainText(
+      /Імовірність правильного розпізнавання · (9\d|100)\s%/,
+    );
+    await expect(panel.getByTestId('document-check-recipient')).toContainText(
+      'Ім’я отримувача є в документі',
+    );
+    await expect(page.getByTestId('queue-check-match').locator('input')).toBeChecked();
+
+    await page.goto(`/reviews?request=${differing}`);
+    const organization = page.locator(
+      '[data-testid="document-check-field"][data-field="awardingOrganization"]',
+    );
+    await expect(organization.getByTestId('document-check-result')).toContainText(
+      '≠ інакше в документі',
+    );
+    await expect(organization.locator('mark')).toHaveText('Чернівецька міська рада');
+    await expect(page.getByTestId('queue-check-match').locator('input')).not.toBeChecked();
+    expect(await seriousViolations(page)).toEqual([]);
+
+    const saved = page.waitForResponse((response) => response.url().endsWith('/field-flags'));
+    await organization.getByTestId('document-check-mark').locator('input').check();
+    expect((await saved).status()).toBe(200);
+    expect(flags(document)).toBe('awardingOrganization:true');
+    await page.reload();
+    await expect(
+      page
+        .locator('[data-testid="document-check-field"][data-field="awardingOrganization"]')
+        .getByTestId('document-check-mark')
+        .locator('input'),
+    ).toBeChecked();
+    await page.context().close();
+  });
+
+  test('ac5_1 ac5_2 ac5_3 3.4 ac5_5 matching awards are approved together with their documents verified', async ({
+    browser,
+  }) => {
+    const token = uniqueToken();
+    const kept = await submittedBy(browser, owner, `Пакет збіг ${token}`);
+    const changed = await submittedBy(browser, owner, `Пакет змінено ${token}`);
+    sql(`update users set last_name = 'Петренко' where user_id = ${user(owner)}`);
+    const keptDocument = certificate(
+      kept,
+      `Пакет збіг ${token}`,
+      'Міністерство освіти і науки України',
+    );
+    const changedDocument = certificate(
+      changed,
+      `Пакет змінено ${token}`,
+      'Міністерство освіти і науки України',
+    );
+    sql(
+      `update awards set document_check = case when award_id in (${kept}, ${changed}) then 'MATCHES' end
+       where user_id = ${user(owner)}`,
+    );
+    const page = await signedInAs(browser, reviewer, FRESH_PASSWORD);
+
+    await page.goto('/reviews?check=MATCHES');
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+    await expect(page.getByTestId('review-item').filter({ hasText: token })).toHaveCount(2);
+    sql(`update awards set document_check = 'CHECK' where award_id = ${changed}`);
+    sql(
+      `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
+       values (0.99, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+    );
+    await page.getByTestId('batch-select-all').locator('input').check();
+    await page.getByTestId('batch-approve').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('decision-verified').locator('input')).toBeChecked();
+    await expect(dialog.getByTestId('decision-bound')).toHaveText(
+      'Нагород, що збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %',
+    );
+    await dialog.getByTestId('decision-confirm').click();
+
+    await expect(page.getByTestId('batch-done')).toBeVisible();
+    await expect(page.getByTestId('batch-failed').filter({ hasText: token })).toHaveCount(0);
+    const notes = page.getByTestId('batch-note');
+    await expect(notes).toHaveCount(1);
+    await expect(notes).toContainText(`Пакет змінено ${token}`);
+    await expect(notes).toContainText('Перевірка документа змінилася');
+    expect(
+      sql(
+        `select string_agg(processing_status, ',' order by document_id) from documents
+         where document_id in (${keptDocument}, ${changedDocument})`,
+      ),
+    ).toBe('VERIFIED,VERIFIED');
+    expect(await seriousViolations(page)).toEqual([]);
     await page.context().close();
   });
 

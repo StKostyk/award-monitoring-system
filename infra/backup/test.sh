@@ -70,7 +70,7 @@ OTHER_KEY=$(docker run --rm "$IMAGE" age-keygen 2>/dev/null)
 RECIPIENT=$(echo "$KEY" | sed -n 's/^# public key: //p')
 
 # AC-3.4, AC-3.5: every service of the production override rotates its logs and has a memory limit; the limits
-# leave at least 1.5 GB of an 8 GB host free
+# leave about 0.75 GB of an 8 GB host and the swap free (6.5 GB until the OCR engine of Feature 3.2, ADR-025)
 # shellcheck disable=SC2046 # one VAR=x word per required variable
 config=$(cd ../.. && env $(sed -n 's/.*\${\([A-Z0-9_]*\):?.*/\1=x/p' docker-compose.prod.yml | sort -u) \
   docker compose -f docker-compose.yaml -f docker-compose.prod.yml --profile local-mail \
@@ -81,9 +81,9 @@ echo "$config" | docker run --rm -i "$IMAGE" jq -e '[.services[] | .logging.driv
 echo "$config" | docker run --rm -i "$IMAGE" jq -e '[.services[] | .mem_limit != null] | all' >/dev/null \
   || no "AC-3.5 a service without mem_limit"
 echo "$config" | docker run --rm -i "$IMAGE" jq -e \
-  '[.services[] | .mem_limit | tonumber] | add <= 6.5 * 1024 * 1024 * 1024' >/dev/null \
-  || no "AC-3.5 the limits add up to more than 6.5 GB"
-ok "AC-3.4, AC-3.5 every production service has log rotation and a memory limit, 6.5 GB at most in all"
+  '[.services[] | .mem_limit | tonumber] | add <= 7.25 * 1024 * 1024 * 1024' >/dev/null \
+  || no "AC-3.5 the limits add up to more than 7.25 GB"
+ok "AC-3.4, AC-3.5 every production service has log rotation and a memory limit, 7.25 GB at most in all"
 echo "$config" | docker run --rm -i "$IMAGE" jq -e \
   '[.services.backup.volumes[] | select(.type == "volume" and .target == "/var/lib/backup")] | length == 1' \
   >/dev/null || no "AC-2.3 the backup state is not on a volume"
