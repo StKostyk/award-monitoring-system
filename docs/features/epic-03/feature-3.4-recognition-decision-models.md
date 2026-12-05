@@ -425,8 +425,13 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
    Expected: «Імовірність правильного розпізнавання · NN %» per field, `probability` in `GET
    /awards/{A}/document-check`, the start log names the model version and the recomputed count;
    `select document_check_model from awards where award_id = A` gives that version; marking a field wrong stores the
-   shown probability in `ocr_field_reviews.confidence`. (AC-4.1-4.4)
-7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» and the 3.3.3 result, `probability`
+   shown probability in `ocr_field_reviews.confidence`. In the award form of a new draft from the same scan, each
+   filled field shows the same «Імовірність правильного розпізнавання · NN %» as the pane, «Перевірте» exactly on the
+   fields the pane shows below the threshold of `GET /ocr/thresholds`, and `GET /documents/{id}/extraction` gives
+   `probability` per field; the document is `MANUAL_REVIEW` when its lowest probability is below that threshold.
+   (AC-4.1-4.4, 3.4.14)
+7. Set `APP_OCR_MODEL_ENABLED=false`, restart. Expected: «Розпізнано · NN %» (pane and award form, «Перевірте»
+   below 0.7) and the 3.3.3 result, `probability`
    null, `document_check_model` = `off` after the start recompute; the health component `fieldModel` is UP with
    `state: OFF`. With the switch on and a broken copy of `field-model.json` (e.g. `"featuresVersion": 2`): the
    application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. With the

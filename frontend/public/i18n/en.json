@@ -387,6 +387,7 @@
         "reading": "Reading the document…",
         "failed": "The document could not be read. Fill in the fields yourself.",
         "recognised": "Recognised · {{percent}} %",
+        "probability": "Probability of correct recognition · {{percent}} %",
         "check": "Check",
         "summary": "Filled from the document: {{filled}}. To check: {{check}}.",
         "announced": "Fields filled from the document: {{count}}"

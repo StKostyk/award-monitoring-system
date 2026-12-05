@@ -693,13 +693,13 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   }
 
   /**
-   * The confidence of a recognised field in whole percent.
+   * The calibrated probability of a recognised field in whole percent, its confidence while the field model is off.
    *
    * @param mark the recognition
    * @returns the percentage
    */
   percentOf(mark: ExtractedField): number {
-    return Math.round(mark.confidence * PERCENT);
+    return Math.round((mark.probability ?? mark.confidence) * PERCENT);
   }
 
   private readingEnded(id: number, outcome: ExtractionOutcome, savedAt: string): void {

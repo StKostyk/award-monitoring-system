@@ -15,7 +15,6 @@ import ua.edu.chnu.awards.authz.AccessScope;
 import ua.edu.chnu.awards.award.service.AwardNotFoundException;
 import ua.edu.chnu.awards.award.service.AwardOwnership;
 import ua.edu.chnu.awards.common.web.ApiProblemException;
-import ua.edu.chnu.awards.document.config.OcrProperties;
 import ua.edu.chnu.awards.document.dto.DocumentDownload;
 import ua.edu.chnu.awards.document.dto.DocumentExtractionResponse;
 import ua.edu.chnu.awards.document.dto.DocumentResponse;
@@ -41,7 +40,8 @@ public class DocumentService {
     private final AuditService audit;
     private final AccessScope access;
     private final ApplicationEventPublisher events;
-    private final OcrProperties ocr;
+    private final FieldModel model;
+    private final RiskThresholds thresholds;
 
     /**
      * The documents of an award the caller may read, oldest first.
@@ -68,7 +68,7 @@ public class DocumentService {
     public DocumentExtractionResponse extraction(long id) {
         return documents.findWithAwardById(id)
             .filter(document -> ownership.isReadable(document.getAward()))
-            .map(document -> DocumentExtractionResponse.of(document, ocr.threshold()))
+            .map(document -> DocumentExtractionResponse.of(document, model, thresholds.inForce()))
             .orElseThrow(() -> new DocumentNotFoundException(id));
     }
 

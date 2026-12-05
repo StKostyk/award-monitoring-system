@@ -11,10 +11,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
+import ua.edu.chnu.awards.document.service.FieldModel;
+import ua.edu.chnu.awards.document.service.FieldModelFixture;
 
 class DocumentExtractionResponseTest {
 
     private static final BigDecimal REVIEW_BELOW = new BigDecimal("0.7");
+
+    private static final FieldModel OFF = FieldModel.disabled();
 
     private static final Instant DONE = Instant.parse("2026-11-30T10:00:00Z");
 
@@ -23,7 +27,7 @@ class DocumentExtractionResponseTest {
         Document document = document(DocumentProcessingStatus.PROCESSING);
         document.startReading(Map.of("attempts", 1));
 
-        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document, REVIEW_BELOW);
+        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document, OFF, REVIEW_BELOW);
 
         assertThat(extraction.status()).isEqualTo(DocumentProcessingStatus.PROCESSING);
         assertThat(extraction.confidence()).isNull();
@@ -40,7 +44,7 @@ class DocumentExtractionResponseTest {
                 "awardDate", Map.of("value", "2024-03-15", "confidence", 0.65),
                 "awardingOrganization", Map.of("confidence", 0.5))), DONE);
 
-        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document, REVIEW_BELOW);
+        DocumentExtractionResponse extraction = DocumentExtractionResponse.of(document, OFF, REVIEW_BELOW);
 
         assertThat(extraction.processedAt()).isEqualTo(DONE);
         assertThat(extraction.source()).isEqualTo("TEXT_LAYER");
@@ -50,6 +54,26 @@ class DocumentExtractionResponseTest {
         assertThat(extraction.fields().awardDate().needsReview()).isTrue();
         assertThat(extraction.fields().awardingOrganization()).isNull();
         assertThat(extraction.fields().descriptionUk()).isNull();
+        assertThat(extraction.fields().titleUk().probability()).isNull();
+    }
+
+    @Test
+    void ac1_ac2_withTheModelOnAFieldIsJudgedByItsProbabilityAgainstTheThresholdInForce() {
+        FieldModel model = FieldModelFixture.shipped();
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+        document.finishReading(DocumentProcessingStatus.MANUAL_REVIEW, new BigDecimal("0.6500"), Map.of(
+            "source", "OCR",
+            "fields", Map.of("titleUk", Map.of("value", "Почесна грамота", "confidence", 0.91))), DONE);
+        BigDecimal probability = model.probability("titleUk", new BigDecimal("0.91"), Map.of());
+
+        DocumentExtractionResponse below = DocumentExtractionResponse.of(document, model, new BigDecimal("0.95"));
+        DocumentExtractionResponse reached = DocumentExtractionResponse.of(document, model, new BigDecimal("0.92"));
+
+        assertThat(probability).isBetween(new BigDecimal("0.92"), new BigDecimal("0.95"));
+        assertThat(below.fields().titleUk().probability()).isEqualByComparingTo(probability);
+        assertThat(below.fields().titleUk().confidence()).isEqualByComparingTo("0.91");
+        assertThat(below.fields().titleUk().needsReview()).isTrue();
+        assertThat(reached.fields().titleUk().needsReview()).isFalse();
     }
 
     private static Document document(DocumentProcessingStatus status) {

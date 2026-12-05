@@ -37,6 +37,7 @@ public class ReadingRecorder {
     private final FieldReviewStore reviews;
     private final Clock clock;
     private final FieldModel model;
+    private final RiskThresholds thresholds;
 
     /**
      * Starts an attempt when the document still exists and its reading is due; the reviewer marks of the previous
@@ -59,8 +60,9 @@ public class ReadingRecorder {
 
     /**
      * Stores a reading with the fields extracted from it: {@code COMPLETED} when the weakest of title, issuer and
-     * date reaches the threshold, {@code MANUAL_REVIEW} otherwise (AC-3.4); while the field model is on, the weakest
-     * is the lowest calibrated probability, a missing field counting 0 (AC-4.2). The issuer names learned from the
+     * date reaches the threshold in force, {@code MANUAL_REVIEW} otherwise (AC-3.4); while the field model is on, the
+     * weakest is the lowest calibrated probability, a missing field counting 0, and the threshold the one the document
+     * check uses (AC-4.2). The issuer names learned from the
      * corrections apply for the owner of the award (AC-5.3).
      *
      * @param attempt the attempt
@@ -85,7 +87,7 @@ public class ReadingRecorder {
             metadata.put("fields", stored);
             BigDecimal confidence = model.active() ? lowestProbability(fields, numbers)
                 : DocumentReadingUtils.unit(FieldExtractor.score(fields));
-            DocumentProcessingStatus status = confidence.compareTo(properties.threshold()) >= 0
+            DocumentProcessingStatus status = confidence.compareTo(thresholds.inForce()) >= 0
                 ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW;
             document.finishReading(status, confidence, metadata, Instant.now(clock));
             check.refresh(document.getAward());

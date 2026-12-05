@@ -187,6 +187,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- The award form and the status of a new reading judge a recognised field by its calibrated probability against the threshold in force, as the review pane does (SCRUM-233).
 - The private dataset run names the files it skips for their format on the console (3.4.12).
 - Threshold calibration skips while the field model is off; award titles and issuers are stored in NFC so decomposed copies are found as duplicates; a missing issuer counts as missing in the duplicate model.
 - Review labels: documents are verified only on the final approval, only the fields the pane showed are confirmed, marks reset on a new reading, and an issuer alias needs two owners (3.4.7)

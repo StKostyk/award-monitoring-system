@@ -7571,9 +7571,18 @@ components:
           type: number
           minimum: 0
           maximum: 1
+          description: The confidence of the reading
+        probability:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: The calibrated probability that the value is right; null while the field model is off
         needsReview:
           type: boolean
-          description: True when the confidence is below 0.7
+          description: >-
+            True when the probability (the confidence while the field model is off) is below the threshold in force,
+            the value the document check uses (`GET /ocr/thresholds`; 0.7 while the model is off)
 
     DocumentSharingUpdate:
       type: object

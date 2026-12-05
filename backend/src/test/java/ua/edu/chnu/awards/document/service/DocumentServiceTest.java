@@ -64,7 +64,7 @@ class DocumentServiceTest {
     private final DocumentService service = new DocumentService(documents,
         new AwardOwnership(awards, mock(UserAccounts.class), mock(OrganizationLookup.class), access,
             mock(ManagedOwners.class)), storage,
-        audit, access, events, OcrPropertiesHelper.reading(true));
+        audit, access, events, FieldModel.disabled(), OcrPropertiesHelper.thresholds(FieldModel.disabled(), "0.96"));
     private final Organization department = TestUsers.organization(64L, OrganizationType.DEPARTMENT);
     private final User owner = TestUsers.person(OWNER_ID, "owner@chnu.edu.ua", department);
 

@@ -8,6 +8,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentProcessingStatus;
+import ua.edu.chnu.awards.document.service.DocumentReadingUtils;
+import ua.edu.chnu.awards.document.service.FieldModel;
 
 /**
  * What the reading of a document suggests for the award form. The recognised text itself is never part of it.
@@ -26,29 +28,33 @@ public record DocumentExtractionResponse(long documentId, DocumentProcessingStat
      * The extraction of a document.
      *
      * @param document    the document
-     * @param reviewBelow the confidence below which a field needs the owner's review
+     * @param model       the field model; a field gets its calibrated probability while it is on
+     * @param reviewBelow the threshold in force: a field whose probability (confidence while the model is off) is
+     *                    below it needs the owner's review
      * @return the response
      */
-    public static DocumentExtractionResponse of(Document document, BigDecimal reviewBelow) {
+    public static DocumentExtractionResponse of(Document document, FieldModel model, BigDecimal reviewBelow) {
         Map<String, Object> metadata = document.getParsedMetadata();
         boolean read = !document.getProcessingStatus().isDue() && document.getProcessedAt() != null;
         Object source = metadata.get("source");
-        Map<?, ?> fields = read && metadata.get("fields") instanceof Map<?, ?> map ? map : Map.of();
+        Map<String, DocumentReadingUtils.ReadField> fields = read ? DocumentReadingUtils.fields(document) : Map.of();
         return new DocumentExtractionResponse(document.getId(), document.getProcessingStatus(),
             document.getProcessedAt(), read ? document.getConfidenceScore() : null,
             read && source != null ? source.toString() : null,
-            new Fields(field(fields, "titleUk", reviewBelow),
-                field(fields, "descriptionUk", reviewBelow),
-                field(fields, "awardingOrganization", reviewBelow), field(fields, "awardDate", reviewBelow)));
+            new Fields(field(fields, "titleUk", model, reviewBelow), field(fields, "descriptionUk", model, reviewBelow),
+                field(fields, "awardingOrganization", model, reviewBelow),
+                field(fields, "awardDate", model, reviewBelow)));
     }
 
-    private static Field field(Map<?, ?> fields, String name, BigDecimal reviewBelow) {
-        if (!(fields.get(name) instanceof Map<?, ?> field) || field.get("value") == null) {
+    private static Field field(Map<String, DocumentReadingUtils.ReadField> fields, String name, FieldModel model,
+                               BigDecimal reviewBelow) {
+        DocumentReadingUtils.ReadField read = fields.get(name);
+        if (read == null) {
             return null;
         }
-        BigDecimal confidence = field.get("confidence") instanceof Number number
-            ? new BigDecimal(number.toString()) : BigDecimal.ZERO;
-        return new Field(field.get("value").toString(), confidence, confidence.compareTo(reviewBelow) < 0);
+        BigDecimal probability = model.probability(name, read.confidence(), read.features());
+        BigDecimal shown = probability == null ? read.confidence() : probability;
+        return new Field(read.value(), read.confidence(), probability, shown.compareTo(reviewBelow) < 0);
     }
 
     /**
@@ -67,9 +73,11 @@ public record DocumentExtractionResponse(long documentId, DocumentProcessingStat
      * One suggested value.
      *
      * @param value       the value
-     * @param confidence  0 to 1
-     * @param needsReview true below the review threshold
+     * @param confidence  the confidence of the reading, 0 to 1
+     * @param probability the calibrated probability that the value is right, 0 to 1; null while the model is off
+     * @param needsReview true when the probability (confidence while the model is off) is below the threshold in
+     *                    force
      */
-    public record Field(String value, BigDecimal confidence, boolean needsReview) {
+    public record Field(String value, BigDecimal confidence, BigDecimal probability, boolean needsReview) {
     }
 }

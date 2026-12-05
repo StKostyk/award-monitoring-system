@@ -46,7 +46,7 @@ class ReadingRecorderTest {
     private final FieldReviewStore reviews = mock(FieldReviewStore.class);
     private final ReadingRecorder recorder = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
         new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
-        check, reviews, clock, FieldModel.disabled());
+        check, reviews, clock, FieldModel.disabled(), OcrPropertiesHelper.thresholds(FieldModel.disabled(), "0.96"));
 
     @Test
     void ac2_2_ac3_anAttemptMovesTheDocumentToProcessingCountsTheAttemptsAndClearsTheMarks() {
@@ -97,23 +97,48 @@ class ReadingRecorderTest {
     @Test
     void ac4_2_withTheModelOnTheStatusFollowsTheLowestCalibratedProbability() {
         FieldModel model = FieldModelFixture.shipped();
-        ReadingRecorder modelled = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
-            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
-            check, reviews, clock, model);
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
-        DocumentProcessingStatus status = modelled.succeed(attempt(1), reading(0.9, CERTIFICATE)).orElseThrow();
+        modelled(model, "0.96").succeed(attempt(1), reading(0.9, CERTIFICATE)).orElseThrow();
 
+        assertThat(document.getConfidenceScore()).isEqualByComparingTo(lowest(model, document))
+            .isNotEqualByComparingTo("0.9");
+    }
+
+    @Test
+    void ac3_theStatusOfANewReadingFollowsTheThresholdInForceLikeTheReviewPane() {
+        FieldModel model = FieldModelFixture.shipped();
+        Document document = document(DocumentProcessingStatus.PROCESSING);
+        modelled(model, "0.96").succeed(attempt(1), reading(0.9, CERTIFICATE)).orElseThrow();
+        BigDecimal lowest = lowest(model, document);
+        String reached = lowest.toPlainString();
+        String missed = lowest.add(new BigDecimal("0.0001")).toPlainString();
+
+        document.startReading(Map.of("attempts", 2));
+        DocumentProcessingStatus atThreshold = modelled(model, reached).succeed(attempt(2), reading(0.9, CERTIFICATE))
+            .orElseThrow();
+        document.startReading(Map.of("attempts", 3));
+        DocumentProcessingStatus belowThreshold = modelled(model, missed)
+            .succeed(attempt(3), reading(0.9, CERTIFICATE)).orElseThrow();
+
+        assertThat(atThreshold).isEqualTo(DocumentProcessingStatus.COMPLETED);
+        assertThat(belowThreshold).isEqualTo(DocumentProcessingStatus.MANUAL_REVIEW);
+    }
+
+    private ReadingRecorder modelled(FieldModel model, String threshold) {
+        return new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
+            new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), mock(IssuerAliases.class), clock),
+            check, reviews, clock, model, OcrPropertiesHelper.thresholds(model, threshold));
+    }
+
+    private static BigDecimal lowest(FieldModel model, Document document) {
         @SuppressWarnings("unchecked")
         Map<String, Object> fields = (Map<String, Object>) document.getParsedMetadata().get("fields");
-        BigDecimal lowest = DocumentCheck.FIELDS.stream()
+        return DocumentCheck.FIELDS.stream()
             .map(key -> model.probability(key,
                 BigDecimal.valueOf(((Number) ((Map<?, ?>) fields.get(key)).get("confidence")).doubleValue()),
                 features(fields, key)))
             .min(BigDecimal::compareTo).orElseThrow();
-        assertThat(document.getConfidenceScore()).isEqualByComparingTo(lowest).isNotEqualByComparingTo("0.9");
-        assertThat(status).isEqualTo(lowest.compareTo(new BigDecimal("0.7")) >= 0
-            ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW);
     }
 
     @Test
@@ -123,7 +148,7 @@ class ReadingRecorderTest {
             .thenReturn(Optional.of(new IssuerAliases.Alias("Шаховий клуб", true)));
         ReadingRecorder learning = new ReadingRecorder(documents, OcrPropertiesHelper.reading(true),
             new FieldExtractor(new IssuerMatcher(mock(OrganizationLookup.class)), aliases, clock), check, reviews,
-            clock, FieldModel.disabled());
+            clock, FieldModel.disabled(), OcrPropertiesHelper.thresholds(FieldModel.disabled(), "0.96"));
         Document document = document(DocumentProcessingStatus.PROCESSING);
 
         learning.succeed(attempt(1), reading(0.9, CERTIFICATE));

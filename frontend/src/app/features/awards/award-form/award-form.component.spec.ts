@@ -1540,6 +1540,24 @@ describe('AwardFormComponent', () => {
       expect(component.readingSummary()).toEqual({ filled: 2, check: 1 });
     });
 
+    it('ac2_shows_the_calibrated_probability_when_the_field_model_gave_one', async () => {
+      await openDraft();
+      const title = {
+        value: 'Почесна грамота',
+        confidence: 0.91,
+        probability: 0.8312,
+        needsReview: true,
+      };
+      documents.extraction.mockReturnValue(reading('COMPLETED', { titleUk: title }));
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+
+      expect(component.percentOf(title)).toBe(83);
+      expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.probability');
+      expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.check');
+    });
+
     it('ac4_2_editing_a_field_removes_its_mark', async () => {
       await openDraft();
       documents.extraction.mockReturnValue(

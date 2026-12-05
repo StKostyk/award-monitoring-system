@@ -58,9 +58,11 @@ export interface DocumentProcessing {
 /** One award field recognised on a document. */
 export interface ExtractedField {
   value: string;
-  /** Between 0 and 1. */
+  /** The confidence of the reading, between 0 and 1. */
   confidence: number;
-  /** The confidence is below 0.7. */
+  /** The calibrated probability that the value is right, between 0 and 1; null while the field model is off. */
+  probability?: number | null;
+  /** The probability (the confidence while the field model is off) is below the threshold in force. */
   needsReview: boolean;
 }
 

@@ -274,7 +274,12 @@
               [class.award-form__mark--check]="mark.needsReview"
               [attr.data-testid]="'reading-mark-' + name"
             >
-              {{ 'awards.form.ocr.recognised' | transloco: { percent: percentOf(mark) } }}
+              {{
+                (mark.probability == null
+                  ? 'awards.form.ocr.recognised'
+                  : 'awards.form.ocr.probability'
+                ) | transloco: { percent: percentOf(mark) }
+              }}
               @if (mark.needsReview) {
                 · <strong>{{ 'awards.form.ocr.check' | transloco }}</strong>
               }
