@@ -465,7 +465,9 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
 
 - D1 Replace `field-model.json` with a file of feature version 2 and restart. Expected: the application starts,
   health `fieldModel: DOWN`, the check uses `confidence`.
-- D2 Run the job twice in a minute and from two backend instances. Expected: one audit row, same λ̂.
+- D2 Run the job twice in a minute and from two backend instances. Expected: one audit row, same λ̂. Two instances
+  at once: `OcrThresholdFT#d2_*` and `DuplicateModelFT#d2_*` start two runs behind the held advisory lock and check
+  that both wait on it.
 - D3 Leave fewer than 200 units (default). Expected: source `SHIPPED`, λ̂ from the shipped counts.
 - D4 Seed units so that λ = 0.99 already fails. Expected: λ̂ = 1, every award «Перевірте поля», no bound line in
   the dialog.
@@ -520,6 +522,11 @@ Step 4 again after SCRUM-231 (#641), 2026-12-05: PASS. `ml-dataset.ps1 -Private`
 engine» and one «Dataset: skipped …» line per file, the Cyrillic name intact (read from `ml\skipped.txt`); a missing
 directory stops at once. D2, two instances at once: `OcrThresholdFT#ac5_3_ac5_4_*` runs the job twice in sequence
 only, so the advisory lock in `RiskThresholdStore.lock` gets its concurrency test in 3.4.13 (SCRUM-232).
+
+D2 after 3.4.13, 2026-12-05: PASS on tests. `OcrThresholdFT#d2_two_instances_at_once_store_the_same_threshold_and_audit_it_once`:
+two runs wait on the held `ocr-risk` lock, then store two rows with the same threshold and one
+`OCR_THRESHOLD_COMPUTED` audit row; `DuplicateModelFT#d2_two_instances_at_once_fit_one_after_the_other`: two runs
+wait on `duplicate-fit`, then store one fit each. Both fail with `store.lock()` removed from the job (no run waits).
 
 ## 11. Risks
 
