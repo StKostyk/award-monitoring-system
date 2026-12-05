@@ -3,6 +3,7 @@ package ua.edu.chnu.awards.document.service;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -16,6 +17,7 @@ public final class CertificateKindUtils {
     private static final List<String> KINDS = List.of("почесна грамота", "похвальна грамота", "похвальний лист",
         "грамота", "подяка", "диплом", "сертифікат", "свідоцтво", "посвідчення", "відзнака", "certificate", "diploma",
         "letter of appreciation");
+    private static final Map<String, String> TRANSLITERATED = Map.of("dyplom", "диплом");
     private static final List<String> MODIFIERS = List.of("почесна", "похвальна", "похвальний");
     private static final List<String> NOT_TITLES = List.of("нагороджу", "висловлю", "оголошу", "is awarded",
         "awarded", "presented", "у ", "в ", "за ", "зі ");
@@ -121,6 +123,17 @@ public final class CertificateKindUtils {
     public static String sentenceCase(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
         return lower.isEmpty() ? lower : lower.substring(0, 1).toUpperCase(Locale.ROOT) + lower.substring(1);
+    }
+
+    /**
+     * The kind word a class of the kind model stands for: a Ukrainian word printed in Latin letters («Dyplom»)
+     * becomes the Ukrainian word, the other classes are their own words.
+     *
+     * @param kindClass a class of the kind model
+     * @return the kind word for the title
+     */
+    public static String imageKind(String kindClass) {
+        return TRANSLITERATED.getOrDefault(kindClass, kindClass);
     }
 
     /**

@@ -124,6 +124,21 @@ class FieldExtractorRulesTest {
             .isEqualTo("Диплом");
     }
 
+    @Test
+    void ac1_a_transliterated_kind_from_the_image_suggests_the_ukrainian_word() {
+        FieldExtractor.Field dyplom = extract(reading(new OcrReading.Kind("dyplom", 0.9), "ОСІШЬ", "Олена Коваль"))
+            .get(FieldExtractor.TITLE);
+        FieldExtractor.Field honorary = extract(reading(new OcrReading.Kind("dyplom", 0.9), "Почесний", "ОСІШЬ"))
+            .get(FieldExtractor.TITLE);
+        FieldExtractor.Field diploma = extract(reading(new OcrReading.Kind("diploma", 0.9), "ОСІШЬ", "Олена Коваль"))
+            .get(FieldExtractor.TITLE);
+
+        assertThat(dyplom.value()).isEqualTo("Диплом");
+        assertThat(dyplom.evidence().rule()).isEqualTo(FieldExtractor.Rule.IMAGE);
+        assertThat(honorary.value()).isEqualTo("Диплом");
+        assertThat(diploma.value()).isEqualTo("Diploma");
+    }
+
     private Map<String, FieldExtractor.Field> extract(OcrReading reading) {
         return extractor.extract(reading.lines(), reading.kind());
     }
