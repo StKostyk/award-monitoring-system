@@ -5,6 +5,7 @@ import static ua.edu.chnu.awards.analytics.export.BoardFormatHelper.decimal;
 import static ua.edu.chnu.awards.analytics.export.BoardReportAssembler.page;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.APPROVED;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.AWARDED_PEOPLE;
+import static ua.edu.chnu.awards.analytics.export.ReportLabels.ESTIMATED_PER_HUNDRED;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.MEMBERS;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.PERSONAL;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.PER_HUNDRED;
@@ -12,6 +13,7 @@ import static ua.edu.chnu.awards.analytics.export.ReportLabels.UNIT_AWARDS;
 import static ua.edu.chnu.awards.analytics.export.ReportLabels.VERIFIED;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 
 import ua.edu.chnu.awards.analytics.dto.Figure;
@@ -67,15 +69,18 @@ final class BoardFiguresHelper {
         List<BoardReport.Row> rows = units.stream().map(unit -> new BoardReport.Row(unitName(unit, labels),
             List.of(String.valueOf(unit.members()), String.valueOf(unit.approved().current()),
                 String.valueOf(unit.approved().previous()), change(unit.approved()),
-                decimal(unit.perHundredMembers()), String.valueOf(unit.verified())))).toList();
+                decimal(unit.perHundredMembers()), decimal(unit.estimatedPerHundred()),
+                String.valueOf(unit.verified())))).toList();
         BoardReport.Table table = new BoardReport.Table(null, List.of(labels.text("board.column.unit"),
             labels.figure(MEMBERS), labels.text("column.current"), labels.text("column.previous"),
-            labels.text("board.column.change"), labels.figure(PER_HUNDRED), labels.figure(VERIFIED)), rows,
-            labels.text("empty"));
-        List<UnitComparisonRow> measured = units.stream().filter(unit -> unit.perHundredMembers() != null).toList();
-        BoardReport.Chart chart = new BoardReport.Chart(labels.figure(PER_HUNDRED),
-            BoardFormatHelper.bars(measured, unit -> unitName(unit, labels), UnitComparisonRow::perHundredMembers));
-        return page("comparison", labels, List.of(), List.of(table), List.of(chart));
+            labels.text("board.column.change"), labels.figure(PER_HUNDRED), labels.figure(ESTIMATED_PER_HUNDRED),
+            labels.figure(VERIFIED)), rows, labels.text("empty"));
+        List<UnitComparisonRow> estimated = units.stream().filter(unit -> unit.estimatedPerHundred() != null)
+            .sorted(Comparator.comparing(UnitComparisonRow::estimatedPerHundred).reversed()).toList();
+        BoardReport.Chart chart = new BoardReport.Chart(labels.text("board.chart.estimated"), BoardFormatHelper
+            .bars(estimated, unit -> unitName(unit, labels), UnitComparisonRow::estimatedPerHundred));
+        return page("comparison", labels, List.of(labels.text("board.estimateNote")), List.of(table),
+            List.of(chart));
     }
 
     private static BoardReport.Row figureRow(String key, Figure figure, ReportLabels labels) {
