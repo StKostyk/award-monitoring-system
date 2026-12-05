@@ -113,7 +113,7 @@ export class ReviewQueueComponent {
   readonly decided = output<number>();
   /** Emits after the request changed hands, so the queue is read again. */
   readonly changed = output<void>();
-  /** Emits the shown request after a mark found it closed or out of reach and already said why. */
+  /** Emits the shown request after a mark found it closed, held by a colleague or out of reach and said why. */
   readonly explained = output<number>();
 
   protected readonly checks = QUEUE_CHECKS;
