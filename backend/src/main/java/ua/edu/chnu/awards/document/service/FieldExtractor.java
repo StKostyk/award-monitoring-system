@@ -173,13 +173,14 @@ public class FieldExtractor {
     }
 
     private static Field imageTitle(List<OcrReading.Line> lines, OcrReading.Kind image) {
-        String kind = CertificateKindUtils.sentenceCase(image.value());
+        String word = CertificateKindUtils.imageKind(image.value());
+        String kind = CertificateKindUtils.sentenceCase(word);
         long firstPage = lines.stream().filter(line -> line.page() == 1).count();
         long topThird = (firstPage + TOP_PARTS - 1) / TOP_PARTS;
         for (int i = 0; i < topThird; i++) {
             String line = lines.get(i).text();
             Optional<String> joined = CertificateKindUtils.isModifier(line)
-                ? CertificateKindUtils.kind(line.strip() + " " + image.value()).filter(found -> found.contains(" "))
+                ? CertificateKindUtils.kind(line.strip() + " " + word).filter(found -> found.contains(" "))
                 : Optional.empty();
             if (joined.isPresent()) {
                 kind = joined.get();

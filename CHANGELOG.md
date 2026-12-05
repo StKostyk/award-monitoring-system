@@ -187,6 +187,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- The kind read from the image as «Dyplom» suggests the Ukrainian title «Диплом» (3.4.16).
 - The field mark in the document check panel names the reviewer who holds the request on a 409 request-claimed and reloads the pane (SCRUM-234).
 - The award form and the status of a new reading judge a recognised field by its calibrated probability against the threshold in force, as the review pane does (SCRUM-233).
 - The private dataset run names the files it skips for their format on the console (3.4.12).

@@ -458,8 +458,8 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
     (`docker compose exec app curl -s http://ocr:8090/health`). Expected: `engine.kindModel` is 16 hex digits.
     Generate a page with `python ml/kind_pages.py render --count 3 --out build\ml\kind-try` and submit award B
     from a page whose label (`labels.jsonl`) has a kind as `lecturer.fmi`. Expected: in psql
-    `parsed_metadata->'fields'->'titleUk'` of its document has the kind as the value and, when the text read no
-    kind line, `features.rule = 'IMAGE'`; with `OCR_KIND=false` and a restart the same page gives no `IMAGE` rule and
+    `parsed_metadata->'fields'->'titleUk'` of its document has the kind as the value (a `dyplom` page gives
+    «Диплом», not «Dyplom», 3.4.16) and, when the text read no kind line, `features.rule = 'IMAGE'`; with `OCR_KIND=false` and a restart the same page gives no `IMAGE` rule and
     `kindModel` is `off`. (AC-10.2-10.4)
 14. `python ml/kind.py --synthetic build\ml\kind-synth --pages build\ml\kind-pages --private <dir>` after
     `python ml/kind_pages.py render` and the `KindFeatureDump` runs of `docs/ml/MODEL_REPORT.md`. Expected: the two
