@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class RiskThresholdsTest {
         assertThat(current.units()).isEqualTo(SHIPPED_UNITS);
         assertThat(current.computedAt()).isNull();
         assertThat(current.curve()).isNotEmpty();
-        assertThat(thresholds.inForce()).isEqualByComparingTo("0.96");
+        assertThat(thresholds.inForce().value()).isEqualByComparingTo("0.96");
         assertThat(thresholds.bound()).isEqualTo(new OcrRiskBound(true, new BigDecimal("0.02"),
             new BigDecimal("0.10")));
     }
@@ -54,16 +55,43 @@ class RiskThresholdsTest {
         RiskThresholds thresholds = new RiskThresholds(store, FieldModel.disabled(), OcrPropertiesHelper.reading(true),
             OcrPropertiesHelper.risk());
 
-        assertThat(thresholds.inForce()).isEqualByComparingTo("0.7");
+        assertThat(thresholds.inForce().value()).isEqualByComparingTo("0.7");
+        assertThat(thresholds.inForce().passes(new BigDecimal("0.7"))).isTrue();
         assertThat(thresholds.bound().guaranteed()).isFalse();
     }
 
     @Test
-    void ac5_5_no_bound_is_shown_while_no_threshold_passed() {
+    void ac2_while_no_threshold_passed_nothing_matches_and_no_bound_is_shown() {
         RiskThresholds thresholds = OcrPropertiesHelper.thresholds(shipped, "1.00");
 
-        assertThat(thresholds.inForce()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(thresholds.current().found()).isFalse();
+        assertThat(thresholds.inForce().value()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(thresholds.inForce().passes(BigDecimal.ONE)).isFalse();
+        assertThat(thresholds.inForce().passes(new BigDecimal("1.0000"))).isFalse();
         assertThat(thresholds.bound().guaranteed()).isFalse();
+    }
+
+    @Test
+    void ac3_a_found_threshold_passes_values_at_or_above_it() {
+        RiskThresholds thresholds = OcrPropertiesHelper.thresholds(shipped, "0.96");
+
+        assertThat(thresholds.current().found()).isTrue();
+        assertThat(thresholds.inForce().passes(new BigDecimal("0.9600"))).isTrue();
+        assertThat(thresholds.inForce().passes(new BigDecimal("0.9599"))).isFalse();
+        assertThat(thresholds.inForce().passes(BigDecimal.ONE)).isTrue();
+    }
+
+    @Test
+    void ac2_a_computation_without_a_threshold_is_stored_as_one_with_no_errors() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+
+        OcrRiskThreshold none = thresholds.compute(List.of(new LearnThenTestUtils.UnitBin(BigDecimal.ONE, 10, 5)),
+            OcrRiskThreshold.MARKS, null);
+
+        assertThat(none.found()).isFalse();
+        assertThat(none.threshold()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(none.errors()).isZero();
     }
 
     @Test

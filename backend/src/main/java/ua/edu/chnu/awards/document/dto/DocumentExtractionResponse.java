@@ -30,10 +30,10 @@ public record DocumentExtractionResponse(long documentId, DocumentProcessingStat
      * @param document    the document
      * @param model       the field model; a field gets its calibrated probability while it is on
      * @param reviewBelow the threshold in force: a field whose probability (confidence while the model is off) is
-     *                    below it needs the owner's review
+     *                    below it needs the owner's review; every field does when no threshold was found
      * @return the response
      */
-    public static DocumentExtractionResponse of(Document document, FieldModel model, BigDecimal reviewBelow) {
+    public static DocumentExtractionResponse of(Document document, FieldModel model, ThresholdInForce reviewBelow) {
         Map<String, Object> metadata = document.getParsedMetadata();
         boolean read = !document.getProcessingStatus().isDue() && document.getProcessedAt() != null;
         Object source = metadata.get("source");
@@ -47,14 +47,14 @@ public record DocumentExtractionResponse(long documentId, DocumentProcessingStat
     }
 
     private static Field field(Map<String, DocumentReadingUtils.ReadField> fields, String name, FieldModel model,
-                               BigDecimal reviewBelow) {
+                               ThresholdInForce reviewBelow) {
         DocumentReadingUtils.ReadField read = fields.get(name);
         if (read == null) {
             return null;
         }
         BigDecimal probability = model.probability(name, read.confidence(), read.features());
         BigDecimal shown = probability == null ? read.confidence() : probability;
-        return new Field(read.value(), read.confidence(), probability, shown.compareTo(reviewBelow) < 0);
+        return new Field(read.value(), read.confidence(), probability, !reviewBelow.passes(shown));
     }
 
     /**

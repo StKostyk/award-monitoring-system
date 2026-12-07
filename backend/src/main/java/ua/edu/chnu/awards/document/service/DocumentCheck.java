@@ -86,11 +86,11 @@ public class DocumentCheck {
             return new Result(DocumentCheckStatus.PENDING, null, Map.of());
         }
         Map<String, String> submitted = submitted(award);
-        BigDecimal threshold = thresholds.inForce();
+        BigDecimal atLeast = thresholds.inForce().atLeast();
         Map<String, FieldCheck> fields = new LinkedHashMap<>();
         for (String field : FIELDS) {
             fields.put(field, field(field, submitted.get(field), readings(certificates, field, model), award,
-                threshold));
+                atLeast));
         }
         boolean matches = fields.values().stream().allMatch(check -> check.result() == FieldResult.MATCH);
         BigDecimal confidence = fields.values().stream().map(FieldCheck::shown).filter(Objects::nonNull)
@@ -99,7 +99,7 @@ public class DocumentCheck {
     }
 
     private FieldCheck field(String field, String submitted, List<Reading> readings, Award award,
-                             BigDecimal threshold) {
+                             BigDecimal atLeast) {
         if (readings.isEmpty()) {
             return new FieldCheck(FieldResult.NOT_FOUND, null, null, null, null);
         }
@@ -111,8 +111,8 @@ public class DocumentCheck {
             Reading best = readings.stream().max(Comparator.comparing(Reading::shown)).orElseThrow();
             return best.check(FieldResult.DIFFERS);
         }
-        return reading.check(reading.shown().compareTo(threshold) >= 0 ? FieldResult.MATCH
-            : FieldResult.LOW);
+        boolean reached = atLeast != null && reading.shown().compareTo(atLeast) >= 0;
+        return reading.check(reached ? FieldResult.MATCH : FieldResult.LOW);
     }
 
     private boolean equal(String field, Reading reading, String submitted, Award award) {

@@ -87,7 +87,7 @@ public class ReadingRecorder {
             metadata.put("fields", stored);
             BigDecimal confidence = model.active() ? lowestProbability(fields, numbers)
                 : DocumentReadingUtils.unit(FieldExtractor.score(fields));
-            DocumentProcessingStatus status = confidence.compareTo(thresholds.inForce()) >= 0
+            DocumentProcessingStatus status = thresholds.inForce().passes(confidence)
                 ? DocumentProcessingStatus.COMPLETED : DocumentProcessingStatus.MANUAL_REVIEW;
             document.finishReading(status, confidence, metadata, Instant.now(clock));
             check.refresh(document.getAward());

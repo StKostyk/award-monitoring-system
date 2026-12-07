@@ -7,7 +7,8 @@ import java.util.List;
 /**
  * The document check threshold in force with its error guarantee (story 3.4.5, AC-5.5).
  *
- * @param threshold  the lowest field probability an award needs for {@code MATCHES}; 1 when no tested value passed
+ * @param threshold  the lowest field probability an award needs for {@code MATCHES}; 1 stands for no threshold
+ *                   when no tested value passed, and then no award matches
  * @param epsilon    the bound on the share of checked awards that are {@code MATCHES} and have a wrong field
  * @param delta      the allowed probability that the bound does not hold
  * @param source     where the calibration documents came from: {@code MARKS} or {@code SHIPPED}
@@ -30,5 +31,14 @@ public record OcrRiskThreshold(BigDecimal threshold, BigDecimal epsilon, BigDeci
      */
     public OcrRiskThreshold {
         curve = List.copyOf(curve);
+    }
+
+    /**
+     * Whether a tested threshold passed; the walk tests 0.99 at most, so 1 means none did.
+     *
+     * @return true when the threshold is below 1
+     */
+    public boolean found() {
+        return threshold.compareTo(BigDecimal.ONE) < 0;
     }
 }

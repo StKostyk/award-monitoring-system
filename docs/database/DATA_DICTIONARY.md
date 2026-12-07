@@ -700,7 +700,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 | **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
 |------------|---------------|--------------|-------------|-----------------|-----------------|
 | `computation_id` | `BIGSERIAL` | NO | auto | PK | Identifier |
-| `threshold` | `NUMERIC(3,2)` | NO | - | CHECK `ck_ocr_risk_thresholds_threshold` (0.50 to 1.00) | Lowest field probability an award needs for `MATCHES`; 1 when no tested value passed |
+| `threshold` | `NUMERIC(3,2)` | NO | - | CHECK `ck_ocr_risk_thresholds_threshold` (0.50 to 1.00) | Lowest field probability an award needs for `MATCHES`; 1 stands for no threshold when no tested value passed, and then no award matches |
 | `epsilon` | `NUMERIC(4,3)` | NO | - | - | Bound on the share of checked awards that are `MATCHES` and wrong (`app.ocr.risk.epsilon`, 0.02) |
 | `delta` | `NUMERIC(4,3)` | NO | - | - | Allowed probability that the bound fails (`app.ocr.risk.delta`, 0.10) |
 | `source` | `VARCHAR(10)` | NO | - | CHECK `ck_ocr_risk_thresholds_source` (`MARKS`, `SHIPPED`) | Where the calibration units came from |
