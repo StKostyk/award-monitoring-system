@@ -10,6 +10,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param probability the duplicate probability from which a pair is a possible duplicate
  */
 @ConfigurationProperties(prefix = "app.duplicates")
-public record DuplicateProperties(@DefaultValue("2000") int minPairs,
+public record DuplicateProperties(@DefaultValue("10000") int minPairs,
                                   @DefaultValue("0.5") double probability) {
 }

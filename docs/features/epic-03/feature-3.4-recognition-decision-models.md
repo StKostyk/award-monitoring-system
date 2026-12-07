@@ -202,7 +202,7 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   and the title similarity at least 0.5 (two different awards of one day would otherwise outweigh a weak title). A
   fit whose D class is not closer in title and date than the others, or weighs more than one half, is refused. The
   two-class model is kept in the study as the baseline.
-- **AC-6.3** (Parameters) Given at least 2000 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
+- **AC-6.3** (Parameters) Given at least 10 000 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
   MON`), then EM refits on them and a row goes to `duplicate_model_fits` (parameters, pairs, iterations,
   log-likelihood, source); with fewer pairs the parameters shipped in `duplicate-model.json` (fit on the synthetic
   and real labelled awards by the study) are used.
@@ -325,7 +325,9 @@ Proposed deviations:
   units at strict λ) and with Bonferroni over the grid needs about 3000 labelled documents to approve anything,
   while the joint bound is valid from about 200 units and lets 24 to 34 % of awards through. The conditional share
   is reported as an estimate. Duplicates use three latent classes: yearly events break the conditional independence
-  of the two-class model (F1 0.17 against 0.93 with three classes at 10 000 pairs), hence the minimum of 2000 pairs.
+  of the two-class model (F1 0.17 against 0.93 with three classes at 10 000 pairs). The three-class fit trails the
+  current rule at 500 and 2000 pairs (0.50 and 0.79 against 0.89) and passes it only at 10 000 (0.93 against 0.88),
+  hence the minimum of 10 000 pairs (3.4.19; 2000 before).
 - **D5** The guarantee is on the share of `MATCHES` awards with a wrong field (the risk bulk approval takes), not on
   single fields; λ walks from strict to lenient so no multiple-testing correction is needed (fixed-sequence
   testing).
@@ -370,7 +372,7 @@ Written in this PRD's PR, `x-status: planned`:
 
 `APP_OCR_MODEL_ENABLED` (default `true`), `app.ocr.risk.epsilon` 0.02, `app.ocr.risk.delta` 0.10,
 `app.ocr.risk.min-units` 200, `app.ocr.risk.window-days` 365, `APP_OCR_CALIBRATION_CRON` (`0 0 5 * * *`),
-`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 2000, `app.duplicates.probability` 0.5.
+`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 10 000, `app.duplicates.probability` 0.5.
 
 ## 9. Test plan
 
@@ -545,7 +547,7 @@ wait on `duplicate-fit`, then store one fit each. Both fail with `store.lock()` 
 | Labelled real set too small or one person dominates | Medium | High | target 300 to 400 documents, at most 40 % per person; leave-one-person-out |
 | Reviewer marks biased (only verified approvals marked) | High | Medium | exchangeability condition stated; shipped counts as fallback; source stored |
 | λ̂ = 1 for long (no evidence) | Medium | Low | bulk approval still works by choice; the dialog shows no bound |
-| EM poor on few pairs | Medium | Medium | minimum 2000 pairs, shipped parameters otherwise |
+| EM poor on few pairs | Medium | Medium | minimum 10 000 pairs, shipped parameters otherwise |
 | Real data leaks into the repository | Low | High | private directory only, loopback tool, grep check in the gate, aggregates only |
 
 ## 12. Definition of Done
