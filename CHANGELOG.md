@@ -189,6 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- Document check threshold calibrated on a random audit sample; batch approvals no longer count as reviewer marks (3.4.18)
 - Document check: when no threshold passes the learn-then-test walk, no award matches, including awards read with probability 1, and bulk approval stays off until the next calculation finds one
 - A document thumbnail clicked while its file is loading opens the viewer once the file arrives, and a refused held decision keeps its message when the shown request left the queue meanwhile
 - The kind read from the image as «Dyplom» suggests the Ukrainian title «Диплом» (3.4.16).

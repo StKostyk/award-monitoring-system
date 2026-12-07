@@ -162,6 +162,18 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     }
 
     @Test
+    void ac4_marks_outside_the_audit_sample_do_not_calibrate_the_threshold() {
+        long marked = submitted();
+        units(marked, MIN_UNITS, "0.995", false, false);
+        units(marked, MIN_UNITS - 1, "0.995", false, true);
+
+        OcrRiskThreshold result = job.run().orElseThrow();
+
+        assertThat(result.source()).isEqualTo(OcrRiskThreshold.SHIPPED);
+        assertThat(result.threshold()).isEqualByComparingTo("0.96");
+    }
+
+    @Test
     void ac5_3_too_few_marks_keep_the_shipped_counts() {
         long marked = submitted();
         units(marked, MIN_UNITS - 1, "0.995", false);
@@ -193,18 +205,22 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     }
 
     private void units(long awardId, int count, String confidence, boolean flagged) {
+        units(awardId, count, confidence, flagged, true);
+    }
+
+    private void units(long awardId, int count, String confidence, boolean flagged, boolean audited) {
         jdbc.update("""
             with docs as (
               insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key,
-                                     uploaded_by, document_type, processing_status)
-              select a.award_id, 'unit.pdf', 'PDF', 1024, 'awards', 'risk/' || a.award_id || '/' || g, a.user_id,
-                     'CERTIFICATE', 'VERIFIED'
+                                     uploaded_by, document_type, processing_status, audit_sample)
+              select a.award_id, 'unit.pdf', 'PDF', 1024, 'awards',
+                     'risk/' || a.award_id || '/' || ? || '/' || g, a.user_id, 'CERTIFICATE', 'VERIFIED', ?
                 from awards a cross join generate_series(1, ?) g where a.award_id = ?
               returning document_id)
             insert into ocr_field_reviews (document_id, field, confidence, flagged)
             select d.document_id, f.field, cast(? as numeric), f.field = 'titleUk' and ?
               from docs d cross join (values ('titleUk'), ('awardingOrganization'), ('awardDate')) f(field)
-            """, count, awardId, confidence, flagged);
+            """, audited, audited, count, awardId, confidence, flagged);
     }
 
     private void certificate(long awardId) {

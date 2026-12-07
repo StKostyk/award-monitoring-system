@@ -38,6 +38,7 @@ function item(overrides: Partial<ReviewItem> = {}): ReviewItem {
     documentCount: 0,
     documentCheck: null,
     documentConfidence: null,
+    auditSample: false,
     delegatedFrom: null,
     canTakeOver: false,
     canEscalate: true,

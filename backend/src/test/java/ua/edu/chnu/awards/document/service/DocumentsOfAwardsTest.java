@@ -69,7 +69,7 @@ class DocumentsOfAwardsTest {
         awardDocuments.checkDocuments(award);
         verify(check).refresh(award);
 
-        awardDocuments.verify(AWARD_ID, 7L);
-        verify(verification).verify(AWARD_ID, 7L);
+        awardDocuments.verify(AWARD_ID, 7L, false);
+        verify(verification).verify(AWARD_ID, 7L, false);
     }
 }

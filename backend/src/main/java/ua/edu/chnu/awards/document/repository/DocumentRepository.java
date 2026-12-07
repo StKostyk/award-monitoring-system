@@ -46,6 +46,15 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
     List<DocumentCount> countByAwardIds(@Param("awardIds") Collection<Long> awardIds);
 
     /**
+     * Which of several awards have a document in the audit sample.
+     *
+     * @param awardIds the awards
+     * @return the ids of those awards
+     */
+    @Query("select distinct d.award.id from Document d where d.award.id in :awardIds and d.auditSample = true")
+    List<Long> findAuditedAwardIds(@Param("awardIds") Collection<Long> awardIds);
+
+    /**
      * Total size of the documents a user has uploaded, over all her awards.
      *
      * @param userId the uploader

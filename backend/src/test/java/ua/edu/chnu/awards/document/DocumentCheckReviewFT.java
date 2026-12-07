@@ -275,7 +275,7 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
     }
 
     @Test
-    void ac45_a_verified_batch_approval_verifies_every_item() {
+    void ac45_ac3_a_verified_batch_approval_verifies_every_item_without_marking_its_fields() {
         long first = submitted();
         long second = submitted();
         long firstDocument = certificate(first);
@@ -284,8 +284,32 @@ class DocumentCheckReviewFT extends AbstractFunctionalTest {
         batchApprove(List.of(item(first), item(second))).then().statusCode(HttpStatus.OK.value());
 
         assertThat(List.of(status(firstDocument), status(secondDocument))).containsOnly("VERIFIED");
-        assertThat(rows(firstDocument)).isEqualTo(3);
-        assertThat(rows(secondDocument)).isEqualTo(3);
+        assertThat(rows(firstDocument)).isZero();
+        assertThat(rows(secondDocument)).isZero();
+    }
+
+    @Test
+    void ac2_an_award_in_the_audit_sample_is_flagged_in_the_queue_refused_in_a_batch_and_approved_alone() {
+        long audited = submitted();
+        long other = submitted();
+        long auditedDocument = certificate(audited);
+        certificate(other);
+        jdbc.update("update documents set audit_sample = true where document_id = ?", auditedDocument);
+
+        as(tokenOf(SECRETARY)).queryParam("size", 100).get("/api/v1/reviews").then()
+            .statusCode(HttpStatus.OK.value())
+            .body("content.find { it.awardId == " + audited + " }.auditSample", equalTo(true))
+            .body("content.find { it.awardId == " + other + " }.auditSample", equalTo(false));
+        batchApprove(List.of(item(audited), item(other))).then().statusCode(HttpStatus.OK.value())
+            .body("[0].outcome", equalTo("FAILED"))
+            .body("[0].code", equalTo("audit-sample"))
+            .body("[1].outcome", equalTo("DONE"));
+        assertThat(status(auditedDocument)).isEqualTo("COMPLETED");
+
+        approve(tokenOf(SECRETARY), audited, true).then().statusCode(HttpStatus.OK.value());
+
+        assertThat(status(auditedDocument)).isEqualTo("VERIFIED");
+        assertThat(rows(auditedDocument)).isEqualTo(3);
     }
 
     @Test

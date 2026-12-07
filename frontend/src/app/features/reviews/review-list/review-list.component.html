@@ -240,7 +240,7 @@
           }}</mat-button-toggle>
         </mat-button-toggle-group>
         <div class="reviews__rows-head">
-          @if (visible().length > 0) {
+          @if (batchable().length > 0) {
             <mat-checkbox
               [checked]="allTicked()"
               [indeterminate]="selection().length > 0 && !allTicked()"
@@ -264,6 +264,7 @@
               <mat-checkbox
                 class="reviews__row-select"
                 [checked]="isTicked(item)"
+                [disabled]="item.auditSample"
                 (change)="toggle(item)"
                 [aria-label]="'reviews.batch.selectRow' | transloco: { title: title(item) }"
                 data-testid="batch-select"
@@ -299,6 +300,11 @@
                   }
                   @if (item.reviewer; as reviewer) {
                     <span class="app-st" data-testid="review-reviewer">{{ reviewer.name }}</span>
+                  }
+                  @if (item.auditSample) {
+                    <span class="app-st app-st--wait" data-testid="review-audit">{{
+                      'reviews.queue.audit' | transloco
+                    }}</span>
                   }
                   @if (item.documentCheck; as check) {
                     <span

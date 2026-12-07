@@ -12,10 +12,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param delta      the allowed probability that the bound does not hold
  * @param minUnits   the reviewer-marked documents needed before they replace the shipped counts
  * @param windowDays the days of reviewer marks used
+ * @param auditShare the probability that an uploaded document joins the audit sample (story 3.4.18)
  */
 @ConfigurationProperties(prefix = "app.ocr.risk")
 public record OcrRiskProperties(@DefaultValue("0.02") BigDecimal epsilon,
                                 @DefaultValue("0.10") BigDecimal delta,
                                 @DefaultValue("200") int minUnits,
-                                @DefaultValue("365") int windowDays) {
+                                @DefaultValue("365") int windowDays,
+                                @DefaultValue("0.10") double auditShare) {
 }

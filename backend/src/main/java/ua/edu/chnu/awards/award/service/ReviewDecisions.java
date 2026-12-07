@@ -57,7 +57,29 @@ public class ReviewDecisions {
      */
     @Transactional
     public DecisionOutcome decide(long awardId, ReviewDecisionRequest body) {
+        return apply(awardId, body, true);
+    }
+
+    /**
+     * Applies one item of a batch decision: as {@link #decide(long, ReviewDecisionRequest)}, but an award in the
+     * audit sample is refused and a verified approval marks no fields (story 3.4.18).
+     *
+     * @param awardId the award
+     * @param body    the decision for this item
+     * @return where the award and its request stand afterwards
+     * @throws AwardNotFoundException when the award has no pending request the caller may review
+     * @throws ApiProblemException    422 {@code audit-sample}, and the problems of a single decision
+     */
+    @Transactional
+    public DecisionOutcome decideInBatch(long awardId, ReviewDecisionRequest body) {
+        return apply(awardId, body, false);
+    }
+
+    private DecisionOutcome apply(long awardId, ReviewDecisionRequest body, boolean alone) {
         AwardRequest request = guards.lockedReviewable(awardId);
+        if (!alone) {
+            rules.checkBatchable(awardId);
+        }
         rules.check(body);
         guards.requireNotHeldByOther(request);
         guards.requireVersion(request, body.requestVersion());
@@ -77,7 +99,7 @@ public class ReviewDecisions {
         log.write(request, decidedAt, step.recorded(), caller, comment, delegatorId, now);
         move(request, step, caller, comment, now);
         award.setStatus(step.award());
-        rules.recordVerified(award, body, callerId);
+        rules.recordVerified(award, body, callerId, alone);
         requests.saveAndFlush(request);
         history.decided(award);
         log.audit(request, body.decision(), decidedAt, callerId, delegatorId);

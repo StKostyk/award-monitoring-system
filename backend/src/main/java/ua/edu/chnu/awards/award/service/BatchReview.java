@@ -64,7 +64,7 @@ public class BatchReview {
     private BatchItemResult decide(BatchItem item, BatchDecisionRequest body) {
         long awardId = item.awardId();
         try {
-            return BatchItemResult.done(decisions.decide(awardId, body.of(item)));
+            return BatchItemResult.done(decisions.decideInBatch(awardId, body.of(item)));
         } catch (AwardNotFoundException missing) {
             return BatchItemResult.failed(awardId, "not-found", "The award was not found or is not reviewable");
         } catch (ApiProblemException problem) {

@@ -53,6 +53,7 @@ public class DocumentUpload {
     private final MalwareScreening malware;
     private final UploadLimits limits;
     private final AccessScope access;
+    private final AuditSample auditSample;
 
     /**
      * Attaches a file to the caller's draft.
@@ -105,6 +106,7 @@ public class DocumentUpload {
                 .description(accepted.description())
                 .uploadedBy(award.getOwner())
                 .processingStatus(uploadEvents.initialStatus(type))
+                .auditSample(auditSample.draw(type))
                 .build());
             uploadEvents.queue(saved);
             return DocumentResponse.of(saved);
