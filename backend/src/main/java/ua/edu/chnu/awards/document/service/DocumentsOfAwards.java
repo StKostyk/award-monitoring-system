@@ -3,6 +3,7 @@ package ua.edu.chnu.awards.document.service;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -45,6 +46,11 @@ public class DocumentsOfAwards implements AwardDocuments {
     }
 
     @Override
+    public Set<Long> auditedOf(Collection<Long> awardIds) {
+        return awardIds.isEmpty() ? Set.of() : Set.copyOf(documents.findAuditedAwardIds(awardIds));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<SharedDocument> shownToColleagues(long awardId) {
         return documents.findByAwardIdAndShownToColleaguesTrueOrderByUploadedAtAscIdAsc(awardId).stream()
@@ -67,8 +73,8 @@ public class DocumentsOfAwards implements AwardDocuments {
     }
 
     @Override
-    public void verify(long awardId, long reviewerId) {
-        verification.verify(awardId, reviewerId);
+    public void verify(long awardId, long reviewerId, boolean marked) {
+        verification.verify(awardId, reviewerId, marked);
     }
 
     @Override

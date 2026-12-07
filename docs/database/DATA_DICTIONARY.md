@@ -522,6 +522,7 @@ The minimum approval level is the lowest role that may give the final approval; 
 | `document_type` | `VARCHAR(30)` | NO | `'SUPPORTING_DOCUMENT'` | CK | Chosen by the uploader: `CERTIFICATE`, `DIPLOMA`, `SUPPORTING_DOCUMENT`, `PHOTO` (V025) |
 | `description` | `VARCHAR(500)` | YES | - | - | Optional note of the uploader (V025) |
 | `shown_to_colleagues` | `BOOLEAN` | NO | `FALSE` | - | Owner's choice to show the document to signed-in colleagues while its approved personal award is shared; written only by `PUT /documents/{id}/sharing` and cleared when the award returns to `PRIVATE` (V037) |
+| `audit_sample` | `BOOLEAN` | NO | `FALSE` | - | In the random audit sample: drawn at upload of a certificate or diploma with probability `app.ocr.risk.audit-share` (0.10), independent of the reading; such an award is never decided in a batch, and only these documents' reviewer marks calibrate the document check threshold (V065, 3.4.18; earlier documents stay outside) |
 
 **Processing Status Values** (`processing_status`):
 | Value | Description | Next States |
@@ -582,6 +583,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 - `gin_documents_metadata_path` - GIN on `parsed_metadata jsonb_path_ops`
 - `uq_documents_award_checksum` - Unique B-tree on `(award_id, checksum_sha256)` (V025)
 - `idx_documents_shown` - Partial B-tree on `award_id` where `shown_to_colleagues` (V037)
+- `idx_documents_audit_sample` - Partial B-tree on `award_id` where `audit_sample` (V065)
 
 **Relationships**:
 - BELONGS TO `awards` (N:1) via `award_id`

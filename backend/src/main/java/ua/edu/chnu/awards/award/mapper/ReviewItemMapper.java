@@ -56,6 +56,7 @@ public class ReviewItemMapper {
         }
         Set<Long> awardIds = requests.stream().map(request -> request.getAward().getId()).collect(Collectors.toSet());
         Map<Long, Long> counts = documents.countsOf(awardIds);
+        Set<Long> audited = documents.auditedOf(awardIds);
         Map<Long, Long> delegatorOf = requests.stream()
             .map(request -> Map.entry(request.getId(), rule.grant(request).map(ReviewGrant::delegatorId)))
             .filter(entry -> entry.getValue().isPresent())
@@ -65,11 +66,12 @@ public class ReviewItemMapper {
                 .collect(Collectors.toMap(User::getId, Function.identity()));
         return requests.stream()
             .map(request -> item(request, counts.getOrDefault(request.getAward().getId(), 0L),
+                audited.contains(request.getAward().getId()),
                 Optional.ofNullable(delegatorOf.get(request.getId())).map(delegators::get).orElse(null)))
             .toList();
     }
 
-    private ReviewItem item(AwardRequest request, long documentCount, User delegator) {
+    private ReviewItem item(AwardRequest request, long documentCount, boolean audited, User delegator) {
         Award award = request.getAward();
         StatusEstimator.Timeline timeline = estimator.timeline(award, request);
         return new ReviewItem(award.getId(), request.getId(), request.getVersion(), award.getTitle(),
@@ -77,6 +79,7 @@ public class ReviewItemMapper {
             AwardMapper.organizationRef(award.getOrganization()), AwardMapper.categoryRef(award.getCategory()),
             request.getCurrentLevel(), request.getStatus(), UserRef.of(request.getCurrentReviewer()),
             request.getSubmittedAt(), timeline.deadline(), timeline.overdue(), request.getOverdueNoticedAt(),
-            documentCount, award.getDocumentCheck(), award.getDocumentConfidence(), UserRef.of(delegator), null, null);
+            documentCount, award.getDocumentCheck(), award.getDocumentConfidence(), audited,
+            UserRef.of(delegator), null, null);
     }
 }

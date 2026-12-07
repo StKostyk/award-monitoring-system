@@ -30,6 +30,7 @@ import ua.edu.chnu.awards.organization.dto.OrganizationRef;
  * @param documentCount  how many documents the award has
  * @param documentCheck  how the award compares with its certificates; null without a certificate or diploma
  * @param documentConfidence the lowest confidence among the compared fields; null without a reading
+ * @param auditSample    whether a document of the award is in the random audit sample, never decided in a batch
  * @param delegatedFrom  the person whose delegation lets the caller review it, null under an own role
  * @param canTakeOver    whether the caller may take the request over from its holder; set only on the item of one award
  * @param canEscalate    whether the caller may escalate the request; set only on the item of one award
@@ -39,8 +40,8 @@ public record ReviewItem(Long awardId, Long requestId, Long requestVersion, Stri
                          AwardRecipient recipient, UserRef owner, OrganizationRef organization, CategoryRef category,
                          ApprovalLevel level, RequestStatus status, UserRef reviewer, Instant submittedAt,
                          Instant deadline, boolean overdue, Instant overdueNoticedAt, long documentCount,
-                         DocumentCheckStatus documentCheck, BigDecimal documentConfidence, UserRef delegatedFrom,
-                         Boolean canTakeOver, Boolean canEscalate) {
+                         DocumentCheckStatus documentCheck, BigDecimal documentConfidence, boolean auditSample,
+                         UserRef delegatedFrom, Boolean canTakeOver, Boolean canEscalate) {
 
     /**
      * The same item with the flags of what the caller is offered set.
@@ -52,6 +53,6 @@ public record ReviewItem(Long awardId, Long requestId, Long requestVersion, Stri
     public ReviewItem withOffers(boolean takeOver, boolean escalate) {
         return new ReviewItem(awardId, requestId, requestVersion, title, titleUk, recipient, owner, organization,
             category, level, status, reviewer, submittedAt, deadline, overdue, overdueNoticedAt, documentCount,
-            documentCheck, documentConfidence, delegatedFrom, takeOver, escalate);
+            documentCheck, documentConfidence, auditSample, delegatedFrom, takeOver, escalate);
     }
 }

@@ -1146,8 +1146,10 @@ paths:
         failed item never undoes the others. The answer holds one result per item in the order sent: `DONE` with
         the award's `status`, `level` and `documentCheck` as found when deciding, or `FAILED` with the problem type slug of that item (`request-claimed`,
         `request-stale`, `request-closed`, `no-higher-level`, `escalation-not-upward`, `validation-failed`,
-        `not-found`, or `try-again` when
-        the database refused the item, e.g. a lock timeout) and a `detail`.
+        `not-found`, `audit-sample` for an award with a document in the random audit sample, which is decided
+        on its own, or `try-again` when
+        the database refused the item, e.g. a lock timeout) and a `detail`. A verified approval in a batch verifies
+        the documents but records no field marks; only a single decision confirms the shown fields.
         One audit row `REVIEW_BATCH` (decision, items, done, failed) besides the per-item rows; every decided owner
         gets the e-mail of the single decision (`award:approve:level1`, 4.1.4).
         The 422 codes of a single decision (`comment` `too-long`, `verified` `no-documents`) are returned per item as
@@ -6796,6 +6798,11 @@ components:
           minimum: 0
           maximum: 1
           description: The lowest confidence among the compared fields
+        auditSample:
+          type: boolean
+          description: >
+            Whether a document of the award is in the random audit sample (one certificate or diploma upload in ten): it is decided on its
+            own, never in a batch, and its marks calibrate the document check threshold
         delegatedFrom:
           description: The delegator when only a delegation lets the caller review the request
           oneOf:

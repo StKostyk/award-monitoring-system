@@ -81,6 +81,7 @@ const REASONS = [
   'escalation-not-upward',
   'validation-failed',
   'not-found',
+  'audit-sample',
   'try-again',
 ];
 
@@ -196,8 +197,10 @@ export class ReviewListComponent implements OnInit {
   readonly selection = computed(() =>
     this.visible().filter((item) => this.ticked().has(item.awardId)),
   );
+  /** The awards on the page a batch may decide: an award in the audit sample is decided on its own. */
+  readonly batchable = computed(() => this.visible().filter((item) => !item.auditSample));
   readonly allTicked = computed(
-    () => this.visible().length > 0 && this.selection().length === this.visible().length,
+    () => this.batchable().length > 0 && this.selection().length === this.batchable().length,
   );
   /** «Передати декану» when every ticked request waits at the faculty secretary. */
   readonly escalateTarget = computed<ApprovalLevel | null>(() =>
@@ -335,6 +338,9 @@ export class ReviewListComponent implements OnInit {
   }
 
   toggle(item: ReviewItem): void {
+    if (item.auditSample) {
+      return;
+    }
     const next = new Set(this.ticked());
     if (!next.delete(item.awardId)) {
       next.add(item.awardId);
@@ -344,7 +350,7 @@ export class ReviewListComponent implements OnInit {
 
   toggleAll(): void {
     this.ticked.set(
-      this.allTicked() ? new Set() : new Set(this.visible().map((item) => item.awardId)),
+      this.allTicked() ? new Set() : new Set(this.batchable().map((item) => item.awardId)),
     );
   }
 

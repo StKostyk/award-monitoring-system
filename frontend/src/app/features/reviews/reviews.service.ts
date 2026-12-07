@@ -44,6 +44,8 @@ export interface ReviewItem {
   documentCheck: DocumentCheck | null;
   /** The lowest field probability (confidence while the field model is off), 0 to 1; null when not read yet. */
   documentConfidence: number | null;
+  /** A document is in the random audit sample: decided on its own, never in a batch. */
+  auditSample: boolean;
   delegatedFrom: UserRef | null;
   /** Set by `item()`, null on queue pages and claim responses. */
   canTakeOver: boolean | null;

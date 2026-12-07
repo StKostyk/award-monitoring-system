@@ -75,6 +75,8 @@ class DocumentUploadTest {
     private final Organization department = TestUsers.organization(64L, OrganizationType.DEPARTMENT);
     private final User owner = TestUsers.person(OWNER_ID, "owner@chnu.edu.ua", department);
 
+    private double nextDraw = 0.5;
+
     @BeforeEach
     void setUp() {
         when(access.callerId()).thenReturn(OWNER_ID);
@@ -113,6 +115,19 @@ class DocumentUploadTest {
         assertThat(response.description()).isEqualTo("Скан диплома");
         assertThat(response.uploadedBy().id()).isEqualTo(OWNER_ID);
         assertThat(response.processing().status()).hasToString("PENDING");
+        assertThat(saved.isAuditSample()).isFalse();
+    }
+
+    @Test
+    void ac1_aDrawBelowTheShareAtUploadPutsTheDocumentInTheAuditSample() {
+        draft(AwardStatus.DRAFT, owner);
+        nextDraw = 0.09;
+
+        upload.upload(AWARD_ID, file("cert.pdf", PDF), DocumentType.CERTIFICATE, null);
+
+        ArgumentCaptor<Document> row = ArgumentCaptor.forClass(Document.class);
+        verify(documents).saveAndFlush(row.capture());
+        assertThat(row.getValue().isAuditSample()).isTrue();
     }
 
     @Test
@@ -256,6 +271,7 @@ class DocumentUploadTest {
             new AwardOwnership(awards, mock(UserAccounts.class), mock(OrganizationLookup.class), access,
                 mock(ManagedOwners.class)),
             new DocumentContent(), storage, properties, OcrPropertiesHelper.uploadEvents(events, reading),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)), malware, limits, access);
+            new TransactionTemplate(mock(PlatformTransactionManager.class)), malware, limits, access,
+            OcrPropertiesHelper.auditSample(() -> nextDraw));
     }
 }

@@ -1296,6 +1296,7 @@
   },
   "reviews": {
     "queue": {
+      "audit": "Audit sample",
       "title": "Queue",
       "left": "{{count}} left",
       "selectionGone": "This request is no longer in the queue.",
@@ -1558,6 +1559,7 @@
         "escalation-not-upward": "Your role covers the next level",
         "validation-failed": "No documents for the “documents verified” mark",
         "not-found": "The award was not found or is no longer yours to review",
+        "audit-sample": "The award is in the audit sample: review it on its own, field by field",
         "try-again": "A temporary error; try again",
         "unknown": "The action failed"
       }

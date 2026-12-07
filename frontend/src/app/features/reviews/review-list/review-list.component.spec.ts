@@ -67,6 +67,7 @@ function reviewItem(overrides: Partial<ReviewItem> = {}): ReviewItem {
     documentCount: 2,
     documentCheck: null,
     documentConfidence: null,
+    auditSample: false,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,
@@ -114,7 +115,7 @@ const translations = {
         reasons: { 'request-claimed': 'Взято в роботу іншим рецензентом', unknown: 'Не вдалося' },
       },
       decide: { to: { DEAN: 'декану' } },
-      queue: { selectionGone: 'Цього запиту більше немає в черзі.' },
+      queue: { selectionGone: 'Цього запиту більше немає в черзі.', audit: 'Вибіркова перевірка' },
     },
     awards: { levels: { FACULTY_SECRETARY: 'секретар факультету', DEAN: 'декан' } },
     categories: { levels: { NATIONAL: 'Національний' } },
@@ -750,6 +751,25 @@ describe('ReviewListComponent', () => {
     expect(text('batch-escalate')).toBe('Передати декану');
     tick('batch-select-all');
     expect(element().querySelector('[data-testid="batch-actions"]')).toBeNull();
+  });
+
+  it('3_4_18_ac2_an_audit_sample_row_is_marked_and_never_enters_a_batch', async () => {
+    await create();
+    load([reviewItem({ auditSample: true }), reviewItem({ awardId: 6, requestId: 9 })]);
+
+    const rows = element().querySelectorAll('[data-testid="review-item"]');
+    expect(rows[0].querySelector('[data-testid="review-audit"]')?.textContent?.trim()).toBe(
+      'Вибіркова перевірка',
+    );
+    expect(rows[1].querySelector('[data-testid="review-audit"]')).toBeNull();
+    const boxes = element().querySelectorAll<HTMLInputElement>(
+      '[data-testid="batch-select"] input[type="checkbox"]',
+    );
+    expect(boxes[0].disabled).toBe(true);
+    tick('batch-select-all');
+
+    expect(text('batch-selected')).toBe('Вибрано: 1');
+    expect(text('batch-approve')).toBe('Затвердити (1)');
   });
 
   it('ac4_6_a_row_checkbox_does_not_open_the_award', async () => {

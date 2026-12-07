@@ -46,6 +46,7 @@ public class RiskThresholdStore {
                   from ocr_field_reviews r
                   join documents d on d.document_id = r.document_id
                  where d.processing_status = 'VERIFIED'
+                   and d.audit_sample
                    and r.field in ('titleUk', 'awardingOrganization', 'awardDate')
                  group by r.document_id
                 having max(r.reviewed_at) >= :since) u
@@ -78,7 +79,8 @@ public class RiskThresholdStore {
     }
 
     /**
-     * The documents of verified approvals with reviewer marks, grouped by their lowest field probability (AC-5.3).
+     * The verified documents of the audit sample with reviewer marks, grouped by their lowest field probability
+     * (AC-5.3, 3.4.18).
      *
      * @param since the earliest mark that counts
      * @return the bins, lowest first

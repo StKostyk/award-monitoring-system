@@ -3,6 +3,7 @@ package ua.edu.chnu.awards.award;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import ua.edu.chnu.awards.award.dto.SharedDocument;
 import ua.edu.chnu.awards.award.entity.Award;
@@ -27,6 +28,14 @@ public interface AwardDocuments {
      * @return the counts by award id
      */
     Map<Long, Long> countsOf(Collection<Long> awardIds);
+
+    /**
+     * Which of several awards have a document in the random audit sample, which is never approved in a batch.
+     *
+     * @param awardIds the awards
+     * @return the ids of those awards
+     */
+    Set<Long> auditedOf(Collection<Long> awardIds);
 
     /**
      * The documents the owner shows to colleagues, in upload order.
@@ -70,6 +79,8 @@ public interface AwardDocuments {
      *
      * @param awardId    the award
      * @param reviewerId the reviewer who approved
+     * @param marked     true for an approval of this award alone, whose shown fields count as confirmed; false in a
+     *                   batch, which verifies the documents without marking their fields
      */
-    void verify(long awardId, long reviewerId);
+    void verify(long awardId, long reviewerId, boolean marked);
 }

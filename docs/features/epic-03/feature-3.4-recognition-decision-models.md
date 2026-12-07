@@ -173,7 +173,8 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   have a wrong field ≤ ε) ≥ 1 − δ (the joint risk is monotone in λ, so the fixed sequence needs no correction);
   the unit test checks it on simulated data (10 000 runs, observed violation rate within the binomial interval of
   δ), and the admin guide states the condition.
-- **AC-5.3** (Source) Given reviewer marks of verified approvals of the last 365 days (3.3 AC-4.5: unit wrong when a
+- **AC-5.3** (Source) Given reviewer marks of verified approvals of the last 365 days on documents of the random audit
+  sample (3.4.18: drawn at upload with p = 0.10, never decided in a batch) (3.3 AC-4.5: unit wrong when a
   field is flagged), when there are at least 200 units, then they are the calibration units; otherwise the counts
   shipped in `field-model.json` (the real set's calibration split) are used; the source is stored.
 - **AC-5.4** (Job) The job runs at `APP_OCR_CALIBRATION_CRON` (default `0 0 5 * * *`, Europe/Kyiv), stores a row in
@@ -438,8 +439,9 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
    application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. With the
    switch off and `APP_OCR_CALIBRATION_CRON` a minute ahead: no new `ocr_risk_thresholds` row, no
    `OCR_THRESHOLD_COMPUTED` audit row, the log line «Document check threshold not computed». (AC-4.5, 3.4.11)
-8. Seed 152 verified units with psql (`VERIFIED` documents with marks on title, issuer and date: 150 at 0.995, 2
-   with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99), wait for the job.
+8. Seed 152 verified units with psql (`VERIFIED` documents with `audit_sample` true and marks on title, issuer and
+   date: 150 at 0.995, 2 with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99;
+   units outside the audit sample do not count, 3.4.18), wait for the job.
    Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ = 0.98, errors 0 and a curve of 3 points (0.97
    fails); audit `OCR_THRESHOLD_COMPUTED` (`to` 0.98); checks of open requests recomputed; a second run stores a
    row and no audit row. (AC-5.1, AC-5.3, AC-5.4)
