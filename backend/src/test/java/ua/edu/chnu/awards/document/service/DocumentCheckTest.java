@@ -272,6 +272,22 @@ class DocumentCheckTest {
     }
 
     @Test
+    void ac2_without_a_threshold_not_even_probability_one_matches() {
+        attach(certificate(field(FieldExtractor.TITLE, TITLE, 1.0), field(FieldExtractor.ISSUER, ISSUER, 1.0),
+            field(FieldExtractor.DATE, DATE, 1.0)));
+        DocumentCheck none = new DocumentCheck(documents, aliases, new IssuerMatcher(mock(OrganizationLookup.class)),
+            OcrPropertiesHelper.thresholds(shipped, "1.00"), jdbc, shipped);
+
+        DocumentCheck.Result result = none.evaluate(award);
+
+        assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::probability)
+            .containsOnly(new BigDecimal("1.0000"));
+        assertThat(result.fields().values()).extracting(DocumentCheck.FieldCheck::result)
+            .containsOnly(FieldResult.LOW);
+        assertThat(result.status()).isEqualTo(DocumentCheckStatus.CHECK);
+    }
+
+    @Test
     void ac4_1_a_reading_stored_without_features_gets_the_fallback_calibration() {
         attach(certificate(field(FieldExtractor.TITLE, TITLE, 1.0), field(FieldExtractor.ISSUER, ISSUER, 1.0),
             field(FieldExtractor.DATE, DATE, 0.4)));

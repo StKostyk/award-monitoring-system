@@ -10,6 +10,7 @@ import ua.edu.chnu.awards.document.config.OcrProperties;
 import ua.edu.chnu.awards.document.config.OcrRiskProperties;
 import ua.edu.chnu.awards.document.dto.OcrRiskBound;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
+import ua.edu.chnu.awards.document.dto.ThresholdInForce;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,10 +31,15 @@ public class RiskThresholds {
     /**
      * The value a read field needs to count as a match.
      *
-     * @return the chosen threshold on the calibrated probability, or the reading threshold while the model is off
+     * @return the chosen threshold on the calibrated probability, not found when no tested value passed; the reading
+     *         threshold while the model is off
      */
-    public BigDecimal inForce() {
-        return model.active() ? current().threshold() : properties.threshold();
+    public ThresholdInForce inForce() {
+        if (!model.active()) {
+            return new ThresholdInForce(properties.threshold(), true);
+        }
+        OcrRiskThreshold current = current();
+        return new ThresholdInForce(current.threshold(), current.found());
     }
 
     /**
@@ -52,8 +58,7 @@ public class RiskThresholds {
      */
     public OcrRiskBound bound() {
         OcrRiskThreshold current = current();
-        return new OcrRiskBound(model.active() && current.threshold().compareTo(BigDecimal.ONE) < 0,
-            current.epsilon(), current.delta());
+        return new OcrRiskBound(model.active() && current.found(), current.epsilon(), current.delta());
     }
 
     /**
@@ -67,7 +72,8 @@ public class RiskThresholds {
     OcrRiskThreshold compute(List<LearnThenTestUtils.UnitBin> bins, String source, Instant computedAt) {
         LearnThenTestUtils.Computation result = LearnThenTestUtils.compute(bins, risk.epsilon().doubleValue(),
             risk.delta().doubleValue());
-        return new OcrRiskThreshold(result.threshold(), risk.epsilon(), risk.delta(), source, result.units(),
-            result.errors(), computedAt, result.curve());
+        BigDecimal threshold = result.found() ? result.threshold() : BigDecimal.ONE;
+        return new OcrRiskThreshold(threshold, risk.epsilon(), risk.delta(), source, result.units(), result.errors(),
+            computedAt, result.curve());
     }
 }

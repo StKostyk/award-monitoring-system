@@ -6920,7 +6920,7 @@ components:
           type: number
           minimum: 0.5
           maximum: 1
-          description: Lowest field probability an award needs for `MATCHES`; 1 when no threshold passed
+          description: Lowest field probability an award needs for `MATCHES`; 1 stands for no threshold when none passed, and then no award matches, not even one with probability 1
         epsilon:
           type: number
           description: Bound on the share of `MATCHES` awards with a wrong field

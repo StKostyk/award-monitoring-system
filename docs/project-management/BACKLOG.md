@@ -104,6 +104,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.14 | Judge read fields by the calibrated probability against the threshold in force | 2 | ✅ Done | SCRUM-233 | [#648](https://github.com/StKostyk/award-monitoring-system/issues/648) |
 | 3.4.15 | Field flag honours 409 request-claimed in the document check panel | 1 | ✅ Done | SCRUM-234 | [#650](https://github.com/StKostyk/award-monitoring-system/issues/650) |
 | 3.4.16 | Kind class dyplom suggests the Ukrainian title «Диплом», not the Latin «Dyplom» | 1 | ✅ Done | SCRUM-235 | [#652](https://github.com/StKostyk/award-monitoring-system/issues/652) |
+| 3.4.17 | Learn-then-test returns no threshold when 0.99 already fails | 2 | 👀 In review | SCRUM-238 | [#660](https://github.com/StKostyk/award-monitoring-system/issues/660) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
@@ -285,7 +286,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.13 | Users search matches names typed in decomposed Unicode | 1 | ✅ Done | SCRUM-193 | [#526](https://github.com/StKostyk/award-monitoring-system/issues/526) |
 | 9.7.14 | Onboarding tour tailored per role | 3 | ✅ Done | SCRUM-202 | [#558](https://github.com/StKostyk/award-monitoring-system/issues/558) |
 | 9.7.15 | Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 3 | ✅ Done | SCRUM-236 | [#655](https://github.com/StKostyk/award-monitoring-system/issues/655) |
-| 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | 👀 In review | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
+| 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | ✅ Done | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
 
 ### Later epics
 | ID | Story | Points | Epic |

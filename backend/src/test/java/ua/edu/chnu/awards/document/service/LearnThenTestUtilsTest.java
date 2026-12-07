@@ -41,20 +41,21 @@ class LearnThenTestUtilsTest {
     }
 
     @Test
-    void ac5_1_threshold_is_one_when_the_first_test_fails() {
-        Computation result = LearnThenTestUtils.compute(List.of(bin("0.99", 10, 3), bin("0.40", 10, 5)), EPSILON,
-            DELTA);
+    void ac1_no_threshold_when_the_first_test_fails() {
+        Computation result = LearnThenTestUtils.compute(List.of(bin("1.00", 5, 0), bin("0.99", 10, 3),
+            bin("0.40", 10, 5)), EPSILON, DELTA);
 
-        assertThat(result.threshold()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(result.found()).isFalse();
+        assertThat(result.threshold()).isNull();
         assertThat(result.errors()).isZero();
         assertThat(result.curve()).hasSize(1);
     }
 
     @Test
-    void ac5_1_without_units_nothing_passes() {
+    void ac1_without_units_no_threshold_is_found() {
         Computation result = LearnThenTestUtils.compute(List.of(), EPSILON, DELTA);
 
-        assertThat(result.threshold()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(result.found()).isFalse();
         assertThat(result.units()).isZero();
     }
 
@@ -73,9 +74,10 @@ class LearnThenTestUtilsTest {
         int passing = 0;
         for (int run = 0; run < RUNS; run++) {
             Computation result = LearnThenTestUtils.compute(sample(random), EPSILON, DELTA);
-            if (result.threshold().compareTo(BigDecimal.ONE) < 0) {
-                passing++;
+            if (!result.found()) {
+                continue;
             }
+            passing++;
             if (trueRisk(result.threshold()) > EPSILON) {
                 violations++;
             }

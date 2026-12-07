@@ -165,8 +165,9 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
 - **AC-5.1** (Procedure) Given n calibration units (one per document with its compared fields: the lowest
   probability and whether any field is wrong), when the threshold is computed, then for λ = 0.99, 0.98, …, 0.50 in
   that order k(λ) is the number of units with lowest probability ≥ λ and a wrong field and p(λ) = P(Bin(n, ε) ≤
-  k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99 already fails, λ̂ = 1
-  (no award is `MATCHES`). Defaults ε = 0.02, δ = 0.10 (`app.ocr.risk.*`). The share of wrong units among those at
+  k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99 already fails, there is no
+  threshold (λ̂ = +∞, stored as 1): no award is `MATCHES`, not even one with probability 1, and bulk approval is off
+  until the next run finds one. Defaults ε = 0.02, δ = 0.10 (`app.ocr.risk.*`). The share of wrong units among those at
   or above λ̂ is stored as an estimate, not a bound.
 - **AC-5.2** (Guarantee) Given exchangeable units, then the procedure gives P(share of awards that are `MATCHES` and
   have a wrong field ≤ ε) ≥ 1 − δ (the joint risk is monotone in λ, so the fixed sequence needs no correction);
@@ -474,8 +475,8 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
   at once: `OcrThresholdFT#d2_*` and `DuplicateModelFT#d2_*` start two runs behind the held advisory lock and check
   that both wait on it.
 - D3 Leave fewer than 200 units (default). Expected: source `SHIPPED`, λ̂ from the shipped counts.
-- D4 Seed units so that λ = 0.99 already fails. Expected: λ̂ = 1, every award «Перевірте поля», no bound line in
-  the dialog.
+- D4 Seed units so that λ = 0.99 already fails. Expected: no threshold (stored as 1), every award «Перевірте поля»,
+  including one whose fields all read with probability 1, no bound line in the dialog.
 - D5 Session expired with the batch dialog open, then approve. Expected: sign-in, nothing decided.
 - D6 Hidden in state: the bound line is absent when the filter is not «Збігається з документом» and in a batch
   without «Документи перевірено».
