@@ -324,7 +324,7 @@ least 0.5, the owner is warned and has to confirm the submission; a date typo of
 not reported.
 
 - **Parameters**: a weekly job (Monday 05:30 Kyiv, `APP_DUPLICATE_FIT_CRON`) refits them by EM on the candidate pairs
-  of the database once there are at least `app.duplicates.min-pairs` (2000); before that it stores the parameters
+  of the database once there are at least `app.duplicates.min-pairs` (10 000); before that it stores the parameters
   shipped in `duplicate-model.json`. Each run adds a row to `duplicate_model_fits` (source `EM` or `SHIPPED`).
 
 ---
