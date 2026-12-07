@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.analytics.service;
 
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.stream.IntStream;
 
@@ -7,8 +8,9 @@ import ua.edu.chnu.awards.common.StatisticsUtils;
 
 /**
  * Distribution functions of the count models behind the analytics highlights: the exact conditional test of two
- * periods, Poisson and negative-binomial funnel tails, the regularized lower incomplete gamma function of the
- * gamma-Poisson posterior and the Benjamini-Hochberg step-up procedure.
+ * periods and its beta-binomial variant for overdispersed units with the chi-square test choosing between them,
+ * Poisson and negative-binomial funnel tails, the regularized lower incomplete gamma function of the gamma-Poisson
+ * posterior and the Benjamini-Hochberg step-up procedure.
  */
 final class CountStatisticsUtils {
 
@@ -21,6 +23,9 @@ final class CountStatisticsUtils {
     private static final double EPSILON = 1e-15;
     private static final double TINY = 1e-300;
     private static final int MAX_ITERATIONS = 100_000;
+    private static final double DISPERSION_LEVEL = 0.05;
+    private static final double MIN_CORRELATION = 1e-6;
+    private static final double MAX_CORRELATION = 0.999;
 
     private CountStatisticsUtils() {
     }
@@ -32,6 +37,12 @@ final class CountStatisticsUtils {
      * @return ln Gamma(x)
      */
     static double logGamma(double x) {
+        if (x <= 0) {
+            throw new IllegalArgumentException("logGamma needs a positive argument: " + x);
+        }
+        if (x < HALF) {
+            return logGamma(x + 1) - Math.log(x);
+        }
         double shifted = x - 1;
         double series = LANCZOS[0];
         for (int i = 1; i < LANCZOS.length; i++) {
@@ -75,6 +86,113 @@ final class CountStatisticsUtils {
         double lower = StatisticsUtils.binomialCdf(current, total, share);
         double upper = StatisticsUtils.binomialCdf(previous, total, 1 - share);
         return Math.min(1, 2 * Math.min(lower, upper));
+    }
+
+    /**
+     * The two-sided p-values of the two periods of every unit of a level. A chi-square test of the binomial variance
+     * over the units with counts decides the model: at a p-value below 0.05 the current count of each unit is
+     * beta-binomial BB(n, 2a share, 2a (1 - share)) with a = (1 - rho) / (2 rho) and the intra-class correlation rho
+     * estimated by moments; otherwise, or when the estimate is below 1e-6 (where both tests agree), the exact
+     * conditional binomial test stays.
+     *
+     * @param current  the counts of the current period, one per unit
+     * @param previous the counts of the previous period, one per unit
+     * @param share    the current period's share of the time of both periods
+     * @return the p-values, one per unit
+     */
+    static double[] periodsPValues(long[] current, long[] previous, double share) {
+        int units = current.length;
+        double[] pValues = new double[units];
+        if (share <= 0 || share >= 1) {
+            Arrays.fill(pValues, 1);
+            return pValues;
+        }
+        double rho = overdispersed(current, previous, share) ? intraclassCorrelation(current, previous, share) : 0;
+        double size = (1 - rho) / (2 * rho);
+        for (int i = 0; i < units; i++) {
+            pValues[i] = rho >= MIN_CORRELATION
+                ? betaBinomialPValue(current[i], current[i] + previous[i], 2 * size * share, 2 * size * (1 - share))
+                : periodsPValue(current[i], previous[i], share);
+        }
+        return pValues;
+    }
+
+    /**
+     * The moment estimate of the intra-class correlation of the current counts given the totals: the excess of the
+     * squared deviations from n share over their binomial expectation, scaled by the sum of n (n - 1) share
+     * (1 - share), within [0, 0.999].
+     *
+     * @param current  the counts of the current period, one per unit
+     * @param previous the counts of the previous period, one per unit
+     * @param share    the current period's share of the time of both periods, strictly between 0 and 1
+     * @return the estimate, 0 when no unit has two counts
+     */
+    static double intraclassCorrelation(long[] current, long[] previous, double share) {
+        double variance = share * (1 - share);
+        double excess = 0;
+        double scale = 0;
+        for (int i = 0; i < current.length; i++) {
+            double total = current[i] + previous[i];
+            double deviation = current[i] - total * share;
+            excess += deviation * deviation - total * variance;
+            scale += total * (total - 1) * variance;
+        }
+        return scale > 0 ? Math.clamp(excess / scale, 0, MAX_CORRELATION) : 0;
+    }
+
+    /**
+     * The two-sided p-value of a beta-binomial count: min(1, 2 min(P(X at most x), P(X at least x))).
+     *
+     * @param x     the observed count
+     * @param total the number of trials n
+     * @param alpha the first beta shape
+     * @param beta  the second beta shape
+     * @return the p-value, 1 without trials
+     */
+    static double betaBinomialPValue(long x, long total, double alpha, double beta) {
+        if (total == 0) {
+            return 1;
+        }
+        double logNorm = logGamma(alpha + beta) - logGamma(alpha) - logGamma(beta) + logGamma(total + 1.0)
+            - logGamma(total + alpha + beta);
+        double lower = 0;
+        double upper = 0;
+        for (long k = 0; k <= total; k++) {
+            double mass = Math.exp(logNorm + logGamma(k + alpha) + logGamma(total - k + beta) - logGamma(k + 1.0)
+                - logGamma(total - k + 1.0));
+            if (k <= x) {
+                lower += mass;
+            }
+            if (k >= x) {
+                upper += mass;
+            }
+        }
+        return Math.min(1, 2 * Math.min(lower, upper));
+    }
+
+    /**
+     * The upper tail of the chi-square distribution.
+     *
+     * @param statistic the observed statistic
+     * @param freedom   the degrees of freedom
+     * @return P(chi-square at least statistic)
+     */
+    static double chiSquareUpperTail(double statistic, int freedom) {
+        return statistic <= 0 ? 1 : 1 - regularizedGammaP(freedom * HALF, statistic * HALF);
+    }
+
+    private static boolean overdispersed(long[] current, long[] previous, double share) {
+        double statistic = 0;
+        int freedom = 0;
+        for (int i = 0; i < current.length; i++) {
+            long total = current[i] + previous[i];
+            if (total > 0) {
+                double deviation = current[i] - total * share;
+                statistic += deviation * deviation / (total * share * (1 - share));
+                freedom++;
+            }
+        }
+        return freedom > 0 && chiSquareUpperTail(statistic, freedom) < DISPERSION_LEVEL;
     }
 
     /**

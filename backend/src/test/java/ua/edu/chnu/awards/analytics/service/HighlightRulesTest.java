@@ -24,6 +24,7 @@ class HighlightRulesTest {
     private static final int MIN_GROUP_SIZE = 5;
     private static final long SMALL_GROUP = 3;
     private static final double EQUAL = 0.5;
+    private static final int STEADY_UNITS = 4;
 
     private final HighlightRules rules = new HighlightRules(new AnalyticsProperties(MIN_GROUP_SIZE, 500, 10,
         Duration.ofMinutes(5), Duration.ofDays(2)));
@@ -35,7 +36,7 @@ class HighlightRulesTest {
 
     @Test
     void ac1_aGrowthNeedsTheExactTestToReject() {
-        List<UnitHighlight> growth = rules.of(List.of(row(1, SMALL_GROUP, 20, 5)), totals(20, 3), EQUAL);
+        List<UnitHighlight> growth = rules.of(steady(row(1, SMALL_GROUP, 20, 5)), totals(20, 3), EQUAL);
 
         assertThat(growth).extracting(UnitHighlight::type).containsExactly(UnitHighlight.Type.GROWTH);
         assertThat(growth.getFirst().pValue()).isCloseTo(0.004077315330505371, within(1e-12));
@@ -45,7 +46,7 @@ class HighlightRulesTest {
 
     @Test
     void ac1_aDeclineNeedsTheExactTestToReject() {
-        List<UnitHighlight> decline = rules.of(List.of(row(1, SMALL_GROUP, 2, 12)), totals(2, 3), EQUAL);
+        List<UnitHighlight> decline = rules.of(steady(row(1, SMALL_GROUP, 2, 12)), totals(2, 3), EQUAL);
 
         assertThat(decline).extracting(UnitHighlight::type).containsExactly(UnitHighlight.Type.DECLINE);
         assertThat(decline.getFirst().pValue()).isCloseTo(0.012939453125, within(1e-12));
@@ -54,11 +55,11 @@ class HighlightRulesTest {
 
     @Test
     void ac1_aPartialCurrentYearIsNoDecline() {
-        UnitComparisonRow row = row(1, SMALL_GROUP, 160, 200);
+        UnitComparisonRow row = row(1, SMALL_GROUP, 150, 210);
 
-        assertThat(rules.of(List.of(row), totals(160, 3), EQUAL)).extracting(UnitHighlight::type)
+        assertThat(rules.of(steady(row), totals(150, 3), EQUAL)).extracting(UnitHighlight::type)
             .containsExactly(UnitHighlight.Type.DECLINE);
-        assertThat(rules.of(List.of(row), totals(160, 3), 4.08 / 9.08)).isEmpty();
+        assertThat(rules.of(steady(row), totals(150, 3), 4.08 / 9.08)).isEmpty();
     }
 
     @Test
@@ -164,13 +165,35 @@ class HighlightRulesTest {
         UnitComparisonRow facultyLevel = new UnitComparisonRow(unit(4), true, true, 3, Figure.of(0, 0), 0, null,
             null, 0, List.of(), null);
 
-        List<UnitHighlight> highlights = rules.of(List.of(growing, empty, withoutMembers, facultyLevel),
-            totals(20, 9), EQUAL);
+        List<UnitComparisonRow> rows = new ArrayList<>(List.of(growing, empty, withoutMembers, facultyLevel));
+        rows.addAll(steady(row(5, 0, 0, 0)).subList(1, STEADY_UNITS + 1));
+
+        List<UnitHighlight> highlights = rules.of(rows, totals(20, 9), EQUAL);
 
         assertThat(highlights).extracting(UnitHighlight::type, highlight -> highlight.unit().id(),
                 UnitHighlight::current, UnitHighlight::previous)
             .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, 2L, 0L, 0L),
                 tuple(UnitHighlight.Type.GROWTH, 1L, 20L, 5L));
+    }
+
+    @Test
+    void ac1_anOverdispersedLevelTestsItsUnitsBetaBinomially() {
+        List<UnitComparisonRow> rows = List.of(row(1, SMALL_GROUP, 20, 2), row(2, SMALL_GROUP, 2, 20),
+            row(3, SMALL_GROUP, 18, 3), row(4, SMALL_GROUP, 3, 18));
+
+        assertThat(rules.of(rows, totals(43, 12), EQUAL)).isEmpty();
+        assertThat(CountStatisticsUtils.periodsPValue(20, 2, EQUAL)).isLessThan(0.001);
+    }
+
+    @Test
+    void ac1_aLevelWithOneCountedUnitTestsItAgainstItsOwnDispersion() {
+        assertThat(types(row(1, SMALL_GROUP, 20, 5), totals(20, 3))).isEmpty();
+    }
+
+    private static List<UnitComparisonRow> steady(UnitComparisonRow row) {
+        List<UnitComparisonRow> rows = new ArrayList<>(List.of(row));
+        LongStream.rangeClosed(11, 10 + STEADY_UNITS).forEach(id -> rows.add(row(id, SMALL_GROUP, 10, 10)));
+        return rows;
     }
 
     private List<UnitHighlight.Type> types(UnitComparisonRow row, UnitTotals totals) {

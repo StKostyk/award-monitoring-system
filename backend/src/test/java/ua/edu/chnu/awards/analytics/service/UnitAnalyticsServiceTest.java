@@ -185,7 +185,7 @@ class UnitAnalyticsServiceTest {
         List<UnitHighlight> highlights = read(FACULTY, figures).highlights();
 
         assertThat(highlights).extracting(UnitHighlight::type, highlight -> highlight.unit().id())
-            .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, DMA), tuple(UnitHighlight.Type.GROWTH, DAI));
+            .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, DMA));
     }
 
     @Test
