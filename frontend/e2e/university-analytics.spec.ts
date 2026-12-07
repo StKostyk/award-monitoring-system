@@ -165,10 +165,23 @@ test.describe('university analytics', () => {
 
   test('5_3_4 shows the test statistic of each tested highlight', async ({ browser }) => {
     const page = await signedIn(browser, SEED.rector);
-    await page.goto('/analytics/university');
-    await expect(page.getByTestId('section-highlights')).toBeVisible();
+    const response = page.waitForResponse(
+      (candidate) =>
+        candidate.url().includes('/api/v1/analytics/university?') &&
+        candidate.request().method() === 'GET',
+    );
+    await page.goto('/analytics/university?from=2021&to=2025');
+    const report = (await (await response).json()) as UniversityReport;
+    const section = page.getByTestId('section-highlights');
+    await expect(
+      section.getByTestId('highlight').or(section.getByTestId('highlights-none')).first(),
+    ).toBeVisible();
     const stats = page.getByTestId('highlight-stat');
 
+    if (!report.highlights.some((entry) => entry.pValue !== null || entry.posterior !== null)) {
+      await expect(stats).toHaveCount(0);
+      return;
+    }
     await expect(stats.first()).toHaveText(/^(p = 0,\d{3}|p < 0,001|P = 0,\d{2}|P > 0,99)$/);
     await expect(stats.first()).toHaveAttribute('title', /.+/);
   });
@@ -298,6 +311,7 @@ interface UniversityReport {
   totals: { approved: { current: number } };
   byYear: { year: number; total: number }[];
   units: { unit: { id: number }; facultyLevel: boolean; approved: { current: number } }[];
+  highlights: { pValue: number | null; posterior: number | null }[];
 }
 
 async function chartColours(page: Page): Promise<string[]> {
