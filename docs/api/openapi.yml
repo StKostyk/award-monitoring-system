@@ -6344,7 +6344,10 @@ components:
         `NO_AWARDS`: no counted award; `GROWTH` / `DECLINE`: the exact conditional test of the two periods
         (binomial, two-sided, theta0 = the period's share of the elapsed time of both, 1/2 for a past period; the
         current year counts up to today) rejects after the Benjamini-Hochberg procedure at q = 0.10 across the
-        units of the level and the raw counts move the same way as the rate;
+        units of the level and the raw counts move the same way as the rate; when a chi-square test of the binomial
+        variance over the units with counts (df = their number) rejects at 0.05, each unit is tested against the
+        beta-binomial BB(n, 2a theta0, 2a (1 - theta0)) instead, a = (1 - rho) / (2 rho), rho the moment estimate
+        of the intra-class correlation (rho = 0 keeps the binomial test); `pValue` is the p-value of the test used;
         `BELOW_AVERAGE`: posterior probability of at least 0.9 that the unit's rate is below
         0.75 of the level's (empirical-Bayes gamma-Poisson), for units with at least the minimum group of members;
         `ABOVE_AVERAGE` (both levels): the count is beyond the upper 99.8 % funnel limit of the level, a

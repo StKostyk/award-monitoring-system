@@ -15,9 +15,10 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * The statistical rules naming the departments of a faculty, or the faculties and colleges of the university, that
- * stand out: a growth or a decline by the exact conditional test of the two periods with the Benjamini-Hochberg
- * procedure across the units of the level, above average by the negative-binomial funnel of the level, below
- * average by the empirical-Bayes posterior; a unit without counted awards is named for that alone.
+ * stand out: a growth or a decline by the exact conditional test of the two periods, beta-binomial when the units of
+ * the level are overdispersed, with the Benjamini-Hochberg procedure across the units of the level, above average
+ * by the negative-binomial funnel of the level, below average by the empirical-Bayes posterior; a unit
+ * without counted awards is named for that alone.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,10 +46,9 @@ public class HighlightRules {
      */
     public List<UnitHighlight> of(List<UnitComparisonRow> rows, UnitTotals totals, double share) {
         List<UnitComparisonRow> units = rows.stream().filter(RatePrior::counted).toList();
-        double[] pValues = units.stream()
-            .mapToDouble(row -> CountStatisticsUtils.periodsPValue(row.approved().current(),
-                row.approved().previous(), share))
-            .toArray();
+        double[] pValues = CountStatisticsUtils.periodsPValues(
+            units.stream().mapToLong(row -> row.approved().current()).toArray(),
+            units.stream().mapToLong(row -> row.approved().previous()).toArray(), share);
         boolean[] trends = CountStatisticsUtils.benjaminiHochberg(pValues, FALSE_DISCOVERY_RATE);
         Level level = Level.of(units, totals);
         List<UnitHighlight> highlights = new ArrayList<>();

@@ -149,7 +149,7 @@ class UniversityAnalyticsServiceTest {
         assertThat(analytics.projection().lower()).isEqualTo(11L);
         assertThat(analytics.projection().upper()).isEqualTo(25L);
         assertThat(analytics.highlights()).extracting(UnitHighlight::type, highlight -> highlight.unit().id())
-            .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, HISTORY), tuple(UnitHighlight.Type.GROWTH, FMI));
+            .containsExactly(tuple(UnitHighlight.Type.NO_AWARDS, HISTORY));
     }
 
     private void assertInvalid(Integer from, Integer to, String parameter) {
