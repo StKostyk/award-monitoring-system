@@ -60,7 +60,7 @@ public class RiskThresholds {
     public OcrRiskBound bound() {
         OcrRiskThreshold current = current();
         boolean guaranteed = model.active() && current.found();
-        return new OcrRiskBound(guaranteed, current.epsilon(), current.delta(),
+        return new OcrRiskBound(guaranteed, current.epsilon(), current.delta(), current.guarantee(),
             guaranteed ? current.matching() : null);
     }
 
@@ -78,7 +78,9 @@ public class RiskThresholds {
     }
 
     /**
-     * Chooses a threshold over calibration units with the configured guarantee (AC-5.1).
+     * Chooses a threshold over calibration units with the configured guarantee (AC-5.1): the conditional walk over
+     * reviewer marks of at least the configured size, the joint fixed sequence otherwise (story 9.7.21). The choice
+     * depends on the number of documents only, never on their errors.
      *
      * @param bins       the calibration documents by lowest field probability
      * @param source     {@link OcrRiskThreshold#MARKS} or {@link OcrRiskThreshold#SHIPPED}
@@ -86,10 +88,16 @@ public class RiskThresholds {
      * @return the threshold
      */
     OcrRiskThreshold compute(List<LearnThenTestUtils.UnitBin> bins, String source, Instant computedAt) {
-        LearnThenTestUtils.Computation result = LearnThenTestUtils.compute(bins, risk.epsilon().doubleValue(),
-            risk.delta().doubleValue());
+        int units = bins.stream().mapToInt(LearnThenTestUtils.UnitBin::units).sum();
+        boolean conditional = OcrRiskThreshold.MARKS.equals(source) && units >= risk.conditionalMinUnits();
+        double epsilon = risk.epsilon().doubleValue();
+        double delta = risk.delta().doubleValue();
+        LearnThenTestUtils.Computation result = conditional
+            ? LearnThenTestUtils.computeConditional(bins, epsilon, delta)
+            : LearnThenTestUtils.compute(bins, epsilon, delta);
         BigDecimal threshold = result.found() ? result.threshold() : BigDecimal.ONE;
-        return new OcrRiskThreshold(threshold, risk.epsilon(), risk.delta(), source, result.units(), result.errors(),
-            computedAt, result.curve());
+        return new OcrRiskThreshold(threshold, risk.epsilon(), risk.delta(),
+            conditional ? OcrRiskThreshold.CONDITIONAL : OcrRiskThreshold.JOINT, source, result.units(),
+            result.errors(), computedAt, result.curve());
     }
 }

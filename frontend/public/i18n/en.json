@@ -1507,6 +1507,7 @@
       "tooLong": "At most 2000 characters",
       "verified": "Documents checked",
       "bound": "Awards that match their document and contain an error: at most {{epsilon}} % of all checked, with probability {{confidence}} %",
+      "boundConditional": "Among the awards that match their document: at most {{epsilon}} % with an error, with probability {{confidence}} %",
       "share": "Among {{units}} calibration documents that matched: {{share}} % with an error, at most {{upper}} % with probability {{confidence}} %",
       "confirm": {
         "APPROVE": "Approve",

@@ -292,9 +292,10 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.15 | Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 3 | ✅ Done | SCRUM-236 | [#655](https://github.com/StKostyk/award-monitoring-system/issues/655) |
 | 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | ✅ Done | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
 | 9.7.17 | Measure frontend test coverage in CI | 2 | ✅ Done | SCRUM-243 | [#670](https://github.com/StKostyk/award-monitoring-system/issues/670) |
-| 9.7.18 | Paired bootstrap of the Brier difference between M1 and the baselines | 2 | 👀 In review (13) | SCRUM-244 | [#672](https://github.com/StKostyk/award-monitoring-system/issues/672) |
+| 9.7.18 | Paired bootstrap of the Brier difference between M1 and the baselines | 2 | ✅ Done | SCRUM-244 | [#672](https://github.com/StKostyk/award-monitoring-system/issues/672) |
 | 9.7.19 | Multi-start EM for the duplicate model with a D-class check | 3 | 👀 In review (13) | SCRUM-245 | [#674](https://github.com/StKostyk/award-monitoring-system/issues/674) |
 | 9.7.20 | Order the review queue by a monotone PAV estimate of document error | 3 | 👀 In review (13) | SCRUM-246 | [#676](https://github.com/StKostyk/award-monitoring-system/issues/676) |
+| 9.7.21 | Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 3 | 👀 In review (13) | SCRUM-247 | [#678](https://github.com/StKostyk/award-monitoring-system/issues/678) |
 
 ### Later epics
 | ID | Story | Points | Epic |

@@ -6915,7 +6915,7 @@ components:
 
     OcrRiskBound:
       type: object
-      required: [guaranteed, epsilon, delta]
+      required: [guaranteed, epsilon, delta, guarantee]
       properties:
         guaranteed:
           type: boolean
@@ -6924,6 +6924,10 @@ components:
           type: number
         delta:
           type: number
+        guarantee:
+          type: string
+          enum: [JOINT, CONDITIONAL]
+          description: Which share epsilon bounds (story 9.7.21); see OcrRiskThreshold.guarantee
         matching:
           description: Null while the bound does not hold or no calibration document reaches the threshold
           oneOf:
@@ -6955,7 +6959,7 @@ components:
 
     OcrRiskThreshold:
       type: object
-      required: [threshold, epsilon, delta, source, units, errors, curve]
+      required: [threshold, epsilon, delta, guarantee, source, units, errors, curve]
       properties:
         threshold:
           type: number
@@ -6964,16 +6968,23 @@ components:
           description: Lowest field probability an award needs for `MATCHES`; 1 stands for no threshold when none passed, and then no award matches, not even one with probability 1
         epsilon:
           type: number
-          description: Bound on the share of `MATCHES` awards with a wrong field
+          description: Bound on the share of checked awards that are `MATCHES` and have a wrong field (`JOINT`), or on the share of wrong ones among the `MATCHES` awards (`CONDITIONAL`)
         delta:
           type: number
           description: Allowed probability that the bound does not hold
+        guarantee:
+          type: string
+          enum: [JOINT, CONDITIONAL]
+          description: >
+            `CONDITIONAL` once the reviewer marks of the window reach `app.ocr.risk.conditional-min-units` documents
+            (3000): every tested value at level delta / 50 (Bonferroni), the most lenient rejected one chosen, and the
+            curve holds all 50 values; `JOINT` otherwise, with the fixed sequence (story 9.7.21)
         source:
           type: string
           enum: [MARKS, SHIPPED]
         units:
           type: integer
-          description: Calibration documents (all of them; the bound is on the joint share)
+          description: Calibration documents (all of them)
         errors:
           type: integer
           description: Documents at or above the threshold with a wrong field

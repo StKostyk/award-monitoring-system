@@ -324,7 +324,8 @@ Proposed deviations:
   wrong), not the share among `MATCHES`: the conditional bound with a fixed sequence from 0.99 never passes (too few
   units at strict λ) and with Bonferroni over the grid needs about 3000 labelled documents to approve anything,
   while the joint bound is valid from about 200 units and lets 24 to 34 % of awards through. The conditional share
-  is reported as an estimate. Duplicates use three latent classes: yearly events break the conditional independence
+  is reported as an estimate (9.7.21: from 3000 marked documents the job bounds the conditional share instead,
+  with Bonferroni over the 50 tested values; ADR-026 addendum 9.7.21). Duplicates use three latent classes: yearly events break the conditional independence
   of the two-class model (F1 0.17 against 0.93 with three classes at 10 000 pairs). The three-class fit trails the
   current rule at 500 and 2000 pairs (0.50 and 0.79 against 0.89) and passes it only at 10 000 (0.93 against 0.88),
   hence the minimum of 10 000 pairs (3.4.19; 2000 before).
@@ -448,13 +449,16 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
    fails); audit `OCR_THRESHOLD_COMPUTED` (`to` 0.98); checks of open requests recomputed; a second run stores a
    row and no audit row. (AC-5.1, AC-5.3, AC-5.4)
 9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403;
-   `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1, matching}`,
+   `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1,
+   guarantee: "JOINT", matching}` (`CONDITIONAL` once 3000 documents carry marks, 9.7.21),
    where `matching` holds the calibration documents at or above the threshold, the wrong ones, their share and the
    Clopper-Pearson upper bound (`upper` ≥ `share`, `confidence` 0.9). (AC-5.5, 3.4.20)
 10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Нагород, що
     збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %», and below it
     «Серед N документів калібрування, що збіглися: з помилкою S %, не більше U % з імовірністю 90 %» with the values
     of `matching` from step 9 (U rounded up). (AC-5.5, 3.4.20)
+    Under the `CONDITIONAL` guarantee (9.7.21) the first line reads «Серед нагород, що збігаються з документом, з
+    помилкою не більше 2 %, з імовірністю 90 %».
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
     Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
     later: no dialog. The same award sent through `POST /awards` with the title and issuer in NFD (Python
