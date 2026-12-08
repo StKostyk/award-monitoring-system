@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.award;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,15 @@ public interface AwardDocuments {
      * @return the listings
      */
     List<SharedDocument> shownToColleagues(long awardId);
+
+    /**
+     * Where the steps of the monotone estimate of document error start, for the review queue in check order: awards
+     * whose lowest field probability falls in one step share one estimated error (story 9.7.20).
+     *
+     * @return the lowest field probabilities where the steps start, highest estimated error first; empty when no
+     *         estimate exists and the queue orders by the probability itself
+     */
+    List<BigDecimal> errorSteps();
 
     /**
      * Schedules the removal of the stored objects of an award that is being deleted, for after the commit.

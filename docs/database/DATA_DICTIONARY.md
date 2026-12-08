@@ -710,6 +710,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 | `errors` | `INTEGER` | NO | - | - | Documents at or above the threshold with a wrong field (k), an estimate and not a bound |
 | `curve` | `JSONB` | NO | - | - | Every tested threshold with `threshold`, `units`, `errors`, `pValue`, the failing one last |
 | `computed_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the job ran |
+| `error_steps` | `JSONB` | YES | - | - | Monotone (pool-adjacent-violators) estimate of document error over the calibration documents of the run: steps `from`, `units`, `wrong`, lowest probability first; orders `CHECK` awards in the review queue (V066, 9.7.20); null for runs stored before |
 
 **Indexes**: `ocr_risk_thresholds_pkey`, `idx_ocr_risk_thresholds_computed` on `(computed_at DESC)`
 

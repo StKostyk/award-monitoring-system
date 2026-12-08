@@ -18,6 +18,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ua.edu.chnu.awards.common.AdvisoryLockUtils;
+import ua.edu.chnu.awards.document.dto.ErrorStep;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 import ua.edu.chnu.awards.document.dto.RiskCurvePoint;
 import ua.edu.chnu.awards.document.service.LearnThenTestUtils.UnitBin;
@@ -33,9 +34,17 @@ public class RiskThresholdStore {
 
     private static final TypeReference<List<RiskCurvePoint>> CURVE = new TypeReference<>() {
     };
+    private static final TypeReference<List<ErrorStep>> STEPS = new TypeReference<>() {
+    };
     private static final String LOCK = AdvisoryLockUtils.transactionLock(AdvisoryLockUtils.OCR_RISK);
     private static final String LATEST = """
         select threshold, epsilon, delta, source, units, errors, computed_at, curve::text as curve
+          from ocr_risk_thresholds
+         order by computed_at desc, computation_id desc
+         limit 1
+        """;
+    private static final String LATEST_STEPS = """
+        select error_steps::text as steps
           from ocr_risk_thresholds
          order by computed_at desc, computation_id desc
          limit 1
@@ -54,8 +63,10 @@ public class RiskThresholdStore {
          order by 1
         """;
     private static final String INSERT = """
-        insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve, computed_at)
-        values (:threshold, :epsilon, :delta, :source, :units, :errors, cast(:curve as jsonb), :computedAt)
+        insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve, error_steps,
+                                         computed_at)
+        values (:threshold, :epsilon, :delta, :source, :units, :errors, cast(:curve as jsonb),
+                cast(:steps as jsonb), :computedAt)
         returning computation_id
         """;
 
@@ -79,6 +90,18 @@ public class RiskThresholdStore {
     }
 
     /**
+     * The monotone estimate of document error stored with the latest threshold (story 9.7.20).
+     *
+     * @return the steps, lowest probability first; empty before the first run or when that run stored none
+     */
+    public Optional<List<ErrorStep>> latestSteps() {
+        return jdbc.query(LATEST_STEPS, Map.of(), (rs, row) -> rs.getString("steps")).stream()
+            .filter(Objects::nonNull)
+            .findFirst()
+            .map(this::steps);
+    }
+
+    /**
      * The verified documents of the audit sample with reviewer marks, grouped by their lowest field probability
      * (AC-5.3, 3.4.18).
      *
@@ -94,9 +117,10 @@ public class RiskThresholdStore {
      * Stores a computed threshold.
      *
      * @param threshold the threshold, its guarantee, source and curve
+     * @param steps     the monotone estimate of document error over the same calibration documents
      * @return the computation identifier
      */
-    public long insert(OcrRiskThreshold threshold) {
+    public long insert(OcrRiskThreshold threshold, List<ErrorStep> steps) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
             .addValue("threshold", threshold.threshold())
             .addValue("epsilon", threshold.epsilon())
@@ -105,6 +129,7 @@ public class RiskThresholdStore {
             .addValue("units", threshold.units())
             .addValue("errors", threshold.errors())
             .addValue("curve", json(threshold.curve()))
+            .addValue("steps", json(steps))
             .addValue("computedAt", Timestamp.from(threshold.computedAt()));
         return Objects.requireNonNull(jdbc.queryForObject(INSERT, parameters, Long.class));
     }
@@ -119,11 +144,19 @@ public class RiskThresholdStore {
         }
     }
 
-    private String json(List<RiskCurvePoint> curve) {
+    private List<ErrorStep> steps(String json) {
         try {
-            return mapper.writeValueAsString(curve);
+            return mapper.readValue(json, STEPS);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Threshold curve is not writable", e);
+            throw new IllegalStateException("Stored error steps are not readable", e);
+        }
+    }
+
+    private String json(List<?> values) {
+        try {
+            return mapper.writeValueAsString(values);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Threshold run is not writable", e);
         }
     }
 }

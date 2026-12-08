@@ -1113,8 +1113,10 @@ paths:
             enum: [deadline, check]
             default: deadline
           description: >
-            `check` puts `CHECK` first by `documentConfidence` ascending, then `PENDING`, none and
-            `MATCHES`, each by deadline
+            `check` puts `CHECK` first, ranked by the monotone estimate of document error over
+            `documentConfidence` (highest estimated error first, awards of one estimate step by deadline;
+            by `documentConfidence` ascending while the field model is off), then `PENDING`, none and
+            `MATCHES`, each by deadline (9.7.20)
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
       responses:

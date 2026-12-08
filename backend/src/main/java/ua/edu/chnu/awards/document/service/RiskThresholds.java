@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import ua.edu.chnu.awards.document.config.OcrProperties;
 import ua.edu.chnu.awards.document.config.OcrRiskProperties;
+import ua.edu.chnu.awards.document.dto.ErrorStep;
 import ua.edu.chnu.awards.document.dto.OcrRiskBound;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 import ua.edu.chnu.awards.document.dto.ThresholdInForce;
@@ -61,6 +62,19 @@ public class RiskThresholds {
         boolean guaranteed = model.active() && current.found();
         return new OcrRiskBound(guaranteed, current.epsilon(), current.delta(),
             guaranteed ? current.matching() : null);
+    }
+
+    /**
+     * The monotone estimate of document error that orders the review queue (story 9.7.20).
+     *
+     * @return the steps stored with the latest threshold, or fitted to the shipped counts when that run stored none;
+     *         empty while the field model is off, since the check then does not use calibrated probabilities
+     */
+    public List<ErrorStep> errorSteps() {
+        if (!model.active()) {
+            return List.of();
+        }
+        return store.latestSteps().orElseGet(() -> IsotonicErrorUtils.fit(model.shippedUnits()));
     }
 
     /**

@@ -122,6 +122,17 @@ differs is recomputed once and logged with the count.
   method, feature layout or parameter length; the engine then answers without kinds and reports `kindModel: off`.
   The backend takes the kind as the title only when the text has no kind line (`FieldExtractor`, rule `IMAGE`, the
   calibrated probability as its confidence); the field model gains the `IMAGE` category of the rule one-hot.
+- Addendum 9.7.20: the review queue in check order no longer assumes that a lower lowest field probability S means
+  a likelier wrong document. Each threshold run fits the share of wrong documents as a non-increasing step function
+  of S by pool-adjacent-violators over the same calibration bins (`IsotonicErrorUtils`, the weighted least-squares
+  and maximum-likelihood fit under that order; neighbouring bins whose shares rise or stay equal are pooled) and
+  stores the steps in `ocr_risk_thresholds.error_steps`. `CHECK` awards are ranked by the step S falls in, highest
+  estimated error first, and awards of one step by deadline. For estimated errors p and any k, reviewing the k
+  awards with the largest p first maximises the expected number of wrong documents among the first k reviewed
+  (rearrangement inequality), so this order is optimal for every queue length without a monotonicity assumption:
+  the data decide where S does not separate documents (on the shipped counts, S below 0.18 is one step with every
+  document wrong). Without a stored run the steps come from the shipped counts; with the model off the queue orders
+  by S, which is then the reading confidence.
 
 ## Compliance & Quality
 
@@ -150,3 +161,4 @@ differs is recomputed once and logged with the count.
 | 2026-12-04 | Stefan Kostyk | Addendum: duplicate model fitted in Python, evaluated and refitted in Java | Story 3.4.6 (SCRUM-222) |
 | 2026-12-04 | Stefan Kostyk | Addendum: kind word classifier fitted in Python, evaluated in the OCR engine | Story 3.4.10 (SCRUM-229) |
 | 2026-12-08 | Stefan Kostyk | Addendum: multi-start EM for the duplicate model | Story 9.7.19 (SCRUM-245) |
+| 2026-12-08 | Stefan Kostyk | Addendum: review queue ordered by a monotone estimate of document error | Story 9.7.20 (SCRUM-246) |

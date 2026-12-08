@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ua.edu.chnu.awards.document.dto.ErrorStep;
 import ua.edu.chnu.awards.document.dto.OcrMatchingShare;
 import ua.edu.chnu.awards.document.dto.OcrRiskBound;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
@@ -30,6 +31,30 @@ class RiskThresholdsTest {
         assertThat(shipped.shippedUnits().stream().mapToInt(LearnThenTestUtils.UnitBin::units).sum())
             .isEqualTo(SHIPPED_UNITS);
         assertThat(FieldModel.disabled().shippedUnits()).isEmpty();
+    }
+
+    @Test
+    void ac3_without_stored_steps_the_error_estimate_comes_from_the_shipped_counts() {
+        when(store.latestSteps()).thenReturn(Optional.empty());
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+
+        List<ErrorStep> steps = thresholds.errorSteps();
+
+        assertThat(steps).isEqualTo(IsotonicErrorUtils.fit(shipped.shippedUnits()));
+        assertThat(steps.stream().mapToInt(ErrorStep::units).sum()).isEqualTo(SHIPPED_UNITS);
+        assertThat(steps.getFirst().error()).isEqualTo(1.0);
+    }
+
+    @Test
+    void ac1_stored_steps_take_precedence_and_the_model_off_gives_none() {
+        List<ErrorStep> stored = List.of(new ErrorStep(BigDecimal.ZERO, 3, 1));
+        when(store.latestSteps()).thenReturn(Optional.of(stored));
+
+        assertThat(new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true), OcrPropertiesHelper.risk())
+            .errorSteps()).isEqualTo(stored);
+        assertThat(new RiskThresholds(store, FieldModel.disabled(), OcrPropertiesHelper.reading(false),
+            OcrPropertiesHelper.risk()).errorSteps()).isEmpty();
     }
 
     @Test
