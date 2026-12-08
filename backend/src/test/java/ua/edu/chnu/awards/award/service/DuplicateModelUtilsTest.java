@@ -73,6 +73,31 @@ class DuplicateModelUtilsTest {
     }
 
     @Test
+    void ac19_1_random_starts_are_reproducible_with_the_seed() {
+        List<Pattern> patterns = simulated(new Random(11L));
+
+        Fit first = DuplicateModelUtils.fit(patterns, 4, 3L);
+        Fit again = DuplicateModelUtils.fit(patterns, 4, 3L);
+
+        assertThat(again.parameters()).isEqualTo(first.parameters());
+        assertThat(again.logLikelihood()).isEqualTo(first.logLikelihood());
+    }
+
+    @Test
+    void ac19_3_the_best_passing_start_is_kept() {
+        List<Pattern> patterns = simulated(new Random(5L));
+
+        Fit heuristic = DuplicateModelUtils.fit(patterns, 0, 1L);
+        Fit best = DuplicateModelUtils.fit(patterns, 6, 1L);
+
+        assertThat(DuplicateModelUtils.plausible(heuristic.parameters())).isTrue();
+        assertThat(DuplicateModelUtils.plausible(best.parameters())).isTrue();
+        assertThat(best.logLikelihood()).isGreaterThanOrEqualTo(heuristic.logLikelihood());
+        assertThat(DuplicateModelUtils.fit(patterns).parameters()).isEqualTo(
+            DuplicateModelUtils.fit(patterns, DuplicateModelUtils.STARTS, DuplicateModelUtils.START_SEED).parameters());
+    }
+
+    @Test
     void ac6_3_the_shipped_fit_carries_its_counts() {
         DuplicateFit fit = new DuplicateModel(mock(DuplicateModelStore.class), new ObjectMapper()).shipped();
 

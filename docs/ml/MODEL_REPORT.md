@@ -157,7 +157,9 @@ Fellegi-Sunter with three latent classes (duplicate, series, unrelated) by EM, a
 
 The real set holds few duplicate pairs (`sameAs`), so its intervals are wide; its false matches are different certificates of one person with a similar title on a near date, and the rule has them too.
 
-Shipped parameters: EM on 3235 candidate pairs, 300 iterations, duplicate share 0.06901.
+Shipped parameters: EM on 3235 candidate pairs, 119 iterations, duplicate share 0.06906.
+
+Dependence on the start: EM ran from the heuristic start and 20 random starts; 21 of 21 pass the D-class check of the backend and end at most 0.116 below the best log-likelihood (1 within 0.001); the shipped parameters come from random start 1. Over the observed comparison vectors, P(D | γ) of a passing start differs from the shipped one by at most 0.0043, and the possible-duplicate decisions agree on at least 100.0 % of the candidate pairs.
 
 ## Kind word classifier (3.4.10)
 
