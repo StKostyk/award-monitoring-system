@@ -64,7 +64,9 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-backend-unit-${{ hashFiles('backend/pom.xml') }}
-          restore-keys: maven-backend-unit-
+          restore-keys: |
+            maven-backend-unit-
+            maven-
 
       - name: Unit tests and static checks
         run: mvn clean verify -DskipITs -Djacoco.haltOnFailure=false
@@ -117,7 +119,9 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-backend-it-${{ hashFiles('backend/pom.xml') }}
-          restore-keys: maven-backend-it-
+          restore-keys: |
+            maven-backend-it-
+            maven-
 
       - name: Integration tests of shard ${{ matrix.shard }}
         env:
@@ -180,7 +184,9 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-backend-coverage-${{ hashFiles('backend/pom.xml') }}
-          restore-keys: maven-backend-coverage-
+          restore-keys: |
+            maven-backend-coverage-
+            maven-
 
       - name: Download coverage data and classes
         uses: actions/download-artifact@v4
@@ -229,7 +235,9 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-ocr-${{ hashFiles('ocr/pom.xml') }}
-          restore-keys: maven-ocr-
+          restore-keys: |
+            maven-ocr-
+            maven-
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -535,7 +543,9 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-quality-${{ hashFiles('backend/pom.xml') }}
-          restore-keys: maven-quality-
+          restore-keys: |
+            maven-quality-
+            maven-
 
       - name: Download coverage reports
         uses: actions/download-artifact@v4
@@ -618,7 +628,9 @@ jobs:
         with:
           path: ~/.m2/repository
           key: maven-security-${{ hashFiles('backend/pom.xml') }}
-          restore-keys: maven-security-
+          restore-keys: |
+            maven-security-
+            maven-
 
       - name: OWASP Dependency Check
         run: mvn dependency-check:check -B

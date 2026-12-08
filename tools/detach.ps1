@@ -18,7 +18,9 @@
 
 .PARAMETER Arguments
     Arguments passed on to the script, each as its own argument after the script path (not one quoted string);
-    parameter names (-Grep, -Full) stay names, values are quoted. A gate run while award-backend runs gets
+    parameter names (-Grep, -Full) stay names, values are quoted. The script is a simple script, not an advanced
+    one, so short names such as -o or -ov reach the target instead of binding to PowerShell's common parameters; an
+    array (@('-o', 'out.txt')) is passed on element by element. A gate run while award-backend runs gets
     -StopBackend added unless -StopBackend, -StaticOnly or -FrontendOnly is given.
 
 .EXAMPLE
@@ -26,12 +28,13 @@
     .\tools\detach.ps1 gate tools\gate.ps1 -Sequential -Full
     .\tools\detach.ps1 e2e tools\e2e.ps1 -Grep 'notifications' -Workers 1
 #>
-[CmdletBinding()]
 param(
-    [Parameter(Mandatory, Position = 0)][string]$Name,
-    [Parameter(Mandatory, Position = 1)][string]$Script,
-    [Parameter(Position = 2, ValueFromRemainingArguments)][string[]]$Arguments
+    [string]$Name,
+    [string]$Script
 )
+
+if (-not ($Name -and $Script)) { throw 'Usage: detach.ps1 <Name> <Script> [arguments ...]' }
+$Arguments = @($args | ForEach-Object { $_ } | ForEach-Object { [string]$_ })
 
 $root = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $root 'build'
