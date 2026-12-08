@@ -29,6 +29,7 @@ const translations = {
         tooLong: 'Не більше 2000 символів',
         verified: 'Документи перевірено',
         bound: 'Помилкових не більше {{epsilon}} % з імовірністю {{confidence}} %',
+        share: 'З {{units}}: {{share}} %, не більше {{upper}} % з імовірністю {{confidence}} %',
         confirm: { APPROVE: 'Затвердити', RETURN: 'Повернути', REJECT: 'Відхилити' },
         to: { DEAN: 'декану', higher: 'на вищий рівень' },
         template: 'Шаблон відповіді',
@@ -267,6 +268,47 @@ describe('DecisionDialogComponent', () => {
     find(element, 'decision-verified')?.querySelector('input')?.click();
     fixture.detectChanges();
     expect(find(element, 'decision-bound')).toBeNull();
+  });
+
+  it('ac3_the_bound_line_is_followed_by_the_matching_share_and_its_upper_bound_rounded_up', async () => {
+    const element = await create(
+      {
+        decision: 'APPROVE',
+        target: null,
+        documents: 4,
+        count: 4,
+        verifiedDefault: true,
+        riskBound: true,
+      },
+      [],
+      {
+        guaranteed: true,
+        epsilon: 0.02,
+        delta: 0.1,
+        matching: { units: 200, wrong: 2, share: 0.01, upper: 0.0264, confidence: 0.9 },
+      },
+    );
+
+    expect(find(element, 'decision-share')?.textContent?.trim()).toBe(
+      'З 200: 1 %, не більше 2.7 % з імовірністю 90 %',
+    );
+    find(element, 'decision-verified')?.querySelector('input')?.click();
+    fixture.detectChanges();
+    expect(find(element, 'decision-share')).toBeNull();
+  });
+
+  it('ac3_no_share_line_without_matching_calibration_documents', async () => {
+    const element = await create({
+      decision: 'APPROVE',
+      target: null,
+      documents: 4,
+      count: 4,
+      verifiedDefault: true,
+      riskBound: true,
+    });
+
+    expect(find(element, 'decision-bound')).not.toBeNull();
+    expect(find(element, 'decision-share')).toBeNull();
   });
 
   it('ac5_5_no_bound_without_a_threshold_below_one_or_outside_a_matching_batch', async () => {

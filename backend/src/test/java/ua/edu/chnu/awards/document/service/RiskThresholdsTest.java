@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ua.edu.chnu.awards.document.dto.OcrMatchingShare;
 import ua.edu.chnu.awards.document.dto.OcrRiskBound;
 import ua.edu.chnu.awards.document.dto.OcrRiskThreshold;
 
@@ -46,7 +47,8 @@ class RiskThresholdsTest {
         assertThat(current.curve()).isNotEmpty();
         assertThat(thresholds.inForce().value()).isEqualByComparingTo("0.96");
         assertThat(thresholds.bound()).isEqualTo(new OcrRiskBound(true, new BigDecimal("0.02"),
-            new BigDecimal("0.10")));
+            new BigDecimal("0.10"), current.matching()));
+        assertThat(current.matching().upper()).isGreaterThanOrEqualTo(current.matching().share());
     }
 
     @Test
@@ -92,6 +94,48 @@ class RiskThresholdsTest {
         assertThat(none.found()).isFalse();
         assertThat(none.threshold()).isEqualByComparingTo(BigDecimal.ONE);
         assertThat(none.errors()).isZero();
+    }
+
+    @Test
+    void ac1_the_threshold_reports_the_wrong_share_among_matching_documents_with_an_exact_upper_bound() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+
+        OcrRiskThreshold computed = thresholds.compute(List.of(
+                new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"), 200, 2),
+                new LearnThenTestUtils.UnitBin(new BigDecimal("0.50"), 300, 100)),
+            OcrRiskThreshold.MARKS, null);
+
+        assertThat(computed.threshold()).isEqualByComparingTo("0.51");
+        assertThat(computed.matching()).isEqualTo(new OcrMatchingShare(200, 2, new BigDecimal("0.0100"),
+            new BigDecimal("0.0264"), new BigDecimal("0.90")));
+    }
+
+    @Test
+    void ac1_without_a_threshold_there_is_no_matching_share() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+
+        OcrRiskThreshold none = thresholds.compute(List.of(new LearnThenTestUtils.UnitBin(BigDecimal.ONE, 10, 5)),
+            OcrRiskThreshold.MARKS, null);
+
+        assertThat(none.matching()).isNull();
+        assertThat(OcrPropertiesHelper.thresholds(shipped, "1.00").bound().matching()).isNull();
+    }
+
+    @Test
+    void ac2_the_threshold_json_carries_the_matching_share() throws Exception {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+        OcrRiskThreshold computed = thresholds.compute(List.of(
+                new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"), 200, 2),
+                new LearnThenTestUtils.UnitBin(new BigDecimal("0.50"), 300, 100)),
+            OcrRiskThreshold.MARKS, null);
+
+        String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(computed);
+
+        assertThat(json).contains("\"matching\":{\"units\":200,\"wrong\":2,\"share\":0.0100,\"upper\":0.0264,"
+            + "\"confidence\":0.90}");
     }
 
     @Test

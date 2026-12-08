@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * The document check threshold in force with its error guarantee (story 3.4.5, AC-5.5).
  *
@@ -40,5 +42,23 @@ public record OcrRiskThreshold(BigDecimal threshold, BigDecimal epsilon, BigDeci
      */
     public boolean found() {
         return threshold.compareTo(BigDecimal.ONE) < 0;
+    }
+
+    /**
+     * The share of wrong documents among the calibration documents at or above the threshold, with its exact upper
+     * bound at confidence 1 - delta (story 3.4.20).
+     *
+     * @return the share; null without a threshold or when no calibration document reaches it
+     */
+    @JsonProperty("matching")
+    public OcrMatchingShare matching() {
+        if (!found()) {
+            return null;
+        }
+        return curve.stream()
+            .filter(point -> point.threshold().compareTo(threshold) == 0)
+            .findFirst()
+            .map(point -> OcrMatchingShare.of(point.units(), point.errors(), delta))
+            .orElse(null);
     }
 }
