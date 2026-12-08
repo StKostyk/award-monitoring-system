@@ -107,6 +107,10 @@ differs is recomputed once and logged with the count.
   evaluates and refits it in Java, `DuplicateModelJob` stores each weekly fit in `duplicate_model_fits` (EM on the
   database's candidate pairs once there are 2000, the shipped parameters before), and `DuplicateFinder` keeps the
   pairs whose probability reaches 0.5. No Python runs in production.
+- Addendum 9.7.19: both EM fits (the study and the weekly job) run from the heuristic start and 20 seeded random
+  starts and keep the run with the highest log-likelihood whose D class passes the check of the job; the study reports
+  how far the passing starts differ (`MODEL_REPORT.md`). Each uses its own random generator, so their random starts
+  differ; the stored log-likelihood is that of the returned parameters.
 - Addendum 3.4.10: the kind word classifier follows the same split, but is evaluated in the OCR engine, which has the
   image. `ml/kind_pages.py` renders synthetic certificate pages (pinned OFL fonts, `ml/kind-fonts.txt`); the ocr
   test `KindFeatureDump` applies the engine's own band finder and features to them and to the real pages, so Python
@@ -156,4 +160,5 @@ differs is recomputed once and logged with the count.
 | 2026-12-04 | Stefan Kostyk | Addendum: shipped calibration counts and the threshold in force | Story 3.4.5 (SCRUM-217) |
 | 2026-12-04 | Stefan Kostyk | Addendum: duplicate model fitted in Python, evaluated and refitted in Java | Story 3.4.6 (SCRUM-222) |
 | 2026-12-04 | Stefan Kostyk | Addendum: kind word classifier fitted in Python, evaluated in the OCR engine | Story 3.4.10 (SCRUM-229) |
+| 2026-12-08 | Stefan Kostyk | Addendum: multi-start EM for the duplicate model | Story 9.7.19 (SCRUM-245) |
 | 2026-12-08 | Stefan Kostyk | Addendum: review queue ordered by a monotone estimate of document error | Story 9.7.20 (SCRUM-246) |
