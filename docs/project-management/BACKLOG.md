@@ -107,7 +107,7 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.17 | Learn-then-test returns no threshold when 0.99 already fails | 2 | ✅ Done | SCRUM-238 | [#660](https://github.com/StKostyk/award-monitoring-system/issues/660) |
 | 3.4.18 | Calibrate the bulk-approval threshold on a random audit sample | 5 | ✅ Done | SCRUM-240 | [#664](https://github.com/StKostyk/award-monitoring-system/issues/664) |
 | 3.4.19 | Refit the duplicate model only from 10 000 candidate pairs | 1 | ✅ Done | SCRUM-241 | [#666](https://github.com/StKostyk/award-monitoring-system/issues/666) |
-| 3.4.20 | Show an exact 90 % upper bound next to the share-wrong estimate | 2 | 👀 In review (13) | SCRUM-242 | [#668](https://github.com/StKostyk/award-monitoring-system/issues/668) |
+| 3.4.20 | Show an exact 90 % upper bound next to the share-wrong estimate | 2 | ✅ Done | SCRUM-242 | [#668](https://github.com/StKostyk/award-monitoring-system/issues/668) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
@@ -293,6 +293,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | ✅ Done | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
 | 9.7.17 | Measure frontend test coverage in CI | 2 | 👀 In review (13) | SCRUM-243 | [#670](https://github.com/StKostyk/award-monitoring-system/issues/670) |
 | 9.7.18 | Paired bootstrap of the Brier difference between M1 and the baselines | 2 | 👀 In review (13) | SCRUM-244 | [#672](https://github.com/StKostyk/award-monitoring-system/issues/672) |
+| 9.7.19 | Multi-start EM for the duplicate model with a D-class check | 3 | 👀 In review (13) | SCRUM-245 | [#674](https://github.com/StKostyk/award-monitoring-system/issues/674) |
 
 ### Later epics
 | ID | Story | Points | Epic |

@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SplittableRandom;
 import java.util.stream.IntStream;
 
 import ua.edu.chnu.awards.award.dto.DuplicateParameters;
@@ -25,6 +26,8 @@ public final class DuplicateModelUtils {
     static final List<String> CLASSES = List.of("D", "S", "U");
     static final double TOLERANCE = 1e-6;
     static final int MAX_ITERATIONS = 300;
+    static final int STARTS = 20;
+    static final long START_SEED = 42L;
     private static final int SHARE_SCALE = 5;
 
     private static final int TITLE = 0;
@@ -55,23 +58,49 @@ public final class DuplicateModelUtils {
     }
 
     /**
-     * Fits the model by EM with add-one smoothing; stops when the log-likelihood gains less than 1e-6 or after 300
-     * iterations. The duplicate class is the one with the most pairs at the top title level and a date within 7
-     * days, so swapped classes come back in order and a nearly empty class is never taken for it.
+     * Fits the model by EM from the heuristic start and 20 random starts drawn with a fixed seed.
      *
      * @param patterns the distinct comparison vectors with their pair counts
      * @return the fit
      */
     public static Fit fit(List<Pattern> patterns) {
+        return fit(patterns, STARTS, START_SEED);
+    }
+
+    /**
+     * Fits the model by EM with add-one smoothing from the heuristic start and from random responsibilities; each
+     * run stops when the log-likelihood gains less than 1e-6 or after 300 iterations. The duplicate class is the one
+     * with the most pairs at the top title level and a date within 7 days, so swapped classes come back in order and
+     * a nearly empty class is never taken for it. The fit with the highest log-likelihood among those that pass
+     * {@link #plausible(DuplicateParameters)} is kept, the heuristic start's fit when none passes.
+     *
+     * @param patterns the distinct comparison vectors with their pair counts
+     * @param starts   the random starts next to the heuristic one
+     * @param seed     the seed of the random starts
+     * @return the fit
+     */
+    public static Fit fit(List<Pattern> patterns, int starts, long seed) {
+        Fit heuristic = run(patterns, start(patterns, CLASSES.size()));
+        Fit best = plausible(heuristic.parameters()) ? heuristic : null;
+        SplittableRandom random = new SplittableRandom(seed);
+        for (int s = 0; s < starts; s++) {
+            Fit candidate = run(patterns, randomStart(patterns.size(), random));
+            if (plausible(candidate.parameters())
+                && (best == null || candidate.logLikelihood() > best.logLikelihood())) {
+                best = candidate;
+            }
+        }
+        return best == null ? heuristic : best;
+    }
+
+    private static Fit run(List<Pattern> patterns, double[]... responsibilities) {
         int classes = CLASSES.size();
-        double[][] responsibilities = start(patterns, classes);
         DuplicateParameters model = maximise(patterns, responsibilities);
         double previous = Double.NEGATIVE_INFINITY;
-        double logLikelihood = 0;
         int iterations = 0;
         while (iterations < MAX_ITERATIONS) {
             iterations++;
-            logLikelihood = 0;
+            double logLikelihood = 0;
             for (int p = 0; p < patterns.size(); p++) {
                 double[] joint = joint(model, patterns.get(p).levels());
                 double total = 0;
@@ -90,7 +119,7 @@ public final class DuplicateModelUtils {
             previous = logLikelihood;
         }
         long pairs = patterns.stream().mapToLong(Pattern::pairs).sum();
-        return new Fit(ordered(model), pairs, iterations, logLikelihood);
+        return new Fit(ordered(model), pairs, iterations, logLikelihood(model, patterns));
     }
 
     /**
@@ -144,6 +173,34 @@ public final class DuplicateModelUtils {
             double total = SEED * (classes - 1) + 1;
             for (int c = 0; c < classes; c++) {
                 responsibilities[p][c] = (c == chosen ? 1 : SEED) / total;
+            }
+        }
+        return responsibilities;
+    }
+
+    private static double logLikelihood(DuplicateParameters model, List<Pattern> patterns) {
+        double result = 0;
+        for (Pattern pattern : patterns) {
+            double total = 0;
+            for (double value : joint(model, pattern.levels())) {
+                total += value;
+            }
+            result += pattern.pairs() * Math.log(total);
+        }
+        return result;
+    }
+
+    private static double[][] randomStart(int patterns, SplittableRandom random) {
+        int classes = CLASSES.size();
+        double[][] responsibilities = new double[patterns][classes];
+        for (int p = 0; p < patterns; p++) {
+            double total = 0;
+            for (int c = 0; c < classes; c++) {
+                responsibilities[p][c] = -Math.log(1 - random.nextDouble());
+                total += responsibilities[p][c];
+            }
+            for (int c = 0; c < classes; c++) {
+                responsibilities[p][c] /= total;
             }
         }
         return responsibilities;
