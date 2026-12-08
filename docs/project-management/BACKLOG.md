@@ -169,7 +169,7 @@ Tracker: [EPIC-06-COMPLIANCE-AUDIT-STATUS.md](../epics/EPIC-06-COMPLIANCE-AUDIT-
 | 6.1.5 | Erasure across modules with anonymised awards | 8 | ✅ Done | SCRUM-90 | [#256](https://github.com/StKostyk/award-monitoring-system/issues/256) |
 | 6.1.6 | Mails without a reverse DNS lookup per message | 2 | ✅ Done | SCRUM-93 | [#266](https://github.com/StKostyk/award-monitoring-system/issues/266) |
 | 6.1.7 | Shared erasure guard, postponement enum and consent append helper | 2 | ✅ Done | SCRUM-94 | [#268](https://github.com/StKostyk/award-monitoring-system/issues/268) |
-| 6.1.8 | Base the award record on public task in the privacy notice, mails and documents | 3 | 👀 In review (13) | SCRUM-249 | [#683](https://github.com/StKostyk/award-monitoring-system/issues/683) |
+| 6.1.8 | Base the award record on public task in the privacy notice, mails and documents | 3 | ✅ Done | SCRUM-249 | [#683](https://github.com/StKostyk/award-monitoring-system/issues/683) |
 | 6.2.1 | Nightly retention job with configurable policies | 5 | ✅ Done | SCRUM-91 | [#257](https://github.com/StKostyk/award-monitoring-system/issues/257) |
 | 6.2.2 | Compliance page for retention runs, erasures and legal holds | 5 | ✅ Done | SCRUM-92 | [#258](https://github.com/StKostyk/award-monitoring-system/issues/258) |
 | 6.2.3 | Retention of accounts, consent records and audit partitions | 5 | ✅ Done | SCRUM-95 | [#272](https://github.com/StKostyk/award-monitoring-system/issues/272) |
