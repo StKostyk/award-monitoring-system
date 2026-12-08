@@ -165,6 +165,12 @@ Figure: `cost.png`.
 
 Figure: `learning-curve.png`.
 
+## Baseline check (9.7.22)
+
+Every retraining compares M1 with the baseline: wrong share per (field, rule) on `leave-one-person-out`. The lookup replaces the chosen model only when the 95 % paired interval of the Brier difference lies entirely above 0 and the real set holds more than 15 persons (fewer clusters give an optimistic interval).
+
+Difference M1 minus lookup: +0.0096 [+0.0067, +0.0107]; 8 persons; the lookup predicts better, but the real set is too small to switch: the chosen model is shipped (`M1`).
+
 ## Shipped file
 
 `field-model.json`: family `logistic` fitted on the real rows of the main scheme, 20 features (features version 1), fallback calibration of the raw confidence, 206 calibration units (46 wrong, source `real`) for 3.4.5.

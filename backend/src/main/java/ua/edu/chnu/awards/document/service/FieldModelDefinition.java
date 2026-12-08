@@ -8,44 +8,29 @@ import java.util.function.DoubleUnaryOperator;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * A loaded field model file (3.4.4, ADR-026): the encoded features, the standardised logistic model and the two
+ * A loaded field model file (3.4.4, ADR-026): the encoded features, the model of its family (the standardised
+ * logistic model, or the (field, rule) lookup the retraining ships when it predicts better, 9.7.22) and the two
  * calibration maps. Building it refuses a file the application cannot evaluate.
  */
 final class FieldModelDefinition {
 
     private static final int FILE_VERSION = 1;
-    private static final String FAMILY = "logistic";
+    private static final String NO_CALIBRATION = "none";
 
     private final int featuresVersion;
-    private final List<Feature> features;
-    private final double[] mean;
-    private final double[] scale;
-    private final double[] coefficients;
-    private final double intercept;
+    private final RawModel raw;
     private final DoubleUnaryOperator calibration;
     private final DoubleUnaryOperator fallback;
     private final List<LearnThenTestUtils.UnitBin> calibrationUnits;
 
-    private FieldModelDefinition(JsonNode root, List<Feature> features) {
+    private FieldModelDefinition(JsonNode root, RawModel raw) {
         this.featuresVersion = FieldModelFileUtils.require(root, "featuresVersion", ReadingFeaturesUtils.VERSION);
-        this.features = List.copyOf(features);
-        JsonNode parameters = root.path("parameters");
-        int size = features.size();
-        this.mean = FieldModelFileUtils.numbers(parameters.path("mean"), "mean", size);
-        this.scale = FieldModelFileUtils.numbers(parameters.path("scale"), "scale", size);
-        this.coefficients = FieldModelFileUtils.numbers(parameters.path("coefficients"), "coefficients", size);
-        if (!parameters.path("intercept").isNumber()) {
-            throw new IllegalArgumentException("intercept must be a number");
-        }
-        this.intercept = parameters.path("intercept").doubleValue();
-        this.calibration = FieldModelFileUtils.calibration(root.path("calibration"), "calibration");
+        this.raw = raw;
+        JsonNode calibrationNode = root.path("calibration");
+        this.calibration = NO_CALIBRATION.equals(calibrationNode.path("method").asText())
+            ? DoubleUnaryOperator.identity() : FieldModelFileUtils.calibration(calibrationNode, "calibration");
         this.fallback = FieldModelFileUtils.calibration(root.path("fallback"), "fallback");
         this.calibrationUnits = FieldModelFileUtils.units(root.path("calibrationUnits").path("bins"));
-        for (double value : scale) {
-            if (value == 0) {
-                throw new IllegalArgumentException("scale must not hold 0");
-            }
-        }
     }
 
     /**
@@ -58,15 +43,18 @@ final class FieldModelDefinition {
      */
     static FieldModelDefinition of(JsonNode root) {
         FieldModelFileUtils.require(root, "version", FILE_VERSION);
-        if (!FAMILY.equals(root.path("family").asText())) {
-            throw new IllegalArgumentException("family " + root.path("family") + " is not evaluated");
-        }
         if (!root.path("features").isArray() || root.path("features").isEmpty()) {
             throw new IllegalArgumentException("features are missing");
         }
         List<Feature> features = new ArrayList<>();
         root.path("features").forEach(node -> features.add(FieldModelFileUtils.feature(node)));
-        return new FieldModelDefinition(root, features);
+        JsonNode parameters = root.path("parameters");
+        RawModel raw = switch (root.path("family").asText()) {
+            case "logistic" -> FieldLogistic.of(parameters, features);
+            case "lookup" -> FieldLookup.of(parameters, features);
+            default -> throw new IllegalArgumentException("family " + root.path("family") + " is not evaluated");
+        };
+        return new FieldModelDefinition(root, raw);
     }
 
     /**
@@ -81,11 +69,7 @@ final class FieldModelDefinition {
         if (!(values.get("featuresVersion") instanceof Number version) || version.intValue() != featuresVersion) {
             return fallback.applyAsDouble(confidence);
         }
-        double z = intercept;
-        for (int i = 0; i < features.size(); i++) {
-            z += coefficients[i] * (transformed(features.get(i), field, confidence, values) - mean[i]) / scale[i];
-        }
-        return 1 - calibration.applyAsDouble(FieldModelFileUtils.sigmoid(z));
+        return 1 - calibration.applyAsDouble(raw.wrong(field, confidence, values));
     }
 
     /**
@@ -97,29 +81,20 @@ final class FieldModelDefinition {
         return calibrationUnits;
     }
 
-    private static double transformed(Feature feature, String field, double confidence, Map<String, ?> values) {
-        Object value = switch (feature.column()) {
-            case "confidence" -> confidence;
-            case "field" -> field;
-            default -> values.get(feature.column());
-        };
-        if (FieldModelFileUtils.ONE_HOT.equals(feature.transform())) {
-            return feature.value().equals(value) ? 1 : 0;
-        }
-        double number = number(value);
-        return switch (feature.transform()) {
-            case "abs" -> Math.abs(number);
-            case "log1p" -> Math.log1p(Math.max(number, 0));
-            default -> number;
-        };
-    }
+    /**
+     * The model of one family: the raw probability that a read field is wrong, before calibration.
+     */
+    interface RawModel {
 
-    private static double number(Object value) {
-        return switch (value) {
-            case Number n -> n.doubleValue();
-            case Boolean b -> b ? 1 : 0;
-            case null, default -> 0;
-        };
+        /**
+         * The raw probability that a read field is wrong.
+         *
+         * @param field      the field key
+         * @param confidence the confidence of the reading
+         * @param values     the stored features
+         * @return the probability
+         */
+        double wrong(String field, double confidence, Map<String, ?> values);
     }
 
     /**

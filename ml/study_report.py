@@ -139,6 +139,25 @@ def _difference_figure(out: Path, results: dict) -> None:
     _save(figure, out / "brier-difference.png")
 
 
+def _baseline_check_lines(results: dict) -> list[str]:
+    check = results["baselineCheck"]
+    difference = check["difference"]
+    interval = ("[n/a, n/a]" if difference["low"] is None or difference["rounds"] < 1
+                else f"[{difference['low']:+.4f}, {difference['high']:+.4f}]")
+    verdict = ("the lookup predicts better and the real set is large enough: the lookup is shipped"
+               if check["switched"] else
+               "the lookup predicts better, but the real set is too small to switch: the chosen model is shipped"
+               if check["lookupBetter"] else
+               "the lookup is not better with the whole interval above 0: the chosen model is shipped")
+    return ["## Baseline check (9.7.22)", "",
+            f"Every retraining compares {results['chosen']} with the {BASELINE_NAMES[check['baseline']].lower()} on "
+            f"`{results['mainScheme']}`. The lookup replaces the chosen model only when the 95 % paired interval of "
+            f"the Brier difference lies entirely above 0 and the real set holds more than {check['minPersons']} "
+            "persons (fewer clusters give an optimistic interval).", "",
+            f"Difference {results['chosen']} minus lookup: {difference['value']:+.4f} {interval}; {check['persons']} persons; "
+            f"{verdict} (`{results['shipped']}`).", ""]
+
+
 def _cell(value: dict) -> str:
     if value["value"] is None:
         return "n/a"
@@ -207,8 +226,11 @@ def markdown(results: dict, model: dict, has_real: bool) -> str:
               "|---|---|---|"]
     lines += [f"| {row['fraction']:.2f} | {row['documents']:.0f} | {row['brier']:.4f} |"
               for row in results["learningCurve"]]
+    lines += ["", "Figure: `learning-curve.png`.", ""]
+    if "baselineCheck" in results:
+        lines += _baseline_check_lines(results)
     units = model["calibrationUnits"]
-    lines += ["", "Figure: `learning-curve.png`.", "", "## Shipped file", "",
+    lines += ["## Shipped file", "",
               f"`field-model.json`: family `{model['family']}` fitted on the {results.get('trainingSet', 'synthetic')} "
               f"rows of the main scheme, {len(model['features'])} features "
               f"(features version {model['featuresVersion']}), fallback calibration of the raw confidence, "

@@ -136,3 +136,59 @@ def test_ac36_with_a_real_set_the_shipped_model_is_fitted_on_the_validated_real_
     assert data["mainScheme"] == "leave-one-person-out"
     assert data["trainingSet"] == "real"
     assert data["calibrationUnitsSource"] == "real"
+
+
+def test_scrum248_ac1_every_run_records_the_comparison_with_the_lookup(run):
+    check = results(run[0])["baselineCheck"]
+    report = (run[0] / "report.md").read_text(encoding="utf-8")
+    model = json.loads((run[0] / "field-model.json").read_text(encoding="utf-8"))
+
+    assert check["baseline"] == "field+rule"
+    assert check["persons"] == 4
+    assert check["minPersons"] == 15
+    assert {"value", "low", "high", "rounds"} <= set(check["difference"])
+    assert check["switched"] is False
+    assert results(run[0])["shipped"] == results(run[0])["chosen"] == model["model"]
+    assert "## Baseline check" in report
+
+
+@pytest.mark.parametrize(("low", "persons", "switched"), [
+    (0.001, 16, True), (0.001, 15, False), (-0.001, 40, False), (0.0, 40, False)])
+def test_scrum248_ac2_the_lookup_ships_only_when_better_on_more_than_15_persons(low, persons, switched):
+    difference = {"value": low + 0.002, "low": low, "high": low + 0.004, "pValue": 0.01, "rounds": 1000}
+
+    check = study.baseline_check(difference, persons)
+
+    assert check["switched"] is switched
+    assert check["lookupBetter"] is (low > 0)
+
+
+def test_scrum248_ac2_without_bootstrap_rounds_nothing_switches():
+    difference = {"value": 0.01, "low": float("nan"), "high": float("nan"), "pValue": float("nan"), "rounds": 0}
+
+    assert study.baseline_check(difference, 40)["switched"] is False
+
+
+def test_scrum248_ac3_a_switched_run_ships_the_lookup_file(tmp_path, monkeypatch):
+    synthetic, private = tmp_path / "synthetic.csv", tmp_path / "private"
+    write(synthetic, rows(documents=180, seed=21, prefix="SYN-DOC-"))
+    write(private / "ml" / "real.csv", rows(documents=120, seed=22, persons=4, prefix="REAL-DOC-"))
+    original = study.baseline_check
+    monkeypatch.setattr(study, "baseline_check", lambda difference, persons: {
+        **original(difference, persons), "lookupBetter": True, "switched": True})
+
+    code = study.main(["--synthetic", str(synthetic), "--private", str(private), "--out", str(tmp_path / "out"),
+                       "--rounds", "20", "--seed", "3", "--trained-at", "2026-12-03", "--fast"])
+
+    model = json.loads((tmp_path / "out" / "field-model.json").read_text(encoding="utf-8"))
+    assert code == 0
+    assert results(tmp_path / "out")["shipped"] == "field+rule"
+    assert model["family"] == "lookup" and model["model"] == "field+rule"
+    assert model["calibration"] == {"method": "none"}
+    assert {feature["column"] for feature in model["features"]} == {"field", "rule"}
+    cells = model["parameters"]["cells"]
+    assert sum(cell["rows"] for cell in cells) == 120 * 3
+    assert all(0 <= cell["wrong"] <= 1 and {"field", "rule"} <= set(cell) for cell in cells)
+    assert 0 <= model["parameters"]["overall"] <= 1
+    assert model["calibrationUnits"]["units"] == 120
+    assert "REAL-DOC-" not in json.dumps(model)
