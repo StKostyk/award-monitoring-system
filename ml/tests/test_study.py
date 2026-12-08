@@ -108,9 +108,13 @@ def test_ac3_baselines_per_field_and_per_field_and_rule_are_reported(run):
     for scheme in results(run[0])["schemes"].values():
         assert set(scheme["baselines"]) == {"field", "field+rule"}
         assert {"value", "low", "high"} <= set(scheme["baselines"]["field+rule"]["auc"])
+        assert set(scheme["differences"]) == {"field", "field+rule"}
+        assert {"value", "low", "high", "pValue", "rounds"} <= set(scheme["differences"]["field+rule"])
     report = (run[0] / "report.md").read_text(encoding="utf-8")
     assert "Baseline: wrong share per (field, rule)" in report
     assert "Baseline: wrong share per field" in report
+    assert "Brier difference" in report
+    assert (run[0] / "brier-difference.png").stat().st_size > 0
 
 
 def test_ac3_the_report_describes_the_real_set_and_its_labels_without_identifiers(run):

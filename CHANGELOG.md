@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Model report: Brier difference of the chosen model to each baseline with a paired cluster bootstrap interval and figure
 - Batch approval shows the share of wrong documents among matching calibration documents with an exact (Clopper-Pearson) 90 % upper bound (SCRUM-242)
 - Concurrency tests for the advisory locks of the threshold and duplicate-model jobs (3.4.13).
 - Certificate kind word (Грамота, Подяка, Диплом, …) recognised from the image when the text has none, used as the title (precision 0.96)

@@ -79,3 +79,51 @@ def test_ac35_the_bayes_threshold_minimises_the_expected_cost_of_one_field():
     for ratio in (5, 10, 20):
         expected = np.where(p > metrics.bayes_threshold(ratio), 1 - p, ratio * p)
         assert np.all(expected <= np.minimum(1 - p, ratio * p) + 1e-12)
+
+
+def _clustered(seed: int, size: int = 400) -> tuple:
+    rng = np.random.default_rng(seed)
+    p = rng.uniform(size=size)
+    y = (rng.uniform(size=size) < p).astype(int)
+    return p, y, np.array([f"c{i % 10}" for i in range(size)])
+
+
+def test_ac1_identical_predictions_differ_by_zero_in_every_round():
+    p, y, clusters = _clustered(4)
+
+    out = metrics.paired_difference(p, p.copy(), y, clusters, rounds=200, seed=7)
+
+    assert out == {"value": 0.0, "low": 0.0, "high": 0.0, "pValue": 1.0, "rounds": 200}
+
+
+def test_ac1_a_clearly_better_model_has_an_interval_below_zero():
+    p, y, clusters = _clustered(5)
+    worse = np.clip(p + 0.3 * (1 - 2 * y), 0, 1)
+
+    out = metrics.paired_difference(p, worse, y, clusters, rounds=300, seed=7)
+
+    assert out["value"] == pytest.approx(metrics.brier(p, y) - metrics.brier(worse, y))
+    assert out["low"] <= out["value"] <= out["high"] < 0
+    assert out["pValue"] < 0.01
+
+
+def test_ac1_both_predictions_share_the_resampled_clusters():
+    p, y, clusters = _clustered(6)
+    shifted = np.clip(p + 0.05, 0, 1)
+
+    paired = metrics.paired_difference(p, shifted, y, clusters, rounds=300, seed=7)
+    separate_a = metrics.summary(p, y, clusters, rounds=300, seed=7)["brier"]
+    separate_b = metrics.summary(shifted, y, clusters, rounds=300, seed=8)["brier"]
+
+    assert paired["high"] - paired["low"] < (separate_a["high"] - separate_a["low"]
+                                             + separate_b["high"] - separate_b["low"]) / 4
+    assert metrics.paired_difference(p, shifted, y, clusters, rounds=300, seed=7) == paired
+
+
+def test_ac1_without_rounds_the_difference_has_no_interval():
+    p, y, clusters = _clustered(7)
+
+    out = metrics.paired_difference(p, np.clip(p + 0.1, 0, 1), y, clusters, rounds=0, seed=7)
+
+    assert out["rounds"] == 0
+    assert math.isnan(out["low"]) and math.isnan(out["high"]) and math.isnan(out["pValue"])
