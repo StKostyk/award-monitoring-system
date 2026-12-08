@@ -46,10 +46,12 @@ public class ReviewSpecifications {
      * @param query         the filters
      * @param organizations the organisations of the {@code organizationId} filter, null without it
      * @param now           the current time, for the overdue filter
+     * @param errorSteps    where the steps of the estimated document error start, highest error first, for the check
+     *                      order; empty to order {@code CHECK} awards by their lowest field probability
      * @return specification
      */
     public Specification<AwardRequest> queue(long callerId, List<Reach> reaches, ReviewQuery query,
-                                             Set<Long> organizations, Instant now) {
+                                             Set<Long> organizations, Instant now, List<BigDecimal> errorSteps) {
         return (root, criteria, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(root.get("status").in(OPEN));
@@ -73,7 +75,7 @@ public class ReviewSpecifications {
                 predicates.add(check(root, builder, query.check()));
             }
             if (query.order() == ReviewQuery.Order.CHECK && !Long.class.equals(criteria.getResultType())) {
-                criteria.orderBy(checkOrder(root, builder));
+                criteria.orderBy(checkOrder(root, builder, errorSteps));
             }
             return builder.and(predicates.toArray(Predicate[]::new));
         };
@@ -128,19 +130,39 @@ public class ReviewSpecifications {
             : builder.equal(status, DocumentCheckStatus.valueOf(check.name()));
     }
 
-    private static List<Order> checkOrder(Root<AwardRequest> root, CriteriaBuilder builder) {
+    private static List<Order> checkOrder(Root<AwardRequest> root, CriteriaBuilder builder,
+                                          List<BigDecimal> errorSteps) {
         Path<DocumentCheckStatus> status = root.get(AWARD).get(DOCUMENT_CHECK);
         Expression<Integer> rank = builder.<Integer>selectCase()
             .when(builder.equal(status, DocumentCheckStatus.CHECK), 0)
             .when(builder.equal(status, DocumentCheckStatus.PENDING), 1)
             .when(builder.isNull(status), 2)
             .otherwise(MATCHES_RANK);
-        Expression<BigDecimal> confidence = builder.<BigDecimal>selectCase()
-            .when(builder.equal(status, DocumentCheckStatus.CHECK),
-                builder.coalesce(root.get(AWARD).<BigDecimal>get("documentConfidence"), BigDecimal.ZERO))
-            .otherwise(BigDecimal.ZERO);
-        return List.of(builder.asc(rank), builder.asc(confidence), builder.asc(root.get("deadline")),
-            builder.asc(root.get(ID)));
+        Expression<BigDecimal> confidence = builder.coalesce(root.get(AWARD).<BigDecimal>get("documentConfidence"),
+            BigDecimal.ZERO);
+        Predicate checked = builder.equal(status, DocumentCheckStatus.CHECK);
+        List<Order> orders = new ArrayList<>();
+        orders.add(builder.asc(rank));
+        if (errorSteps.isEmpty()) {
+            orders.add(builder.asc(builder.<BigDecimal>selectCase().when(checked, confidence)
+                .otherwise(BigDecimal.ZERO)));
+        } else if (errorSteps.size() > 1) {
+            orders.add(builder.asc(builder.<Integer>selectCase().when(checked, step(builder, confidence, errorSteps))
+                .otherwise(0)));
+        }
+        orders.add(builder.asc(root.get("deadline")));
+        orders.add(builder.asc(root.get(ID)));
+        return orders;
+    }
+
+    private static Expression<Integer> step(CriteriaBuilder builder, Expression<BigDecimal> confidence,
+                                            List<BigDecimal> errorSteps) {
+        Expression<Integer> step = builder.literal(0);
+        for (int i = 1; i < errorSteps.size(); i++) {
+            step = builder.<Integer>selectCase().when(builder.greaterThanOrEqualTo(confidence, errorSteps.get(i)), i)
+                .otherwise(step);
+        }
+        return step;
     }
 
     private static Predicate assigned(Root<AwardRequest> root, CriteriaBuilder builder,

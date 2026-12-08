@@ -76,9 +76,10 @@ public class RiskThresholdJob {
         Instant now = clock.instant();
         List<LearnThenTestUtils.UnitBin> marks = store.marks(now.minus(Duration.ofDays(risk.windowDays())));
         boolean enough = marks.stream().mapToInt(LearnThenTestUtils.UnitBin::units).sum() >= risk.minUnits();
-        OcrRiskThreshold next = enough ? thresholds.compute(marks, OcrRiskThreshold.MARKS, now)
-            : thresholds.compute(model.shippedUnits(), OcrRiskThreshold.SHIPPED, now);
-        long id = store.insert(next);
+        List<LearnThenTestUtils.UnitBin> bins = enough ? marks : model.shippedUnits();
+        OcrRiskThreshold next = thresholds.compute(bins, enough ? OcrRiskThreshold.MARKS : OcrRiskThreshold.SHIPPED,
+            now);
+        long id = store.insert(next, IsotonicErrorUtils.fit(bins));
         boolean changed = previous.map(last -> last.threshold().compareTo(next.threshold()) != 0).orElse(true);
         if (changed) {
             Map<String, Object> details = new LinkedHashMap<>();

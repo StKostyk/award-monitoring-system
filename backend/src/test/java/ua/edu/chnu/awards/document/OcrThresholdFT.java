@@ -146,6 +146,8 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(first.threshold()).isEqualByComparingTo("0.98");
         assertThat(first.units()).isEqualTo(CLEAN_UNITS + WRONG_UNITS);
         assertThat(first.errors()).isZero();
+        assertThat(latestStepsEqual("[{\"from\": 0.97, \"units\": 2, \"wrong\": 2},"
+            + " {\"from\": 0.99, \"units\": " + CLEAN_UNITS + ", \"wrong\": 0}]")).isTrue();
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
         assertThat(jdbc.queryForObject("select new_values ->> 'to' from audit_logs"
             + " where action_type = 'OCR_THRESHOLD_COMPUTED' order by log_id desc limit 1", String.class))
@@ -189,6 +191,10 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(result.threshold()).isEqualByComparingTo("0.96");
         assertThat(jdbc.queryForObject("select source from ocr_risk_thresholds", String.class))
             .isEqualTo(OcrRiskThreshold.SHIPPED);
+        assertThat(jdbc.queryForObject("select jsonb_array_length(error_steps) from ocr_risk_thresholds",
+            Integer.class)).isEqualTo(10);
+        assertThat(jdbc.queryForObject("select error_steps -> 0 ->> 'units' from ocr_risk_thresholds",
+            String.class)).isEqualTo("17");
     }
 
     @Test
@@ -204,9 +210,45 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
     }
 
+    @Test
+    void ac2_ac3_the_check_order_ranks_by_the_estimated_error_and_one_step_by_deadline() {
+        long lowLate = checked("0.0500", "6 days");
+        long lowEarly = checked("0.4000", "3 days");
+        long high = checked("0.6000", "1 day");
+        jdbc.update("insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve,"
+            + " error_steps, computed_at) values (0.99, 0.02, 0.10, 'MARKS', 120, 0, '[]', cast(? as jsonb), now())",
+            "[{\"from\": 0.00, \"units\": 20, \"wrong\": 10}, {\"from\": 0.50, \"units\": 100, \"wrong\": 2}]");
+
+        assertThat(checkOrder(List.of(lowLate, lowEarly, high))).containsExactly(lowEarly, lowLate, high);
+
+        jdbc.update("delete from ocr_risk_thresholds");
+
+        assertThat(checkOrder(List.of(lowLate, lowEarly, high))).containsExactly(lowLate, lowEarly, high);
+    }
+
+    private long checked(String confidence, String deadline) {
+        long id = submitted();
+        jdbc.update("update awards set document_check = 'CHECK', document_confidence = cast(? as numeric)"
+            + " where award_id = ?", confidence, id);
+        jdbc.update("update award_requests set deadline = now() + cast(? as interval) where award_id = ?", deadline,
+            id);
+        return id;
+    }
+
+    private List<Long> checkOrder(List<Long> ours) {
+        return as(tokenOf(SECRETARY)).queryParam("order", "check").queryParam("check", "CHECK")
+            .queryParam("size", 100).get("/api/v1/reviews").then().statusCode(HttpStatus.OK.value())
+            .extract().jsonPath().getList("content.awardId", Long.class).stream().filter(ours::contains).toList();
+    }
+
     private long submitted() {
         return AwardApi.submitted(tokenOf(EMPLOYEE), Map.of("titleUk", TITLE, "awardingOrganization", ISSUER,
             "awardDate", date.toString(), "categoryId", FINAL_AT_SECRETARY_CATEGORY));
+    }
+
+    private Boolean latestStepsEqual(String steps) {
+        return jdbc.queryForObject("select error_steps = cast(? as jsonb) from ocr_risk_thresholds"
+            + " order by computation_id desc limit 1", Boolean.class, steps);
     }
 
     private void units(long awardId, int count, String confidence, boolean flagged) {

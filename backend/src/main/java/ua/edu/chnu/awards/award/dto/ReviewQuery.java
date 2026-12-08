@@ -55,7 +55,10 @@ public record ReviewQuery(Assignment assigned, ApprovalLevel level, Long organiz
     public enum Order {
         /** Earliest deadline first. */
         DEADLINE,
-        /** {@code CHECK} by confidence ascending, then {@code PENDING}, none and {@code MATCHES}, each by deadline. */
+        /**
+         * {@code CHECK} by the estimated document error of its confidence, highest first and one estimate step by
+         * deadline, then {@code PENDING}, none and {@code MATCHES}, each by deadline.
+         */
         CHECK
     }
 }
