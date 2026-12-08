@@ -103,7 +103,11 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "runnerConfig": "vitest.config.ts"
+            "runnerConfig": "vitest.config.ts",
+            "coverageInclude": ["src/app/**/*.ts"],
+            "coverageExclude": ["src/app/**/*.spec.ts", "src/app/**/*.testing.ts"],
+            "coverageReporters": ["text-summary", "json-summary", "lcov", "html"],
+            "coverageThresholds": { "statements": 94, "branches": 81, "functions": 92, "lines": 94 }
           }
         }
       }

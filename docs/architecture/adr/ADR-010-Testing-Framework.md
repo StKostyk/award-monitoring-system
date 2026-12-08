@@ -109,6 +109,9 @@ class AwardServiceIntegrationTest {
 ## Success Metrics
 
 - **Code Coverage**: > 85% overall coverage
+- **Frontend Coverage**: measured by Vitest (V8) on `src/app`, specs and `*.testing.ts` helpers excluded; thresholds
+  in `angular.json` (statements 94 %, branches 81 %, functions 92 %, lines 94 %), about one point under the first
+  full measurement (lines 95.6 %, branches 82.9 %); the CI job summary shows the four figures
 - **Test Execution Time**: < 5 minutes for full test suite
 - **Test Reliability**: < 1% flaky test rate
 
@@ -127,6 +130,7 @@ class AwardServiceIntegrationTest {
 | **Date** | **Author** | **Changes** | **Reason** |
 |----------|------------|-------------|------------|
 | 2025-08-20 | Stefan Kostyk | Initial version | Document creation |
+| 2026-12-08 | Stefan Kostyk | Frontend coverage thresholds and CI report | Coverage stated for both halves of the code |
 
 ---
 

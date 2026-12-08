@@ -125,6 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- Frontend unit-test coverage reported in CI and enforced by thresholds (lines 95.6 %, build fails below 94 %)
 - The weekly duplicate-model refit waits for 10 000 candidate pairs (was 2000) (3.4.19)
 - Growth and decline highlights switch to a beta-binomial test when a chi-square test finds the units of a level overdispersed (5.3.5)
 - Board report: the faculty comparison shows the empirical-Bayes estimate per 100 members next to the raw rate and charts the faculties in its order

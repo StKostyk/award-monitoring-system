@@ -317,6 +317,16 @@ jobs:
         env:
           CI: true
 
+      - name: Report coverage
+        if: always() && hashFiles('frontend/coverage/frontend/coverage-summary.json') != ''
+        run: |
+          node -e "
+            const t = require('./coverage/frontend/coverage-summary.json').total;
+            const rows = ['statements', 'branches', 'functions', 'lines']
+              .map(k => '| ' + k + ' | ' + t[k].pct + ' % | ' + t[k].covered + ' / ' + t[k].total + ' |');
+            console.log(['### Frontend coverage', '', '| Metric | Covered | Count |', '|---|---|---|', ...rows].join('\n'));
+          " | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build production bundle
         run: npm run build -- --configuration=production
 
