@@ -78,6 +78,12 @@ quotes because it contains `$`:
 docker run --rm httpd:2.4-alpine htpasswd -nbB -C 12 "" 'the-demo-password' | tr -d ':\n'
 ```
 
+The same location adds sample data for the university analytics: 120 employees `<faculty>.<surname><n>` in three
+departments of each of the twelve faculties, about 600 approved awards of 2017-2026 (the Institute of Physical,
+Technical and Computer Sciences grows, the Faculty of Pedagogy lags behind, Economics leads), eight awards of
+`employee.fmi` and four pending awards outside FMI. It stores no documents, so neither the duplicate model nor the
+OCR thresholds learn from it.
+
 Without `DEMO_PASSWORD_HASH` the seed creates nothing. The seed only inserts: a new hash later does not change
 the password of accounts that already exist. To change it, set the new hash in `.env.prod` and in the database:
 `update users set password_hash = '<hash>' where email_address like '%@demo.example'` (through
