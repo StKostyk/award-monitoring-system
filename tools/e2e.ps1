@@ -41,6 +41,10 @@
     How long the backend may take to report UP before the run stops. Default 3; 6 below 4 GB free memory,
     where the first start compiles and migrates slowly. An explicit value stays.
 
+.PARAMETER RepeatEach
+    Runs every selected test this many times (Playwright --repeat-each), to tell a flaky spec from a broken one;
+    use it with -Grep. The retry of failed tests is off, so every failed repetition shows in the summary.
+
 .PARAMETER Compose
     Runs only the specs that need the production build (boot-requests.spec.ts, pwa.spec.ts; the dev server has
     no service worker and the gate and CI skip both): builds app and frontend from the working tree with
@@ -55,6 +59,7 @@
 .EXAMPLE
     .\tools\e2e.ps1
     .\tools\e2e.ps1 -Grep 'award history'
+    .\tools\e2e.ps1 -Grep 'award history' -RepeatEach 5
     .\tools\e2e.ps1 -Compose
 #>
 [CmdletBinding()]
@@ -64,6 +69,7 @@ param(
     [int]$TimeoutMinutes = 90,
     [int]$RetryLimit = 3,
     [int]$StartMinutes = 3,
+    [int]$RepeatEach = 1,
     [switch]$Compose
 )
 
@@ -359,6 +365,10 @@ try {
         Remove-Item $firstJson, $retryJson -ErrorAction SilentlyContinue
         $arguments = @("--global-timeout=$($TimeoutMinutes * 60000)", "--workers=$Workers", '--reporter=list,json')
         if ($Grep) { $arguments += @('--grep', $Grep) }
+        if ($RepeatEach -gt 1) {
+            $arguments += "--repeat-each=$RepeatEach"
+            $RetryLimit = 0
+        }
         $env:PLAYWRIGHT_JSON_OUTPUT_NAME = $firstJson
         & npx playwright test @arguments
         $exit = $LASTEXITCODE

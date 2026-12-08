@@ -11,7 +11,9 @@
     openapi.yml only gains operations marked "x-status: planned" with their schemas). A skipped backend counts as
     passed while the branch changes nothing under backend/ or docs/api/openapi.yml compared with -Base.
     -CiGate runs .\tools\gate.ps1 -StaticOnly instead of reading the last full gate run: the CI run of the pull
-    request is the full gate and e2e, and the pull request is merged only when it is green. The tracker row of the story
+    request is the full gate and e2e, and the pull request is merged only when it is green. When the branch changes a
+    shipped model (backend resources ocr/ or duplicates/, ml/kind.py, ml/study_export.py), -CiGate also runs the
+    backend unit suite, whose model tests the static checks do not reach. The tracker row of the story
     under docs/epics becomes "In review" and its BACKLOG row "👀 In review (<sprint>)"; -Changelog adds one
     bullet at the top of the -ChangelogSection (default Added) under CHANGELOG.md [Unreleased]. All of these are
     part of the commit. On a branch that was never pushed, local commits since -Base (the backend commit of a
@@ -123,6 +125,14 @@ if ($SkipGate) {
 if ($CiGate) {
     & (Join-Path $PSScriptRoot 'gate.ps1') -StaticOnly
     if ($LASTEXITCODE) { throw 'The static gate failed; fix it before shipping.' }
+    $models = @(git diff --name-only --merge-base $baseRef -- backend/src/main/resources/ocr `
+            backend/src/main/resources/duplicates ml/kind.py ml/study_export.py)
+    if ($models.Count) {
+        Write-Host "Models:  $($models -join ', ') changed; running the backend unit suite"
+        $log = Join-Path $root 'build/ship-unit.log'
+        & (Join-Path $root 'backend/mvnw.cmd') -o -q -f (Join-Path $root 'backend/pom.xml') test *> $log
+        if ($LASTEXITCODE) { throw "The backend unit suite failed with the changed models; see $log" }
+    }
 } elseif (-not $SkipGate) {
     $summary = Join-Path $root 'build/gate-summary.txt'
     if (-not (Test-Path $summary)) { throw 'No gate run found; run .\tools\gate.ps1 first.' }
