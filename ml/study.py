@@ -42,6 +42,8 @@ RATIOS = (5, 10, 20)
 RULE = 0.7
 FRACTIONS = (0.25, 0.5, 0.75, 1.0)
 OUTER_FOLDS = 5
+LOOKUP = "field+rule"
+MIN_PERSONS = 15
 
 
 @dataclass
@@ -112,6 +114,15 @@ def choose(scores: dict) -> str:
     _, low, high = scores[best]
     overlapping = [name for name in scores if scores[name][1] <= high and scores[name][2] >= low]
     return min(overlapping, key=SIMPLICITY.index)
+
+
+def baseline_check(difference: dict, persons: int) -> dict:
+    """The comparison of every retraining (9.7.22): Brier of the chosen model minus that of the (field, rule) lookup
+    on the main scheme. The lookup is shipped only when the whole 95 % paired interval lies above 0 and the real set
+    holds more than ``MIN_PERSONS`` persons; otherwise the chosen model is."""
+    better = difference["rounds"] > 0 and difference["low"] > 0
+    return {"baseline": LOOKUP, "difference": difference, "persons": persons, "minPersons": MIN_PERSONS,
+            "lookupBetter": bool(better), "switched": bool(better and persons > MIN_PERSONS)}
 
 
 def per_document(data: Dataset, wrong_probability: np.ndarray) -> dict:
@@ -208,7 +219,13 @@ def run(args: argparse.Namespace) -> dict:
             for name, p in baseline_predictions[scheme.name].items()}
     if real_set is not None:
         results["realSet"] = real_set
-    documents = per_document(pooled, chosen_predictions[main_scheme.name][1][chosen])
+    persons = len(set(real.groups("person"))) if real is not None else 0
+    check = baseline_check(results["schemes"][main_scheme.name]["differences"][LOOKUP], persons)
+    results["baselineCheck"] = check
+    results["shipped"] = LOOKUP if check["switched"] else chosen
+    shipped_predictions = (baseline_predictions[main_scheme.name][LOOKUP] if check["switched"]
+                           else chosen_predictions[main_scheme.name][1][chosen])
+    documents = per_document(pooled, shipped_predictions)
     results["cost"] = cost(documents)
     results["learningCurve"] = learning_curve(main_scheme, chosen, calibration[chosen], args.seed, args.fast)
     results["calibrationUnitsSource"] = "synthetic" if real is None else "real"
@@ -219,7 +236,11 @@ def run(args: argparse.Namespace) -> dict:
               "calibrationUnits": study_export.units(1 - documents["worst"], documents["wrong"],
                                                      results["calibrationUnitsSource"]),
               "metrics": study_report.metrics_summary(results)}
-    model = study_export.document(final, calibration[chosen] if final.calibrators else "", args.trained_at, extras)
+    if check["switched"]:
+        model = study_export.lookup_document(Lookup(BASELINES[LOOKUP]).fit(shipped), LOOKUP, args.trained_at, extras)
+    else:
+        model = study_export.document(final, calibration[chosen] if final.calibrators else "", args.trained_at,
+                                      extras)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     study_export.write(out / "field-model.json", model)

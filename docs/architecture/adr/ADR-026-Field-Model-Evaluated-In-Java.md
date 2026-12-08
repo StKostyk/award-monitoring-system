@@ -142,6 +142,13 @@ differs is recomputed once and logged with the count.
   states holds at level δ whichever procedure ran. Each run stores its `guarantee` (`JOINT` or `CONDITIONAL`, V067);
   the threshold and bound endpoints return it, the batch approval dialog states the conditional bound in its own
   words, and a change of guarantee alone is audited like a change of threshold.
+- Addendum 9.7.22: every retraining (`ml/study.py`) compares the chosen model with the (field, rule) lookup on the
+  main scheme by the paired cluster bootstrap of the Brier difference. The lookup is shipped only when the whole
+  95 % interval lies above 0 (the lookup better) and the real set holds more than 15 persons; with fewer clusters
+  the interval is optimistic. A shipped lookup is a file of family `lookup`: the training wrong share and row count
+  per (field, rule) cell, the overall share for an unseen cell, no calibration map (`FieldLookup`; the logistic
+  family is `FieldLogistic`). On the shipped data the lookup is better (+0.0096 [+0.0067, +0.0107]) but on 8
+  persons, so M1 stays shipped; the result is in `results.json` and the model report.
 
 ## Compliance & Quality
 
@@ -172,3 +179,4 @@ differs is recomputed once and logged with the count.
 | 2026-12-08 | Stefan Kostyk | Addendum: multi-start EM for the duplicate model | Story 9.7.19 (SCRUM-245) |
 | 2026-12-08 | Stefan Kostyk | Addendum: review queue ordered by a monotone estimate of document error | Story 9.7.20 (SCRUM-246) |
 | 2026-12-08 | Stefan Kostyk | Addendum: conditional guarantee once reviewer marks suffice | Story 9.7.21 (SCRUM-247) |
+| 2026-12-08 | Stefan Kostyk | Addendum: comparison with the (field, rule) lookup at every retraining | Story 9.7.22 (SCRUM-248) |

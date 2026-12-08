@@ -47,6 +47,7 @@ class Lookup:
         names = [entry["name"] for entry in feature_spec()]
         self.indices = [i for i, name in enumerate(names) if name.split("=")[0] in columns]
         self.shares: dict[tuple, float] = {}
+        self.counts: dict[tuple, int] = {}
         self.overall = 0.0
 
     def keys(self, data: Dataset) -> list[tuple]:
@@ -60,6 +61,7 @@ class Lookup:
         for key, wrong in zip(self.keys(data), data.y):
             cells.setdefault(key, []).append(int(wrong))
         self.shares = {key: float(np.mean(values)) for key, values in cells.items()}
+        self.counts = {key: len(values) for key, values in cells.items()}
         return self
 
     def predict(self, data: Dataset) -> np.ndarray:
