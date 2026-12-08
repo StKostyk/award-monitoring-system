@@ -134,12 +134,24 @@ export type ReviewAssignment = 'me' | 'unassigned';
 
 /**
  * The bound on the share of checked awards that match their document and have a wrong field (`epsilon`), holding
- * with probability 1 − `delta`; `guaranteed` is false while no threshold passed or the field model is off.
+ * with probability 1 - `delta`; `guaranteed` is false while no threshold passed or the field model is off.
+ * `matching` gives the share of wrong documents among the matching calibration documents with its exact upper
+ * bound at `confidence`; absent while the bound does not hold or no calibration document matches.
  */
 export interface RiskBound {
   guaranteed: boolean;
   epsilon: number;
   delta: number;
+  matching?: MatchingShare | null;
+}
+
+/** Wrong documents among the calibration documents at or above the threshold, with an exact upper bound. */
+export interface MatchingShare {
+  units: number;
+  wrong: number;
+  share: number;
+  upper: number;
+  confidence: number;
 }
 
 /** The comparison of an award's fields with its recognised document. */

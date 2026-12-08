@@ -355,7 +355,8 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     sql(`update awards set document_check = 'CHECK' where award_id = ${changed}`);
     sql(
       `insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve)
-       values (0.99, 0.02, 0.10, 'MARKS', 200, 0, '[]')`,
+       values (0.99, 0.02, 0.10, 'MARKS', 200, 0,
+               '[{"threshold":0.99,"units":200,"errors":0,"pValue":0.02}]')`,
     );
     await page.getByTestId('batch-select-all').locator('input').check();
     await page.getByTestId('batch-approve').click();
@@ -363,6 +364,9 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await expect(dialog.getByTestId('decision-verified').locator('input')).toBeChecked();
     await expect(dialog.getByTestId('decision-bound')).toHaveText(
       'Нагород, що збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %',
+    );
+    await expect(dialog.getByTestId('decision-share')).toHaveText(
+      'Серед 200 документів калібрування, що збіглися: з помилкою 0 %, не більше 1.2 % з імовірністю 90 %',
     );
     await dialog.getByTestId('decision-confirm').click();
 

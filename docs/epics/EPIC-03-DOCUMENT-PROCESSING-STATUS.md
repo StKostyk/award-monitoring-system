@@ -72,8 +72,9 @@ Out of scope here: attaching documents to a returned request during resubmission
 | 10x | 3.4.10 Kind word recognition from the image | 3.4 | 8 | SCRUM-229 | #634 | no | Done |
 | 10y | 3.4.11 Validation fixes: threshold with the model off, NFC duplicates, missing issuer | 3.4 | 3 | SCRUM-230 | #637 | no | Done |
 | 10z | 3.4.12 Name the skipped files in the dataset run | 3.4 | 1 | SCRUM-231 | #639 | no | Done |
-| 10za | 3.4.19 Refit the duplicate model only from 10 000 candidate pairs | 3.4 | 1 | SCRUM-241 | #666 | no | In review |
-| 10za | 3.4.18 Calibrate the bulk-approval threshold on a random audit sample | 3.4 | 5 | SCRUM-240 | #664 | no | In review |
+| 10za | 3.4.20 Show an exact 90 % upper bound next to the share-wrong estimate | 3.4 | 2 | SCRUM-242 | #668 | no | In review |
+| 10za | 3.4.19 Refit the duplicate model only from 10 000 candidate pairs | 3.4 | 1 | SCRUM-241 | #666 | no | Done |
+| 10za | 3.4.18 Calibrate the bulk-approval threshold on a random audit sample | 3.4 | 5 | SCRUM-240 | #664 | no | Done |
 | 10za | 3.4.17 Learn-then-test returns no threshold when 0.99 already fails | 3.4 | 2 | SCRUM-238 | #660 | no | Done |
 | 10za | 3.4.16 Kind class dyplom suggests the Ukrainian title «Диплом», not the Latin «Dyplom» | 3.4 | 1 | SCRUM-235 | #652 | no | Done |
 | 10za | 3.4.15 Field flag honours 409 request-claimed in the document check panel | 3.4 | 1 | SCRUM-234 | #650 | no | Done |

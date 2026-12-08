@@ -58,7 +58,9 @@ public class RiskThresholds {
      */
     public OcrRiskBound bound() {
         OcrRiskThreshold current = current();
-        return new OcrRiskBound(model.active() && current.found(), current.epsilon(), current.delta());
+        boolean guaranteed = model.active() && current.found();
+        return new OcrRiskBound(guaranteed, current.epsilon(), current.delta(),
+            guaranteed ? current.matching() : null);
     }
 
     /**

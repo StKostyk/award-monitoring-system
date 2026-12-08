@@ -1,6 +1,7 @@
 package ua.edu.chnu.awards.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,25 @@ class StatisticsUtilsTest {
     @Test
     void binomialCdfStaysFiniteForLargeCounts() {
         assertThat(StatisticsUtils.binomialCdf(5000, 10_000, 0.5)).isCloseTo(0.5039893, within(1e-6));
+    }
+
+    @Test
+    void clopperPearsonUpperMatchesTheBetaQuantile() {
+        assertThat(StatisticsUtils.clopperPearsonUpper(0, 10, 0.9)).isCloseTo(0.2056717652757185, within(1e-9));
+        assertThat(StatisticsUtils.clopperPearsonUpper(1, 10, 0.9)).isCloseTo(0.33684772330672474, within(1e-9));
+        assertThat(StatisticsUtils.clopperPearsonUpper(2, 200, 0.9)).isCloseTo(0.026391350211231443,
+            within(1e-9));
+    }
+
+    @Test
+    void clopperPearsonUpperIsOneWhenEveryTrialFailed() {
+        assertThat(StatisticsUtils.clopperPearsonUpper(5, 5, 0.9)).isEqualTo(1.0);
+    }
+
+    @Test
+    void clopperPearsonUpperRefusesNoTrials() {
+        assertThatThrownBy(() -> StatisticsUtils.clopperPearsonUpper(0, 0, 0.9))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static double choose(int n, int k) {

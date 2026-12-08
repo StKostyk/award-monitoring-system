@@ -1942,7 +1942,8 @@ paths:
         The bound of the threshold in force as the batch decision dialog shows it: at most `epsilon` of the checked
         awards are `MATCHES` and have a wrong field, with probability 1 − `delta`; `guaranteed` is false while the
         field model is off or no threshold below 1 passed, and the dialog then shows no bound (`award:approve:level1`,
-        story 3.4.5).
+        story 3.4.5). `matching` adds the share of wrong documents among the calibration documents at or above the
+        threshold with its exact (Clopper-Pearson) upper bound at confidence 1 - `delta` (story 3.4.20).
       security:
         - bearerAuth: []
       operationId: getOcrRiskBound
@@ -6921,6 +6922,34 @@ components:
           type: number
         delta:
           type: number
+        matching:
+          description: Null while the bound does not hold or no calibration document reaches the threshold
+          oneOf:
+            - $ref: '#/components/schemas/OcrMatchingShare'
+            - type: 'null'
+
+    OcrMatchingShare:
+      type: object
+      description: >
+        Calibration documents at or above the threshold in force and the share of them with a wrong field, with an
+        exact (Clopper-Pearson) one-sided upper bound on that share (story 3.4.20)
+      required: [units, wrong, share, upper, confidence]
+      properties:
+        units:
+          type: integer
+          minimum: 1
+        wrong:
+          type: integer
+          minimum: 0
+        share:
+          type: number
+          description: wrong / units, an estimate
+        upper:
+          type: number
+          description: Upper bound on the share at the confidence level, rounded up to four decimals
+        confidence:
+          type: number
+          description: 1 - delta
 
     OcrRiskThreshold:
       type: object
@@ -6949,6 +6978,11 @@ components:
         computedAt:
           type: [string, 'null']
           format: date-time
+        matching:
+          description: Null without a threshold below 1 or when no calibration document reaches it
+          oneOf:
+            - $ref: '#/components/schemas/OcrMatchingShare'
+            - type: 'null'
         curve:
           type: array
           items:

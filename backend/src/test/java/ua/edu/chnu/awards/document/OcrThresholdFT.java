@@ -116,14 +116,18 @@ class OcrThresholdFT extends AbstractFunctionalTest {
             .body("units", greaterThan(0))
             .body("computedAt", nullValue())
             .body("curve", hasSize(5))
-            .body("curve[0].pValue", org.hamcrest.Matchers.lessThanOrEqualTo(0.1f));
+            .body("curve[0].pValue", org.hamcrest.Matchers.lessThanOrEqualTo(0.1f))
+            .body("matching.units", greaterThan(0))
+            .body("matching.confidence", equalTo(0.9f));
         as(tokenOf(SECRETARY)).get(THRESHOLDS).then().statusCode(HttpStatus.FORBIDDEN.value());
         as(tokenOf(EMPLOYEE)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.FORBIDDEN.value());
         as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then()
             .statusCode(HttpStatus.OK.value())
             .body("guaranteed", equalTo(true))
             .body("epsilon", equalTo(0.02f))
-            .body("delta", equalTo(0.1f));
+            .body("delta", equalTo(0.1f))
+            .body("matching.units", greaterThan(0))
+            .body("matching.confidence", equalTo(0.9f));
     }
 
     @Test
@@ -150,7 +154,8 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         as(tokenOf(ADMIN)).get(THRESHOLDS).then().statusCode(HttpStatus.OK.value())
             .body("source", equalTo(OcrRiskThreshold.MARKS))
             .body("threshold", equalTo(0.98f))
-            .body("computedAt", org.hamcrest.Matchers.notNullValue());
+            .body("computedAt", org.hamcrest.Matchers.notNullValue())
+            .body("matching.units", greaterThan(0));
 
         stale(open);
         OcrRiskThreshold second = job.run().orElseThrow();
