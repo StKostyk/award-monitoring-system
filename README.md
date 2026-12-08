@@ -53,6 +53,9 @@ Detailed progress: [backlog](docs/project-management/BACKLOG.md), [epic trackers
 | Delivery | Docker Compose, GitHub Actions |
 | Quality | JUnit 5, Testcontainers, REST-assured, JaCoCo, Vitest, Playwright, Checkstyle, PMD, SpotBugs, ESLint |
 
+Line coverage: backend 98.0 % (JaCoCo, build fails below 85 %), frontend 95.6 % (Vitest, build fails below 94 %
+of lines or 81 % of branches); the CI job summary shows the frontend figures of each run.
+
 The backend is a modular monolith; the reasons and the deferred alternatives (message broker, search engine,
 Kubernetes) are recorded in the [architecture decision records](docs/architecture/adr/) and the
 [technology stack](docs/architecture/TECH_STACK.md).

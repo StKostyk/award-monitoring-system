@@ -123,6 +123,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6l | 9.7.15 Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 9.7 | 3 | SCRUM-236 | #655 | no | Done |
 | 6m | 9.7.16 Board report shows the empirical-Bayes rate per 100 members | 9.7 | 2 | SCRUM-237 | #657 | no | Done |
 | 6n | 9.7.18 Paired bootstrap of the Brier difference between M1 and the baselines | 9.7 | 2 | SCRUM-244 | #672 | no | In review |
+| 6o | 9.7.17 Measure frontend test coverage in CI | 9.7 | 2 | SCRUM-243 | #670 | no | In review |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.

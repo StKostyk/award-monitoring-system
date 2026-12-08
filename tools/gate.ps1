@@ -326,6 +326,9 @@ $frontendChecks = {
         $result.TestOk = $LASTEXITCODE -eq 0
         $plain = (Get-Content $testLog -Raw) -replace '\x1b\[[0-9;]*m', ''
         $result.Tests = if ($plain -match '(?s).*Tests\s+(\d+) passed') { $Matches[1] } else { '?' }
+        $result.Coverage = if ($plain -cmatch '(?m)^Lines\s*:\s*([\d.]+)%\s*\(\s*(\d+)/(\d+)') {
+            "$($Matches[1])% lines ($($Matches[2])/$($Matches[3]))"
+        } else { 'coverage ?' }
 
         $buildLog = Join-Path $logDir 'gate-frontend-build.log'
         & npm run build:prod *> $buildLog
@@ -490,7 +493,7 @@ if (-not $SkipFrontend) {
     Write-Host " $(if ($frontendOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $frontendStart))"
     $fe.Lines | ForEach-Object { Write-Host $_ }
     $frontend = "lint $(if ($fe.LintOk) { 'PASS' } else { 'FAIL' })" +
-        ", tests $(if ($fe.TestOk) { "PASS ($($fe.Tests))" } else { 'FAIL' })" +
+        ", tests $(if ($fe.TestOk) { "PASS ($($fe.Tests), $($fe.Coverage))" } else { "FAIL ($($fe.Tests) passed, $($fe.Coverage))" })" +
         ", prod build $(if ($fe.BuildOk) { "PASS ($($fe.Initial) initial)" } else { 'FAIL' })"
 }
 
