@@ -711,7 +711,8 @@ Epic 3 delivered document upload (Feature 3.1); OCR and confidence scoring (Feat
 - **Recognition levels**: `UNIVERSITY` scores 50 and `LOCAL` 60 since the review of 2026-10-04; V026 rescored
   submitted awards and removed historical password hashes from `audit_logs` snapshots of `users`.
 - **Demo seed**: `db/seed/demo/R__seed_users_demo.sql` creates fictional accounts on a deployed demo only when
-  `DEMO_PASSWORD_HASH` is set.
+  `DEMO_PASSWORD_HASH` is set; `R__seed_users_demo_university.sql` adds 120 fictional employees in the twelve
+  faculties and about 600 approved awards of 2017-2026 so that the university analytics have data (no documents).
 
 ## Addendum 2026-12-05: As Built After the OCR Features of Epic 3
 

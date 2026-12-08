@@ -111,7 +111,8 @@ src/main/resources/
         ├── local/
         │   └── R__seed_users_dev.sql
         └── demo/
-            └── R__seed_users_demo.sql
+            ├── R__seed_users_demo.sql
+            └── R__seed_users_demo_university.sql
 ```
 
 `db/migration` holds schema and reference data and runs in every environment. `db/seed/local` holds demo accounts and is added to `spring.flyway.locations` only by the `local` and `docker` profiles; the production profile never sees it. `db/seed/demo` holds the fictional `@demo.example` accounts of a deployed demo: it runs only when `FLYWAY_LOCATIONS` names it and inserts nothing unless `DEMO_PASSWORD_HASH` is set (ADR-021, [DEMO_DEPLOYMENT](../deployment/DEMO_DEPLOYMENT.md)). Repeatable scripts run in alphabetical order of their description, so a seed that depends on another is named to sort after it.
