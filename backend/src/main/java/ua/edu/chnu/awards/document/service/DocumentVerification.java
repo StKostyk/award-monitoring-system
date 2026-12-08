@@ -34,21 +34,24 @@ public class DocumentVerification {
     private final FieldReviewStore reviews;
 
     /**
-     * Verifies the documents of an approved award inside the decision's transaction.
+     * Verifies the documents of an approved award inside the decision's transaction. Only an approval of the award
+     * alone confirms the shown fields as reviewer marks; a batch approval did not look at them field by field.
      *
      * @param awardId    the award
      * @param reviewerId the reviewer who approved
+     * @param marked     true to confirm the shown fields of the verified documents
      * @return the number of documents that became verified
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public int verify(long awardId, long reviewerId) {
+    public int verify(long awardId, long reviewerId, boolean marked) {
         List<Document> read = documents.findByAwardIdOrderByUploadedAtAscIdAsc(awardId).stream()
             .filter(document -> CERTIFICATES.contains(document.getType()))
             .toList();
         if (read.isEmpty()) {
             return 0;
         }
-        Map<String, DocumentCheck.FieldCheck> shown = check.evaluate(read.getFirst().getAward()).fields();
+        Map<String, DocumentCheck.FieldCheck> shown = marked ? check.evaluate(read.getFirst().getAward()).fields()
+            : Map.of();
         Set<Long> verified = new HashSet<>();
         read.stream().filter(Document::verify).map(Document::getId).forEach(verified::add);
         Map<Long, Map<String, BigDecimal>> confirmed = new LinkedHashMap<>();

@@ -8,7 +8,8 @@ import java.math.BigDecimal;
  * @param threshold the tested lowest field probability
  * @param units     calibration documents at or above it
  * @param errors    of those, the documents with a wrong field
- * @param pValue    the binomial p-value of the hypothesis that the joint risk exceeds epsilon
+ * @param pValue    the binomial p-value of the hypothesis that the joint (or, under the conditional guarantee, the
+ *                  conditional) risk exceeds epsilon
  */
 public record RiskCurvePoint(BigDecimal threshold, int units, int errors, double pValue) {
 }

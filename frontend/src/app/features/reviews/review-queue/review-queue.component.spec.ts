@@ -40,6 +40,7 @@ function reviewItem(overrides: Partial<ReviewItem> = {}): ReviewItem {
     documentCount: 1,
     documentCheck: null,
     documentConfidence: null,
+    auditSample: false,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,

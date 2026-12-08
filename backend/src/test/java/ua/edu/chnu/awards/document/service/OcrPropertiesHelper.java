@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.DoubleSupplier;
 
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -30,6 +31,12 @@ public final class OcrPropertiesHelper {
     public static final int MIN_UNITS = 200;
 
     public static final int WINDOW_DAYS = 365;
+
+    /** The reviewer-marked documents from which the conditional guarantee applies. */
+    public static final int CONDITIONAL_MIN_UNITS = 3000;
+
+    /** Share of uploads in the audit sample. */
+    public static final double AUDIT_SHARE = 0.10;
 
     private OcrPropertiesHelper() {
     }
@@ -56,12 +63,23 @@ public final class OcrPropertiesHelper {
     }
 
     /**
+     * An audit sample of the default share over given draws.
+     *
+     * @param draws the uniform draws
+     * @return the sample
+     */
+    public static AuditSample auditSample(DoubleSupplier draws) {
+        return new AuditSample(AUDIT_SHARE, draws);
+    }
+
+    /**
      * The default error guarantee of the threshold.
      *
-     * @return epsilon 0.02, delta 0.10, 200 units, 365 days
+     * @return epsilon 0.02, delta 0.10, 200 units, 365 days, audit share 0.10, conditional from 3000 units
      */
     public static OcrRiskProperties risk() {
-        return new OcrRiskProperties(new BigDecimal("0.02"), new BigDecimal("0.10"), MIN_UNITS, WINDOW_DAYS);
+        return new OcrRiskProperties(new BigDecimal("0.02"), new BigDecimal("0.10"), MIN_UNITS, WINDOW_DAYS,
+            AUDIT_SHARE, CONDITIONAL_MIN_UNITS);
     }
 
     /**
@@ -74,8 +92,8 @@ public final class OcrPropertiesHelper {
     public static RiskThresholds thresholds(FieldModel model, String threshold) {
         RiskThresholdStore store = mock(RiskThresholdStore.class);
         when(store.latest()).thenReturn(Optional.of(new OcrRiskThreshold(new BigDecimal(threshold),
-            new BigDecimal("0.02"), new BigDecimal("0.10"), OcrRiskThreshold.MARKS, MIN_UNITS, 0, Instant.now(),
-            List.of())));
+            new BigDecimal("0.02"), new BigDecimal("0.10"), OcrRiskThreshold.JOINT, OcrRiskThreshold.MARKS, MIN_UNITS,
+            0, Instant.now(), List.of())));
         return new RiskThresholds(store, model, reading(true), risk());
     }
 

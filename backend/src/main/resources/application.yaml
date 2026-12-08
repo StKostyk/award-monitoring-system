@@ -163,7 +163,7 @@ app:
   # Fellegi-Sunter duplicate model (3.4.6): weekly EM fit once there are enough candidate pairs
   duplicates:
     fit-cron: ${APP_DUPLICATE_FIT_CRON:0 30 5 * * MON}
-    min-pairs: 2000
+    min-pairs: 10000
     probability: 0.5
   # Reading of certificates by the OCR engine (Feature 3.2, ADR-025); Compose switches it on for the app container
   ocr:
@@ -227,12 +227,14 @@ app:
     unit-interval: ${APP_REMINDERS_UNIT_INTERVAL:P7D}
   privacy:
     # texts: frontend/public/privacy/<version>/<lang>.html; a new version is added here and becomes current
-    notice-version: ${APP_PRIVACY_NOTICE_VERSION:1.1}
+    notice-version: ${APP_PRIVACY_NOTICE_VERSION:1.2}
     notice-versions:
       - version: '1.0'
         published-on: 2026-10-15
       - version: '1.1'
         published-on: 2026-11-26
+      - version: '1.2'
+        published-on: 2026-12-08
   rate-limit:
     api-requests-per-minute: ${API_RATE_LIMIT_PER_MINUTE:600}
     export-requests-per-minute: ${EXPORT_RATE_LIMIT_PER_MINUTE:5}

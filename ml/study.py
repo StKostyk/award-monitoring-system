@@ -42,6 +42,8 @@ RATIOS = (5, 10, 20)
 RULE = 0.7
 FRACTIONS = (0.25, 0.5, 0.75, 1.0)
 OUTER_FOLDS = 5
+LOOKUP = "field+rule"
+MIN_PERSONS = 15
 
 
 @dataclass
@@ -114,6 +116,15 @@ def choose(scores: dict) -> str:
     return min(overlapping, key=SIMPLICITY.index)
 
 
+def baseline_check(difference: dict, persons: int) -> dict:
+    """The comparison of every retraining (9.7.22): Brier of the chosen model minus that of the (field, rule) lookup
+    on the main scheme. The lookup is shipped only when the whole 95 % paired interval lies above 0 and the real set
+    holds more than ``MIN_PERSONS`` persons; otherwise the chosen model is."""
+    better = difference["rounds"] > 0 and difference["low"] > 0
+    return {"baseline": LOOKUP, "difference": difference, "persons": persons, "minPersons": MIN_PERSONS,
+            "lookupBetter": bool(better), "switched": bool(better and persons > MIN_PERSONS)}
+
+
 def per_document(data: Dataset, wrong_probability: np.ndarray) -> dict:
     """Per document: the highest probability of a wrong field, any wrong field and the lowest raw confidence."""
     names, index = np.unique(data.document, return_inverse=True)
@@ -183,24 +194,38 @@ def run(args: argparse.Namespace) -> dict:
     pooled, predictions = evaluated[main_scheme.name]
     calibration = {name: pick_calibration(predictions[name], pooled.y) for name in MODELS if name != "M0"}
     chosen_predictions, results = {}, {"mainScheme": main_scheme.name, "calibration": calibration, "schemes": {}}
+    baseline_predictions = {}
     for scheme in plans:
         data, models = evaluated[scheme.name]
         final = {name: models[name][calibration.get(name, "raw")] for name in MODELS}
         chosen_predictions[scheme.name] = (data, final)
+        baseline_predictions[scheme.name] = baselines(scheme)
         results["schemes"][scheme.name] = {
             "clusters": scheme.clusters, "folds": len(scheme.folds),
             "models": {name: study_metrics.summary(p, data.y, data.groups(scheme.clusters), args.rounds, args.seed)
                        for name, p in final.items()},
             "baselines": {name: study_metrics.summary(p, data.y, data.groups(scheme.clusters), args.rounds,
                                                       args.seed)
-                          for name, p in baselines(scheme).items()}}
+                          for name, p in baseline_predictions[scheme.name].items()}}
     main_models = results["schemes"][main_scheme.name]["models"]
     chosen = choose({name: (main_models[name]["brier"]["value"], main_models[name]["brier"]["low"],
                             main_models[name]["brier"]["high"]) for name in SIMPLICITY})
     results["chosen"] = chosen
+    for scheme in plans:
+        data, final = chosen_predictions[scheme.name]
+        results["schemes"][scheme.name]["differences"] = {
+            name: study_metrics.paired_difference(final[chosen], p, data.y, data.groups(scheme.clusters),
+                                                  args.rounds, args.seed)
+            for name, p in baseline_predictions[scheme.name].items()}
     if real_set is not None:
         results["realSet"] = real_set
-    documents = per_document(pooled, chosen_predictions[main_scheme.name][1][chosen])
+    persons = len(set(real.groups("person"))) if real is not None else 0
+    check = baseline_check(results["schemes"][main_scheme.name]["differences"][LOOKUP], persons)
+    results["baselineCheck"] = check
+    results["shipped"] = LOOKUP if check["switched"] else chosen
+    shipped_predictions = (baseline_predictions[main_scheme.name][LOOKUP] if check["switched"]
+                           else chosen_predictions[main_scheme.name][1][chosen])
+    documents = per_document(pooled, shipped_predictions)
     results["cost"] = cost(documents)
     results["learningCurve"] = learning_curve(main_scheme, chosen, calibration[chosen], args.seed, args.fast)
     results["calibrationUnitsSource"] = "synthetic" if real is None else "real"
@@ -211,7 +236,11 @@ def run(args: argparse.Namespace) -> dict:
               "calibrationUnits": study_export.units(1 - documents["worst"], documents["wrong"],
                                                      results["calibrationUnitsSource"]),
               "metrics": study_report.metrics_summary(results)}
-    model = study_export.document(final, calibration[chosen] if final.calibrators else "", args.trained_at, extras)
+    if check["switched"]:
+        model = study_export.lookup_document(Lookup(BASELINES[LOOKUP]).fit(shipped), LOOKUP, args.trained_at, extras)
+    else:
+        model = study_export.document(final, calibration[chosen] if final.calibrators else "", args.trained_at,
+                                      extras)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     study_export.write(out / "field-model.json", model)

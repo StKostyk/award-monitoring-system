@@ -95,17 +95,17 @@ system_data:
 
 | **Data Category** | **Legal Basis** | **Retention Period** | **Auto-Delete** | **User Control** |
 |-------------------|-----------------|---------------------|-----------------|------------------|
-| **Award Records** | Legitimate Interest | Permanent (public record) | No | Read-only after employment |
-| **Employee Profiles** | Legitimate Interest | 7 years after the account became `RETIRED` or `MEMORIAL` (`app.retention.former-staff`, 6.2.3); then erased as in 6.1.5, approved awards kept `PRIVATE` | Yes | Profile visibility control |
+| **Award Records** | Public Task | Permanent (public record) | No | Read-only after employment |
+| **Employee Profiles** | Public Task | 7 years after the account became `RETIRED` or `MEMORIAL` (`app.retention.former-staff`, 6.2.3); then erased as in 6.1.5, approved awards kept `PRIVATE` | Yes | Profile visibility control |
 | **Contact Information** | Consent | User-controlled | No | Full user control |
-| **Scanned Documents** | Explicit Consent | With the award; deleted with the award or the account (6.1.5) | Yes | Delete with the award |
+| **Scanned Documents** | Public Task | With the award; deleted with the award or the account (6.1.5) | Yes | Delete with the award |
 | **Consent Records** | Legal Obligation | 7 years from the withdrawal of the `ANALYTICS` consent (the whole chain), or from the erasure of the account (`app.retention.consent-records`, 6.2.3); acknowledgements of a living account stay | Yes | View-only for users |
-| **Unverified Registrations** | Legitimate Interest | 30 days after registration or the last verification link (`app.retention.pending-accounts`, 6.2.3); then erased as in 6.1.5 | Yes | Verify or re-register |
-| **Notifications** | Legitimate Interest | 365 days from sending (`app.retention.notifications`) | Yes | No user control |
-| **One-time Tokens** | Legitimate Interest | 30 days after use or expiry (`app.retention.one-time-tokens`) | Yes | No user control |
-| **Authorizations** | Legitimate Interest | 1 day after the last expiry (`app.retention.authorizations`) | Yes | Sign out |
-| **Known Devices** | Legitimate Interest | 2 years after last use (`app.retention.devices`) | Yes | "This was not me" removes all |
-| **System Logs** | Legitimate Interest | Application log files 30 days / 1 GB (logback); container logs per the Epic 9 runbook; the database keeps none | Yes | No user control |
+| **Unverified Registrations** | Public Task | 30 days after registration or the last verification link (`app.retention.pending-accounts`, 6.2.3); then erased as in 6.1.5 | Yes | Verify or re-register |
+| **Notifications** | Public Task | 365 days from sending (`app.retention.notifications`) | Yes | No user control |
+| **One-time Tokens** | Public Task | 30 days after use or expiry (`app.retention.one-time-tokens`) | Yes | No user control |
+| **Authorizations** | Public Task | 1 day after the last expiry (`app.retention.authorizations`) | Yes | Sign out |
+| **Known Devices** | Public Task | 2 years after last use (`app.retention.devices`) | Yes | "This was not me" removes all |
+| **System Logs** | Public Task | Application log files 30 days / 1 GB (logback); container logs per the Epic 9 runbook; the database keeps none | Yes | No user control |
 | **Audit Trails** | Legal Obligation | 7 years after the end of the month, by whole monthly partitions (`app.retention.audit-logs`, 6.2.3) | Yes | No user control |
 
 The periods of one-time tokens, authorizations, devices and unverified registrations are assumptions of Feature 6.2 (no regulation names them); each is a property and can be changed without a release.
@@ -236,27 +236,27 @@ public class DataClassificationService {
 
 | **Data Type** | **Collection Purpose** | **Legal Basis** | **Necessity Assessment** |
 |---------------|------------------------|-----------------|--------------------------|
-| **Employee Names** | Award recognition and transparency | Legitimate Interest | Necessary - core functionality |
-| **Faculty Information** | Award categorization and approval workflow | Legitimate Interest | Necessary - business process |
+| **Employee Names** | Award recognition and transparency | Public Task | Necessary - core functionality |
+| **Faculty Information** | Award categorization and approval workflow | Public Task | Necessary - business process |
 | **Contact Details** | System notifications and communication | Consent | Optional - user preference |
-| **Scanned Certificates** | Award verification and authenticity | Explicit Consent | Optional - enhanced verification |
-| **Activity Logs** | Security monitoring and audit compliance | Legitimate Interest | Necessary - security/compliance |
+| **Scanned Certificates** | Award verification and authenticity | Public Task | Optional - enhanced verification |
+| **Activity Logs** | Security monitoring and audit compliance | Public Task | Necessary - security/compliance |
 
 ### **4.2 Processing Lawfulness Matrix**
 
 ```yaml
 # GDPR Article 6 Lawful Basis Assessment
 lawful_basis_assessment:
-  legitimate_interest:
+  public_task:   # Art. 6(1)(e); Art. 11 of the Law of Ukraine "On Personal Data Protection"
     purposes:
-      - Institutional transparency
-      - Award verification
-      - Academic achievement recognition
-    balancing_test:
-      interests: Institutional accountability and public trust
+      - Award recording, review and verification
+      - Academic achievement recognition and accounting
+      - Institutional reporting
+    necessity_test:
+      task: Recognition and accounting of staff achievements by a higher education institution
       necessity: High - core mission alignment
-      impact_on_rights: Low - publicly available information
-      safeguards: Consent for sensitive data, anonymization options
+      impact_on_rights: Low - visibility is a per-award opt-in, rankings name a person only with consent
+      safeguards: Right to object (Art. 21(1)), anonymization on erasure, consent for naming in analytics
       
   consent:
     purposes:

@@ -18,7 +18,7 @@ This Privacy Impact Assessment (DPIA) evaluates the privacy risks associated wit
 **Key Findings**:
 - **Processing Necessity**: Justified for institutional transparency and academic recognition
 - **Risk Level**: Medium - manageable with proper implementation
-- **Legal Basis**: Combination of legitimate interest and explicit consent
+- **Legal Basis**: Public task of the university (Art. 6(1)(e); Art. 11 of the Law of Ukraine "On Personal Data Protection"), with consent only for naming a person in analytics (Art. 6(1)(a))
 - **Safeguards Required**: Enhanced consent management, data minimization, user controls
 
 ---
@@ -42,14 +42,14 @@ This Privacy Impact Assessment (DPIA) evaluates the privacy risks associated wit
 processing_activities:
   award_registration:
     purpose: "Record and validate employee achievements"
-    legal_basis: "Legitimate interest (institutional transparency)"
+    legal_basis: "Public task (Art. 6(1)(e): recognition and accounting of staff achievements)"
     data_categories: ["names", "positions", "departments", "award_details"]
     retention: "7 years post-employment"
     access: "Public display"
     
   document_processing:
     purpose: "Verify award authenticity through document analysis"
-    legal_basis: "Explicit consent"
+    legal_basis: "Public task, the basis of the award record (Appendix B)"
     data_categories: ["scanned_certificates", "supporting_documents"]
     retention: "User-defined (1-10 years)"
     access: "Restricted to verification"
@@ -63,7 +63,7 @@ processing_activities:
     
   analytics_processing:
     purpose: "System improvement and institutional insights"
-    legal_basis: "Legitimate interest"
+    legal_basis: "Public task (aggregated statistics; naming a person needs consent)"
     data_categories: ["usage_patterns", "aggregated_statistics"]
     retention: "3 years"
     access: "Anonymized reporting"
@@ -429,7 +429,7 @@ export class PrivacyControlsComponent {
       type: 'analytics',
       displayName: 'Usage Analytics',
       description: 'Help improve the system through anonymized usage analytics',
-      legalBasis: 'Legitimate Interest',
+      legalBasis: 'Public Task',
       granted: true
     }
   ];
@@ -741,12 +741,12 @@ The processing record of §1.2 (`document_processing`: explicit consent, user-de
 | **Aspect** | **As built** |
 |------------|--------------|
 | Technology | Tesseract 5 in a container on the university's server (ADR-025); a logistic field model with Platt calibration, a threshold chosen by Learn-then-Test and a three-class duplicate model, fitted offline and evaluated in Java (ADR-026); no cloud service, no ML runtime in production |
-| Legal basis | The basis of the award record (legitimate interest): reading serves the purpose for which the owner uploads the certificate, adds no recipient and makes no decision; no consent type (PRIVACY_BY_DESIGN §4.2, addendum 2026-12-05) |
+| Legal basis | The basis of the award record (public task, Art. 6(1)(e)): reading serves the purpose for which the owner uploads the certificate, adds no recipient and makes no decision; no consent type (PRIVACY_BY_DESIGN §4.2, addendum 2026-12-05) |
 | Data | Certificates and diplomas only: the recognised text (at most 20 000 characters), the fields with their probability and reading features, the outcome of each suggestion; issuer corrections as votes (`ocr_alias_votes`); reviewer marks of misread fields (`ocr_field_reviews`, key, confidence and flag only) |
 | Recipients | The owner (form, export); readers of the award (document check in the review pane) |
 | Retention | The reading and the marks live and die with their document; votes until the owner's erasure; a reviewer's marks lose the reviewer on erasure and stay as labels; threshold runs and duplicate fits hold aggregates only |
-| Automated decisions (Art. 22) | None: the owner confirms every suggestion; the reviewer decides every award, also in a batch of awards that match their documents, and each decision is audited; the threshold bounds the share of wrong `MATCHES` at 2 % with 90 % confidence |
-| Residual risks | Careless marks by a reviewer shift the threshold (audited, needs 200 documents of marks); the real set behind the models is small (206 documents of 8 persons) and the guarantee holds only for documents like the marked ones (THREAT_MODEL §2.2.5.2) |
+| Automated decisions (Art. 22) | None: the owner confirms every suggestion; the reviewer decides every award, also in a batch of awards that match their documents, and each decision is audited; the threshold bounds the joint risk, the share of documents both wrong and `MATCHES`, at 2 % with 90 % confidence; from 3000 reviewer marks it bounds the share of wrong documents among `MATCHES` instead |
+| Residual risks | Careless marks by a reviewer shift the threshold (audited; only marks of the random audit sample count); the real set behind the models is small (about 15 persons, two of whom give most fields) and the guarantee holds only for documents like the marked ones (THREAT_MODEL §2.2.5.2) |
 
  ---
 

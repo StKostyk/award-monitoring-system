@@ -27,9 +27,9 @@ class InvitationMailsTest {
     void ac1_4_theInvitationNamesTheSenderTheDepartmentTheRightsAndTheRegistrationLink() {
         String body = InvitationMails.body(event(), REGISTER, NOTICE);
 
-        assertThat(body).contains("Ірина Секретар додав(ла) вас", "«Кафедра алгебри»", "ст. 6(1)(f) GDPR",
+        assertThat(body).contains("Ірина Секретар додав(ла) вас", "«Кафедра алгебри»", "ст. 6(1)(e) GDPR",
             "заперечити", "видалення", "gdpr@chnu.edu.ua", REGISTER, NOTICE);
-        assertThat(body).contains("Ірина Секретар added you", "\"Department of Algebra\"", "Art. 6(1)(f)",
+        assertThat(body).contains("Ірина Секретар added you", "\"Department of Algebra\"", "Art. 6(1)(e)",
             "right to object", "erasure");
     }
 

@@ -1,8 +1,9 @@
 """The shipped model file of 3.4.3 AC-3.6: ``field-model.json`` with aggregates only.
 
 The application evaluates it without an ML runtime (PRD D1): a scaled dot product and a sigmoid, a loop over split
-tables, or two dense layers; then the calibration step function or Platt map; the probability that the field is
-right is one minus the calibrated probability of a wrong field.
+tables, two dense layers, or a (field, rule) cell table when the retraining ships the lookup baseline (9.7.22);
+then the calibration step function or Platt map; the probability that the field is right is one minus the
+calibrated probability of a wrong field.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from scipy.special import logit
 from sklearn.isotonic import IsotonicRegression
 
 from study_data import feature_spec
-from study_models import LEAF, ConfidenceIsotonic, Constant, Fitted, Isotonic, Platt, RandomIntercept
+from study_models import LEAF, ConfidenceIsotonic, Constant, Fitted, Isotonic, Lookup, Platt, RandomIntercept
 
 VERSION = 1
 FEATURES_VERSION = 1
@@ -120,6 +121,25 @@ def document(fitted: Fitted, method: str, trained_at: str, extras: dict) -> dict
                     "target": "probability that the read value is wrong; shown as 1 - calibrated probability",
                     "features": feature_spec(), "hyperparameters": fitted.params,
                     "parameters": parameters(fitted), "calibration": calibration(fitted, method), **extras})
+
+
+def lookup_document(lookup: Lookup, name: str, trained_at: str, extras: dict) -> dict:
+    """The whole model file of a lookup baseline (9.7.22): the wrong share and row count per cell, the overall share
+    for a cell unseen in training; a category outside the one-hot columns is the empty value."""
+    spec = [feature_spec()[index] for index in lookup.indices]
+    cells = []
+    for key in sorted(lookup.shares):
+        values = dict.fromkeys(lookup.columns, "")
+        for flag, feature in zip(key, spec):
+            if flag:
+                values[feature["column"]] = feature["value"]
+        cells.append({**values, "wrong": lookup.shares[key], "rows": lookup.counts[key]})
+    return rounded({"version": VERSION, "trainedAt": trained_at, "featuresVersion": FEATURES_VERSION,
+                    "model": name, "family": "lookup",
+                    "target": "probability that the read value is wrong; shown as 1 - calibrated probability",
+                    "features": spec, "hyperparameters": {},
+                    "parameters": {"cells": cells, "overall": lookup.overall, "unseen": "overall share"},
+                    "calibration": {"method": "none"}, **extras})
 
 
 def check_leaves(model: dict) -> None:

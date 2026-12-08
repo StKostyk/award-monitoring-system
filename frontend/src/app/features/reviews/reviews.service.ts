@@ -44,6 +44,8 @@ export interface ReviewItem {
   documentCheck: DocumentCheck | null;
   /** The lowest field probability (confidence while the field model is off), 0 to 1; null when not read yet. */
   documentConfidence: number | null;
+  /** A document is in the random audit sample: decided on its own, never in a batch. */
+  auditSample: boolean;
   delegatedFrom: UserRef | null;
   /** Set by `item()`, null on queue pages and claim responses. */
   canTakeOver: boolean | null;
@@ -132,12 +134,26 @@ export type ReviewAssignment = 'me' | 'unassigned';
 
 /**
  * The bound on the share of checked awards that match their document and have a wrong field (`epsilon`), holding
- * with probability 1 − `delta`; `guaranteed` is false while no threshold passed or the field model is off.
+ * with probability 1 - `delta`; with `guarantee` `CONDITIONAL` the bound is on the share of wrong awards among the
+ * matching ones. `guaranteed` is false while no threshold passed or the field model is off.
+ * `matching` gives the share of wrong documents among the matching calibration documents with its exact upper
+ * bound at `confidence`; absent while the bound does not hold or no calibration document matches.
  */
 export interface RiskBound {
   guaranteed: boolean;
   epsilon: number;
   delta: number;
+  guarantee: 'JOINT' | 'CONDITIONAL';
+  matching?: MatchingShare | null;
+}
+
+/** Wrong documents among the calibration documents at or above the threshold, with an exact upper bound. */
+export interface MatchingShare {
+  units: number;
+  wrong: number;
+  share: number;
+  upper: number;
+  confidence: number;
 }
 
 /** The comparison of an award's fields with its recognised document. */

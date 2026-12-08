@@ -86,6 +86,9 @@ public class Document {
     @Column(name = "shown_to_colleagues", nullable = false)
     private boolean shownToColleagues;
 
+    @Column(name = "audit_sample", nullable = false, updatable = false)
+    private boolean auditSample;
+
     @CreationTimestamp
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private Instant uploadedAt;

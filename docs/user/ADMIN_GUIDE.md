@@ -304,8 +304,11 @@ probability reaches one threshold. A nightly job (05:00 Kyiv, `APP_OCR_CALIBRATI
 `app.ocr.risk.delta`). `GET /api/v1/ocr/thresholds` shows the value in force, where it came from and every tested
 value with its p-value.
 
-- **Source**: reviewer marks of verified approvals of the last 365 days once there are at least 200 documents
-  (`MARKS`); before that, the counts shipped with the field model (`SHIPPED`).
+- **Source**: reviewer marks of the random audit sample of the last 365 days once there are at least 200 documents
+  (`MARKS`); before that, the counts shipped with the field model (`SHIPPED`). One certificate or diploma upload in ten joins the sample
+  when it is stored (`app.ocr.risk.audit-share`, before any reading); its award is marked «Вибіркова перевірка» in
+  the review queue, cannot be approved in a batch and is checked field by field. Batch approvals and the awards a
+  reviewer chose to open do not calibrate: they lean toward high probabilities.
 - **Condition**: the guarantee holds when the awards checked next resemble the marked ones (exchangeable documents).
   A new kind of certificate, a new scanner or a changed reading engine breaks it until enough new marks exist.
 - **No threshold passed**: the value is 1, no award matches and the batch dialog shows no bound.
@@ -321,7 +324,7 @@ least 0.5, the owner is warned and has to confirm the submission; a date typo of
 not reported.
 
 - **Parameters**: a weekly job (Monday 05:30 Kyiv, `APP_DUPLICATE_FIT_CRON`) refits them by EM on the candidate pairs
-  of the database once there are at least `app.duplicates.min-pairs` (2000); before that it stores the parameters
+  of the database once there are at least `app.duplicates.min-pairs` (10 000); before that it stores the parameters
   shipped in `duplicate-model.json`. Each run adds a row to `duplicate_model_fits` (source `EM` or `SHIPPED`).
 
 ---

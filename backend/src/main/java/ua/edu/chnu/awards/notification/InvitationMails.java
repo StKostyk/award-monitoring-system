@@ -43,8 +43,9 @@ public class InvitationMails {
         return helloUk(event.firstName())
             + event.addedBy() + " додав(ла) вас до системи обліку нагород Чернівецького національного університету"
             + " як працівника підрозділу «" + event.departmentUk() + "», щоб внести ваші нагороди.\n\n"
-            + "Мета: повний облік нагород працівників університету. Підстава: законний інтерес університету"
-            + " (ст. 6(1)(f) GDPR). Збережено ваше ім'я, адресу, підрозділ і внесені нагороди.\n"
+            + "Мета: повний облік нагород працівників університету. Підстава: виконання завдання в суспільних"
+            + " інтересах (ст. 6(1)(e) GDPR, ст. 11 Закону України «Про захист персональних даних»).\n"
+            + "Збережено ваше ім'я, адресу, підрозділ і внесені нагороди.\n"
             + "Ви маєте право заперечити проти обробки, отримати доступ до даних і вимагати їх видалення."
             + " Контакт відповідального за захист персональних даних: " + event.dataProtectionContact() + "\n"
             + "Повне повідомлення про конфіденційність: " + notice + "\n\n"
@@ -53,8 +54,8 @@ public class InvitationMails {
             + helloEn(event.firstName())
             + event.addedBy() + " added you to the award record of Yuriy Fedkovych Chernivtsi National University"
             + " as a member of \"" + event.department() + "\", so your awards can be entered.\n\n"
-            + "Purpose: a complete record of the university staff's awards. Legal basis: the university's legitimate"
-            + " interest (GDPR Art. 6(1)(f)). Stored: your name, address, department and the awards entered.\n"
+            + "Purpose: a complete record of the university staff's awards. Legal basis: a task carried out in the"
+            + " public interest (GDPR Art. 6(1)(e)). Stored: your name, address, department and the awards entered.\n"
             + "You have the right to object to the processing, to access the data and to ask for its erasure."
             + " Data protection officer: " + event.dataProtectionContact() + "\n"
             + "Full privacy notice: " + notice + "\n\n"

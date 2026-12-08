@@ -58,8 +58,8 @@ class BatchReviewTest {
 
     @Test
     void ac4_1_everyItemRunsTheSingleDecisionAndAnswersInOrder() {
-        when(decisions.decide(eq(5L), any())).thenReturn(outcome(5L));
-        when(decisions.decide(eq(3L), any())).thenReturn(outcome(3L));
+        when(decisions.decideInBatch(eq(5L), any())).thenReturn(outcome(5L));
+        when(decisions.decideInBatch(eq(3L), any())).thenReturn(outcome(3L));
 
         List<BatchItemResult> results = batch.decide(body(Decision.APPROVE, null, item(5L, 2L), item(3L, 4L)));
 
@@ -67,13 +67,13 @@ class BatchReviewTest {
         assertThat(results).extracting(BatchItemResult::outcome).containsOnly(Outcome.DONE);
         assertThat(results.getFirst().status()).isEqualTo(AwardStatus.APPROVED);
         assertThat(results.getFirst().level()).isEqualTo(ApprovalLevel.FACULTY_SECRETARY);
-        verify(decisions).decide(5L, new ReviewDecisionRequest(Decision.APPROVE, 2L, null, null));
-        verify(decisions).decide(3L, new ReviewDecisionRequest(Decision.APPROVE, 4L, null, null));
+        verify(decisions).decideInBatch(5L, new ReviewDecisionRequest(Decision.APPROVE, 2L, null, null));
+        verify(decisions).decideInBatch(3L, new ReviewDecisionRequest(Decision.APPROVE, 4L, null, null));
     }
 
     @Test
     void ac5_2_aDecidedItemAnswersTheCheckTheAwardHadWhenDecided() {
-        when(decisions.decide(eq(5L), any())).thenReturn(outcome(5L));
+        when(decisions.decideInBatch(eq(5L), any())).thenReturn(outcome(5L));
 
         List<BatchItemResult> results = batch.decide(body(Decision.APPROVE, null, item(5L, 2L)));
 
@@ -82,12 +82,12 @@ class BatchReviewTest {
 
     @Test
     void ac4_2_failedItemsCarryTheirProblemAndTheOthersAreDecided() {
-        when(decisions.decide(eq(1L), any())).thenThrow(new ApiProblemException(HttpStatus.CONFLICT,
+        when(decisions.decideInBatch(eq(1L), any())).thenThrow(new ApiProblemException(HttpStatus.CONFLICT,
             "request-claimed", "Claimed by another reviewer"));
-        when(decisions.decide(eq(2L), any())).thenThrow(new AwardNotFoundException(2L));
-        when(decisions.decide(eq(3L), any())).thenThrow(new ObjectOptimisticLockingFailureException(
+        when(decisions.decideInBatch(eq(2L), any())).thenThrow(new AwardNotFoundException(2L));
+        when(decisions.decideInBatch(eq(3L), any())).thenThrow(new ObjectOptimisticLockingFailureException(
             AwardRequest.class, 3L));
-        when(decisions.decide(eq(4L), any())).thenReturn(outcome(4L));
+        when(decisions.decideInBatch(eq(4L), any())).thenReturn(outcome(4L));
 
         List<BatchItemResult> results = batch.decide(body(Decision.APPROVE, null, item(1L, 1L), item(2L, 1L),
             item(3L, 1L), item(4L, 1L)));
@@ -101,9 +101,9 @@ class BatchReviewTest {
 
     @Test
     void ac4_1_aDatabaseFailureFailsOnlyItsItemAndTheBatchIsStillAudited() {
-        when(decisions.decide(eq(1L), any())).thenReturn(outcome(1L));
-        when(decisions.decide(eq(2L), any())).thenThrow(new PessimisticLockingFailureException("lock timeout"));
-        when(decisions.decide(eq(3L), any())).thenReturn(outcome(3L));
+        when(decisions.decideInBatch(eq(1L), any())).thenReturn(outcome(1L));
+        when(decisions.decideInBatch(eq(2L), any())).thenThrow(new PessimisticLockingFailureException("lock timeout"));
+        when(decisions.decideInBatch(eq(3L), any())).thenReturn(outcome(3L));
 
         List<BatchItemResult> results = batch.decide(body(Decision.APPROVE, null, item(1L, 1L), item(2L, 1L),
             item(3L, 1L)));
@@ -131,7 +131,7 @@ class BatchReviewTest {
 
     @Test
     void ac4_2_fiftyItemsAreAccepted() {
-        when(decisions.decide(anyLong(), any())).thenAnswer(call -> outcome(call.getArgument(0)));
+        when(decisions.decideInBatch(anyLong(), any())).thenAnswer(call -> outcome(call.getArgument(0)));
         BatchItem[] items = LongStream.rangeClosed(1, BatchReview.MAX_ITEMS)
             .mapToObj(id -> item(id, 1L)).toArray(BatchItem[]::new);
 
@@ -151,15 +151,15 @@ class BatchReviewTest {
                 assertThat(problem.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
                 assertThat(problem.getType()).isEqualTo("validation-failed");
             });
-        verify(decisions, never()).decide(anyLong(), any());
+        verify(decisions, never()).decideInBatch(anyLong(), any());
         verify(audit, never()).record(any(), any(), any(), any(), any());
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void ac4_3_theBatchIsAuditedOnceWithItsCounts() {
-        when(decisions.decide(eq(1L), any())).thenReturn(outcome(1L));
-        when(decisions.decide(eq(2L), any())).thenThrow(new AwardNotFoundException(2L));
+        when(decisions.decideInBatch(eq(1L), any())).thenReturn(outcome(1L));
+        when(decisions.decideInBatch(eq(2L), any())).thenThrow(new AwardNotFoundException(2L));
 
         batch.decide(body(Decision.RETURN, "Додайте скан", item(1L, 1L), item(2L, 1L)));
 

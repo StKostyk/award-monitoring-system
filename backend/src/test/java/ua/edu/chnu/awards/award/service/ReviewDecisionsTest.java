@@ -12,7 +12,9 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -200,7 +202,33 @@ class ReviewDecisionsTest {
         service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true));
 
         assertThat(award.isVerificationBadge()).isTrue();
-        verify(documents).verify(AWARD, caller.getId());
+        verify(documents).verify(AWARD, caller.getId(), true);
+    }
+
+    @Test
+    void ac3_aVerifiedApprovalInABatchVerifiesTheDocumentsWithoutMarkingTheirFields() {
+        when(documents.countOf(AWARD)).thenReturn(1L);
+
+        service.decideInBatch(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true));
+
+        assertThat(award.isVerificationBadge()).isTrue();
+        verify(documents).verify(AWARD, caller.getId(), false);
+    }
+
+    @Test
+    void ac2_anAwardInTheAuditSampleIsRefusedInABatchAndDecidedAlone() {
+        when(documents.countOf(AWARD)).thenReturn(1L);
+        when(documents.auditedOf(List.of(AWARD))).thenReturn(Set.of(AWARD));
+
+        assertProblem(() -> service.decideInBatch(AWARD,
+                new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true)),
+            HttpStatus.UNPROCESSABLE_ENTITY, "audit-sample");
+        assertThat(award.getStatus()).isNotEqualTo(AwardStatus.APPROVED);
+
+        service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true));
+
+        assertThat(award.getStatus()).isEqualTo(AwardStatus.APPROVED);
+        verify(documents).verify(AWARD, caller.getId(), true);
     }
 
     @Test
@@ -213,7 +241,7 @@ class ReviewDecisionsTest {
 
         assertThat(award.getStatus()).isEqualTo(AwardStatus.PENDING);
         assertThat(award.isVerificationBadge()).isFalse();
-        verify(documents, never()).verify(AWARD, caller.getId());
+        verify(documents, never()).verify(AWARD, caller.getId(), true);
     }
 
     @Test
@@ -221,7 +249,7 @@ class ReviewDecisionsTest {
         assertProblem(() -> service.decide(AWARD, new ReviewDecisionRequest(Decision.APPROVE, VERSION, null, true)),
             HttpStatus.UNPROCESSABLE_ENTITY, "validation-failed");
         assertThat(award.isVerificationBadge()).isFalse();
-        verify(documents, never()).verify(AWARD, caller.getId());
+        verify(documents, never()).verify(AWARD, caller.getId(), true);
     }
 
     @Test

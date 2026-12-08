@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -32,6 +33,9 @@ MATCH = 0.5
 REPORTED_TITLE_LEVEL = 2
 TOLERANCE = 1e-6
 MAX_ITERATIONS = 300
+STARTS = 20
+SAME_OPTIMUM = 1e-3
+MAX_SHARE = 0.5
 DIGITS = 6
 SECTION = "## Duplicate model (3.4.6)"
 WORD = re.compile(r"[^\w]+", re.UNICODE)
@@ -161,10 +165,17 @@ def ordered(model: dict) -> dict:
             "theta": {field: [model["theta"][field][c] for c in order] for field in FIELDS}}
 
 
-def fit(vectors: list[tuple[int, ...]], classes: int = 3) -> dict:
-    """EM on the comparison vectors; stops on a log-likelihood gain under 1e-6 or after 300 iterations."""
-    x, w = patterns(vectors)
-    model = maximise(x, w, start(x, classes))
+def plausible(model: dict) -> bool:
+    """The D-class check of the backend: the D class has the top title level more often than U, a date within 7
+    days more often than every other class, and a weight of at most one half."""
+    title, date, weights = model["theta"]["title"], model["theta"]["date"], model["weights"]
+    near = [date[c][0] + date[c][1] for c in range(len(weights))]
+    return weights[0] <= MAX_SHARE and title[0][0] > title[-1][0] and all(near[0] > v for v in near[1:])
+
+
+def em(x: np.ndarray, w: np.ndarray, responsibilities: np.ndarray) -> dict:
+    """EM from one start; stops on a log-likelihood gain under 1e-6 or after 300 iterations."""
+    model = maximise(x, w, responsibilities)
     previous = -np.inf
     iterations = 0
     for iterations in range(1, MAX_ITERATIONS + 1):
@@ -175,8 +186,41 @@ def fit(vectors: list[tuple[int, ...]], classes: int = 3) -> dict:
         if log_likelihood - previous < TOLERANCE:
             break
         previous = log_likelihood
-    fitted = ordered(model)
-    return {**fitted, "iterations": iterations, "logLikelihood": log_likelihood, "pairs": int(w.sum())}
+    log_likelihood = float((w * np.log(likelihoods(model, x).sum(axis=1))).sum())
+    return {**ordered(model), "iterations": iterations, "logLikelihood": log_likelihood}
+
+
+def posterior(model: dict, x: np.ndarray) -> np.ndarray:
+    joint = likelihoods(model, x)
+    return joint[:, 0] / joint.sum(axis=1)
+
+
+def decisions(model: dict, x: np.ndarray) -> np.ndarray:
+    return np.array([reported(model, tuple(int(v) for v in row)) for row in x])
+
+
+def fit(vectors: list[tuple[int, ...]], classes: int = 3, starts: int = STARTS, seed: int = 42) -> dict:
+    """EM from the heuristic start and from random responsibilities drawn with the seed; keeps the start with the
+    highest log-likelihood among those passing the D-class check, the heuristic start when none passes. Agreement
+    is the lowest pair-weighted share of possible-duplicate decisions a passing start shares with the kept one, the
+    spread the largest log-likelihood gap and the probability gap the largest P(D | vector) difference to it."""
+    x, w = patterns(vectors)
+    rng = np.random.default_rng(seed)
+    initial = [start(x, classes)] + [rng.dirichlet(np.ones(classes), size=len(x)) for _ in range(starts)]
+    fits = [em(x, w, r) for r in initial]
+    passing = [i for i, f in enumerate(fits) if plausible(f)]
+    chosen = max(passing, key=lambda i: fits[i]["logLikelihood"]) if passing else 0
+    best = fits[chosen]
+    kept = decisions(best, x)
+    agreement = min((float((w * (decisions(fits[i], x) == kept)).sum() / w.sum()) for i in passing), default=1.0)
+    at_best = sum(1 for i in passing if fits[i]["logLikelihood"] >= best["logLikelihood"] - SAME_OPTIMUM)
+    spread = max((best["logLikelihood"] - fits[i]["logLikelihood"] for i in passing), default=0.0)
+    probabilities = posterior(best, x)
+    gap = max((float(np.abs(posterior(fits[i], x) - probabilities).max()) for i in passing), default=0.0)
+    return {**best, "pairs": int(w.sum()),
+            "starts": {"total": len(fits), "passing": len(passing), "atBest": at_best, "chosen": chosen,
+                       "agreement": round(agreement, DIGITS), "logLikelihoodSpread": round(spread, 3),
+                       "probabilityGap": round(gap, DIGITS)}}
 
 
 def supervised(vectors: list[tuple[int, ...]], labels: list[str]) -> dict:
@@ -349,19 +393,22 @@ def run(args) -> dict:
     private = real(Path(args.private)) if args.private else None
     if private:
         shipped_vectors += [levels(a, b) for a, b in candidates(private[0])]
-    em = {"three": fit(vectors), "two": fit(vectors, 2), "supervised": supervised(vectors, labels)}
+    em = {"three": fit(vectors, starts=args.starts, seed=args.seed),
+          "two": fit(vectors, 2, starts=args.starts, seed=args.seed), "supervised": supervised(vectors, labels)}
     held_out = synthetic(args.seed + 1)
     results = {"sets": [compare("synthetic (held out)", *held_out, em, args)]}
     if private:
         results["sets"].append(compare("real", *private, em, args))
-    shipped = fit(shipped_vectors)
+    shipped = fit(shipped_vectors, starts=args.starts, seed=args.seed)
     results["shipped"] = {"pairs": shipped["pairs"], "iterations": shipped["iterations"],
                           "logLikelihood": round(shipped["logLikelihood"], 3),
-                          "matchShare": round(shipped["weights"][0], 5)}
+                          "matchShare": round(shipped["weights"][0], 5), "starts": shipped["starts"]}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "duplicates.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "duplicates.md").write_text(report(results), encoding="utf-8")
+    if args.publish and not shipped["starts"]["passing"]:
+        raise RuntimeError("No EM start passes the D-class check; duplicate-model.json is left unchanged.")
     if args.publish:
         document = {"version": VERSION, "trainedAt": args.trained_at, **results["shipped"],
                     "parameters": rounded(shipped)}
@@ -394,9 +441,25 @@ def report(results: dict) -> str:
                   "different certificates of one person with a similar title on a near date, and the rule has them "
                   "too.", ""]
     shipped = results["shipped"]
+    starts = shipped["starts"]
     lines += [f"Shipped parameters: EM on {shipped['pairs']} candidate pairs, {shipped['iterations']} iterations, "
-              f"duplicate share {shipped['matchShare']}.", ""]
+              f"duplicate share {shipped['matchShare']}.", "", dependence(starts), ""]
     return "\n".join(lines)
+
+
+def dependence(starts: dict) -> str:
+    """The start paragraph; the agreement is floored and the probability gap raised to the printed digits."""
+    tried = f"Dependence on the start: EM ran from the heuristic start and {starts['total'] - 1} random starts; "
+    if not starts["passing"]:
+        return tried + "none passes the D-class check of the backend, so the parameters are not shipped."
+    origin = "the heuristic start" if starts["chosen"] == 0 else f"random start {starts['chosen']}"
+    agreement = math.floor(starts["agreement"] * 1000) / 10
+    gap = math.ceil(starts["probabilityGap"] * 10_000) / 10_000
+    return (tried + f"{starts['passing']} of {starts['total']} pass the D-class check of the backend and end at "
+            f"most {starts['logLikelihoodSpread']} below the best log-likelihood ({starts['atBest']} within "
+            f"{SAME_OPTIMUM}); the shipped parameters come from {origin}. Over the observed comparison vectors, "
+            f"P(D | γ) of a passing start differs from the shipped one by at most {gap:.4f}, and the "
+            f"possible-duplicate decisions agree on at least {agreement:.1f} % of the candidate pairs.")
 
 
 def publish(section: str) -> None:
@@ -410,6 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--rounds", type=int, default=1000, help="bootstrap rounds over persons")
+    parser.add_argument("--starts", type=int, default=STARTS, help="random EM starts next to the heuristic one")
     parser.add_argument("--trained-at", default=datetime.date.today().isoformat())
     parser.add_argument("--publish", action="store_true", help="write duplicate-model.json and the report section")
     args = parser.parse_args(argv)

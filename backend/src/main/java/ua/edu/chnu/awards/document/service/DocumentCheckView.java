@@ -53,7 +53,7 @@ public class DocumentCheckView {
             .toList();
         Map<Long, Set<String>> flagged = reviews.flagged(certificates.stream().map(Document::getId).toList());
         Map<String, String> submitted = DocumentCheck.submitted(award);
-        BigDecimal threshold = thresholds.inForce();
+        BigDecimal threshold = thresholds.inForce().value();
         List<DocumentCheckResponse.Field> fields = new ArrayList<>();
         for (String field : DocumentCheck.FIELDS) {
             DocumentCheck.FieldCheck checked = result.fields().get(field);

@@ -1113,8 +1113,10 @@ paths:
             enum: [deadline, check]
             default: deadline
           description: >
-            `check` puts `CHECK` first by `documentConfidence` ascending, then `PENDING`, none and
-            `MATCHES`, each by deadline
+            `check` puts `CHECK` first, ranked by the monotone estimate of document error over
+            `documentConfidence` (highest estimated error first, awards of one estimate step by deadline;
+            by `documentConfidence` ascending while the field model is off), then `PENDING`, none and
+            `MATCHES`, each by deadline (9.7.20)
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
       responses:
@@ -1146,8 +1148,10 @@ paths:
         failed item never undoes the others. The answer holds one result per item in the order sent: `DONE` with
         the award's `status`, `level` and `documentCheck` as found when deciding, or `FAILED` with the problem type slug of that item (`request-claimed`,
         `request-stale`, `request-closed`, `no-higher-level`, `escalation-not-upward`, `validation-failed`,
-        `not-found`, or `try-again` when
-        the database refused the item, e.g. a lock timeout) and a `detail`.
+        `not-found`, `audit-sample` for an award with a document in the random audit sample, which is decided
+        on its own, or `try-again` when
+        the database refused the item, e.g. a lock timeout) and a `detail`. A verified approval in a batch verifies
+        the documents but records no field marks; only a single decision confirms the shown fields.
         One audit row `REVIEW_BATCH` (decision, items, done, failed) besides the per-item rows; every decided owner
         gets the e-mail of the single decision (`award:approve:level1`, 4.1.4).
         The 422 codes of a single decision (`comment` `too-long`, `verified` `no-documents`) are returned per item as
@@ -1940,7 +1944,8 @@ paths:
         The bound of the threshold in force as the batch decision dialog shows it: at most `epsilon` of the checked
         awards are `MATCHES` and have a wrong field, with probability 1 − `delta`; `guaranteed` is false while the
         field model is off or no threshold below 1 passed, and the dialog then shows no bound (`award:approve:level1`,
-        story 3.4.5).
+        story 3.4.5). `matching` adds the share of wrong documents among the calibration documents at or above the
+        threshold with its exact (Clopper-Pearson) upper bound at confidence 1 - `delta` (story 3.4.20).
       security:
         - bearerAuth: []
       operationId: getOcrRiskBound
@@ -6344,7 +6349,10 @@ components:
         `NO_AWARDS`: no counted award; `GROWTH` / `DECLINE`: the exact conditional test of the two periods
         (binomial, two-sided, theta0 = the period's share of the elapsed time of both, 1/2 for a past period; the
         current year counts up to today) rejects after the Benjamini-Hochberg procedure at q = 0.10 across the
-        units of the level and the raw counts move the same way as the rate;
+        units of the level and the raw counts move the same way as the rate; when a chi-square test of the binomial
+        variance over the units with counts (df = their number) rejects at 0.05, each unit is tested against the
+        beta-binomial BB(n, 2a theta0, 2a (1 - theta0)) instead, a = (1 - rho) / (2 rho), rho the moment estimate
+        of the intra-class correlation (rho = 0 keeps the binomial test); `pValue` is the p-value of the test used;
         `BELOW_AVERAGE`: posterior probability of at least 0.9 that the unit's rate is below
         0.75 of the level's (empirical-Bayes gamma-Poisson), for units with at least the minimum group of members;
         `ABOVE_AVERAGE` (both levels): the count is beyond the upper 99.8 % funnel limit of the level, a
@@ -6793,6 +6801,11 @@ components:
           minimum: 0
           maximum: 1
           description: The lowest confidence among the compared fields
+        auditSample:
+          type: boolean
+          description: >
+            Whether a document of the award is in the random audit sample (one certificate or diploma upload in ten): it is decided on its
+            own, never in a batch, and its marks calibrate the document check threshold
         delegatedFrom:
           description: The delegator when only a delegation lets the caller review the request
           oneOf:
@@ -6902,7 +6915,7 @@ components:
 
     OcrRiskBound:
       type: object
-      required: [guaranteed, epsilon, delta]
+      required: [guaranteed, epsilon, delta, guarantee]
       properties:
         guaranteed:
           type: boolean
@@ -6911,34 +6924,78 @@ components:
           type: number
         delta:
           type: number
+        guarantee:
+          type: string
+          enum: [JOINT, CONDITIONAL]
+          description: Which share epsilon bounds (story 9.7.21); see OcrRiskThreshold.guarantee
+        matching:
+          description: Null while the bound does not hold or no calibration document reaches the threshold
+          oneOf:
+            - $ref: '#/components/schemas/OcrMatchingShare'
+            - type: 'null'
+
+    OcrMatchingShare:
+      type: object
+      description: >
+        Calibration documents at or above the threshold in force and the share of them with a wrong field, with an
+        exact (Clopper-Pearson) one-sided upper bound on that share (story 3.4.20)
+      required: [units, wrong, share, upper, confidence]
+      properties:
+        units:
+          type: integer
+          minimum: 1
+        wrong:
+          type: integer
+          minimum: 0
+        share:
+          type: number
+          description: wrong / units, an estimate
+        upper:
+          type: number
+          description: Upper bound on the share at the confidence level, rounded up to four decimals
+        confidence:
+          type: number
+          description: 1 - delta
 
     OcrRiskThreshold:
       type: object
-      required: [threshold, epsilon, delta, source, units, errors, curve]
+      required: [threshold, epsilon, delta, guarantee, source, units, errors, curve]
       properties:
         threshold:
           type: number
           minimum: 0.5
           maximum: 1
-          description: Lowest field probability an award needs for `MATCHES`; 1 when no threshold passed
+          description: Lowest field probability an award needs for `MATCHES`; 1 stands for no threshold when none passed, and then no award matches, not even one with probability 1
         epsilon:
           type: number
-          description: Bound on the share of `MATCHES` awards with a wrong field
+          description: Bound on the share of checked awards that are `MATCHES` and have a wrong field (`JOINT`), or on the share of wrong ones among the `MATCHES` awards (`CONDITIONAL`)
         delta:
           type: number
           description: Allowed probability that the bound does not hold
+        guarantee:
+          type: string
+          enum: [JOINT, CONDITIONAL]
+          description: >
+            `CONDITIONAL` once the reviewer marks of the window reach `app.ocr.risk.conditional-min-units` documents
+            (3000): every tested value at level delta / 50 (Bonferroni), the most lenient rejected one chosen, and the
+            curve holds all 50 values; `JOINT` otherwise, with the fixed sequence (story 9.7.21)
         source:
           type: string
           enum: [MARKS, SHIPPED]
         units:
           type: integer
-          description: Calibration documents (all of them; the bound is on the joint share)
+          description: Calibration documents (all of them)
         errors:
           type: integer
           description: Documents at or above the threshold with a wrong field
         computedAt:
           type: [string, 'null']
           format: date-time
+        matching:
+          description: Null without a threshold below 1 or when no calibration document reaches it
+          oneOf:
+            - $ref: '#/components/schemas/OcrMatchingShare'
+            - type: 'null'
         curve:
           type: array
           items:

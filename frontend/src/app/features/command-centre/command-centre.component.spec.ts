@@ -59,6 +59,7 @@ function reviewItem(awardId: number, overrides: Partial<ReviewItem> = {}): Revie
     documentCount: 1,
     documentCheck: null,
     documentConfidence: null,
+    auditSample: false,
     delegatedFrom: null,
     canTakeOver: null,
     canEscalate: null,

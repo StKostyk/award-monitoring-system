@@ -16,7 +16,7 @@ import ua.edu.chnu.awards.document.service.FieldModelFixture;
 
 class DocumentExtractionResponseTest {
 
-    private static final BigDecimal REVIEW_BELOW = new BigDecimal("0.7");
+    private static final ThresholdInForce REVIEW_BELOW = found("0.7");
 
     private static final FieldModel OFF = FieldModel.disabled();
 
@@ -66,14 +66,21 @@ class DocumentExtractionResponseTest {
             "fields", Map.of("titleUk", Map.of("value", "Почесна грамота", "confidence", 0.91))), DONE);
         BigDecimal probability = model.probability("titleUk", new BigDecimal("0.91"), Map.of());
 
-        DocumentExtractionResponse below = DocumentExtractionResponse.of(document, model, new BigDecimal("0.95"));
-        DocumentExtractionResponse reached = DocumentExtractionResponse.of(document, model, new BigDecimal("0.92"));
+        DocumentExtractionResponse below = DocumentExtractionResponse.of(document, model, found("0.95"));
+        DocumentExtractionResponse reached = DocumentExtractionResponse.of(document, model, found("0.92"));
+        DocumentExtractionResponse none = DocumentExtractionResponse.of(document, model,
+            new ThresholdInForce(BigDecimal.ONE, false));
+        assertThat(none.fields().titleUk().needsReview()).isTrue();
 
         assertThat(probability).isBetween(new BigDecimal("0.92"), new BigDecimal("0.95"));
         assertThat(below.fields().titleUk().probability()).isEqualByComparingTo(probability);
         assertThat(below.fields().titleUk().confidence()).isEqualByComparingTo("0.91");
         assertThat(below.fields().titleUk().needsReview()).isTrue();
         assertThat(reached.fields().titleUk().needsReview()).isFalse();
+    }
+
+    private static ThresholdInForce found(String value) {
+        return new ThresholdInForce(new BigDecimal(value), true);
     }
 
     private static Document document(DocumentProcessingStatus status) {

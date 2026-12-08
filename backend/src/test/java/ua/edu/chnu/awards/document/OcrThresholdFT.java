@@ -50,6 +50,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     private static final long FINAL_AT_SECRETARY_CATEGORY = 21L;
     private static final int CLEAN_UNITS = 150;
     private static final int WRONG_UNITS = 2;
+    private static final int CONDITIONAL_UNITS = 3000;
     private static final String THRESHOLDS = "/api/v1/ocr/thresholds";
     private static final String COMPUTED =
         "select count(*) from audit_logs where action_type = 'OCR_THRESHOLD_COMPUTED'";
@@ -113,17 +114,23 @@ class OcrThresholdFT extends AbstractFunctionalTest {
             .body("epsilon", equalTo(0.02f))
             .body("delta", equalTo(0.1f))
             .body("source", equalTo(OcrRiskThreshold.SHIPPED))
+            .body("guarantee", equalTo(OcrRiskThreshold.JOINT))
             .body("units", greaterThan(0))
             .body("computedAt", nullValue())
             .body("curve", hasSize(5))
-            .body("curve[0].pValue", org.hamcrest.Matchers.lessThanOrEqualTo(0.1f));
+            .body("curve[0].pValue", org.hamcrest.Matchers.lessThanOrEqualTo(0.1f))
+            .body("matching.units", greaterThan(0))
+            .body("matching.confidence", equalTo(0.9f));
         as(tokenOf(SECRETARY)).get(THRESHOLDS).then().statusCode(HttpStatus.FORBIDDEN.value());
         as(tokenOf(EMPLOYEE)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.FORBIDDEN.value());
         as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then()
             .statusCode(HttpStatus.OK.value())
             .body("guaranteed", equalTo(true))
+            .body("guarantee", equalTo(OcrRiskThreshold.JOINT))
             .body("epsilon", equalTo(0.02f))
-            .body("delta", equalTo(0.1f));
+            .body("delta", equalTo(0.1f))
+            .body("matching.units", greaterThan(0))
+            .body("matching.confidence", equalTo(0.9f));
     }
 
     @Test
@@ -139,9 +146,12 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         OcrRiskThreshold first = job.run().orElseThrow();
 
         assertThat(first.source()).isEqualTo(OcrRiskThreshold.MARKS);
+        assertThat(first.guarantee()).isEqualTo(OcrRiskThreshold.JOINT);
         assertThat(first.threshold()).isEqualByComparingTo("0.98");
         assertThat(first.units()).isEqualTo(CLEAN_UNITS + WRONG_UNITS);
         assertThat(first.errors()).isZero();
+        assertThat(latestStepsEqual("[{\"from\": 0.97, \"units\": 2, \"wrong\": 2},"
+            + " {\"from\": 0.99, \"units\": " + CLEAN_UNITS + ", \"wrong\": 0}]")).isTrue();
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
         assertThat(jdbc.queryForObject("select new_values ->> 'to' from audit_logs"
             + " where action_type = 'OCR_THRESHOLD_COMPUTED' order by log_id desc limit 1", String.class))
@@ -150,7 +160,8 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         as(tokenOf(ADMIN)).get(THRESHOLDS).then().statusCode(HttpStatus.OK.value())
             .body("source", equalTo(OcrRiskThreshold.MARKS))
             .body("threshold", equalTo(0.98f))
-            .body("computedAt", org.hamcrest.Matchers.notNullValue());
+            .body("computedAt", org.hamcrest.Matchers.notNullValue())
+            .body("matching.units", greaterThan(0));
 
         stale(open);
         OcrRiskThreshold second = job.run().orElseThrow();
@@ -159,6 +170,42 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
         assertThat(count("select count(*) from ocr_risk_thresholds")).isEqualTo(2);
         assertThat(check(open)).isNotEqualTo(Map.of("document_check", "MATCHES", "confidence", "0.0100"));
+    }
+
+    @Test
+    void ac1_ac4_marks_of_the_configured_size_store_and_serve_the_conditional_guarantee() {
+        long marked = submitted();
+        units(marked, CONDITIONAL_UNITS, "0.995", false);
+        units(marked, WRONG_UNITS, "0.97", true);
+
+        OcrRiskThreshold result = job.run().orElseThrow();
+
+        assertThat(result.guarantee()).isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(result.threshold()).isEqualByComparingTo("0.50");
+        assertThat(result.errors()).isEqualTo(WRONG_UNITS);
+        assertThat(jdbc.queryForObject("select guarantee from ocr_risk_thresholds", String.class))
+            .isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(jdbc.queryForObject("select new_values ->> 'guarantee' from audit_logs"
+            + " where action_type = 'OCR_THRESHOLD_COMPUTED' order by log_id desc limit 1", String.class))
+            .isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        as(tokenOf(ADMIN)).get(THRESHOLDS).then().statusCode(HttpStatus.OK.value())
+            .body("guarantee", equalTo(OcrRiskThreshold.CONDITIONAL))
+            .body("curve", hasSize(50));
+        as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.OK.value())
+            .body("guaranteed", equalTo(true))
+            .body("guarantee", equalTo(OcrRiskThreshold.CONDITIONAL));
+    }
+
+    @Test
+    void ac4_marks_outside_the_audit_sample_do_not_calibrate_the_threshold() {
+        long marked = submitted();
+        units(marked, MIN_UNITS, "0.995", false, false);
+        units(marked, MIN_UNITS - 1, "0.995", false, true);
+
+        OcrRiskThreshold result = job.run().orElseThrow();
+
+        assertThat(result.source()).isEqualTo(OcrRiskThreshold.SHIPPED);
+        assertThat(result.threshold()).isEqualByComparingTo("0.96");
     }
 
     @Test
@@ -172,6 +219,10 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(result.threshold()).isEqualByComparingTo("0.96");
         assertThat(jdbc.queryForObject("select source from ocr_risk_thresholds", String.class))
             .isEqualTo(OcrRiskThreshold.SHIPPED);
+        assertThat(jdbc.queryForObject("select jsonb_array_length(error_steps) from ocr_risk_thresholds",
+            Integer.class)).isEqualTo(10);
+        assertThat(jdbc.queryForObject("select error_steps -> 0 ->> 'units' from ocr_risk_thresholds",
+            String.class)).isEqualTo("17");
     }
 
     @Test
@@ -187,24 +238,64 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
     }
 
+    @Test
+    void ac2_ac3_the_check_order_ranks_by_the_estimated_error_and_one_step_by_deadline() {
+        long lowLate = checked("0.0500", "6 days");
+        long lowEarly = checked("0.4000", "3 days");
+        long high = checked("0.6000", "1 day");
+        jdbc.update("insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve,"
+            + " error_steps, computed_at) values (0.99, 0.02, 0.10, 'MARKS', 120, 0, '[]', cast(? as jsonb), now())",
+            "[{\"from\": 0.00, \"units\": 20, \"wrong\": 10}, {\"from\": 0.50, \"units\": 100, \"wrong\": 2}]");
+
+        assertThat(checkOrder(List.of(lowLate, lowEarly, high))).containsExactly(lowEarly, lowLate, high);
+
+        jdbc.update("delete from ocr_risk_thresholds");
+
+        assertThat(checkOrder(List.of(lowLate, lowEarly, high))).containsExactly(lowLate, lowEarly, high);
+    }
+
+    private long checked(String confidence, String deadline) {
+        long id = submitted();
+        jdbc.update("update awards set document_check = 'CHECK', document_confidence = cast(? as numeric)"
+            + " where award_id = ?", confidence, id);
+        jdbc.update("update award_requests set deadline = now() + cast(? as interval) where award_id = ?", deadline,
+            id);
+        return id;
+    }
+
+    private List<Long> checkOrder(List<Long> ours) {
+        return as(tokenOf(SECRETARY)).queryParam("order", "check").queryParam("check", "CHECK")
+            .queryParam("size", 100).get("/api/v1/reviews").then().statusCode(HttpStatus.OK.value())
+            .extract().jsonPath().getList("content.awardId", Long.class).stream().filter(ours::contains).toList();
+    }
+
     private long submitted() {
         return AwardApi.submitted(tokenOf(EMPLOYEE), Map.of("titleUk", TITLE, "awardingOrganization", ISSUER,
             "awardDate", date.toString(), "categoryId", FINAL_AT_SECRETARY_CATEGORY));
     }
 
+    private Boolean latestStepsEqual(String steps) {
+        return jdbc.queryForObject("select error_steps = cast(? as jsonb) from ocr_risk_thresholds"
+            + " order by computation_id desc limit 1", Boolean.class, steps);
+    }
+
     private void units(long awardId, int count, String confidence, boolean flagged) {
+        units(awardId, count, confidence, flagged, true);
+    }
+
+    private void units(long awardId, int count, String confidence, boolean flagged, boolean audited) {
         jdbc.update("""
             with docs as (
               insert into documents (award_id, file_name, file_type, file_size, storage_bucket, storage_key,
-                                     uploaded_by, document_type, processing_status)
-              select a.award_id, 'unit.pdf', 'PDF', 1024, 'awards', 'risk/' || a.award_id || '/' || g, a.user_id,
-                     'CERTIFICATE', 'VERIFIED'
+                                     uploaded_by, document_type, processing_status, audit_sample)
+              select a.award_id, 'unit.pdf', 'PDF', 1024, 'awards',
+                     'risk/' || a.award_id || '/' || ? || '/' || g, a.user_id, 'CERTIFICATE', 'VERIFIED', ?
                 from awards a cross join generate_series(1, ?) g where a.award_id = ?
               returning document_id)
             insert into ocr_field_reviews (document_id, field, confidence, flagged)
             select d.document_id, f.field, cast(? as numeric), f.field = 'titleUk' and ?
               from docs d cross join (values ('titleUk'), ('awardingOrganization'), ('awardDate')) f(field)
-            """, count, awardId, confidence, flagged);
+            """, audited, audited, count, awardId, confidence, flagged);
     }
 
     private void certificate(long awardId) {

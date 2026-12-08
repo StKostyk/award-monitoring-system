@@ -522,6 +522,7 @@ The minimum approval level is the lowest role that may give the final approval; 
 | `document_type` | `VARCHAR(30)` | NO | `'SUPPORTING_DOCUMENT'` | CK | Chosen by the uploader: `CERTIFICATE`, `DIPLOMA`, `SUPPORTING_DOCUMENT`, `PHOTO` (V025) |
 | `description` | `VARCHAR(500)` | YES | - | - | Optional note of the uploader (V025) |
 | `shown_to_colleagues` | `BOOLEAN` | NO | `FALSE` | - | Owner's choice to show the document to signed-in colleagues while its approved personal award is shared; written only by `PUT /documents/{id}/sharing` and cleared when the award returns to `PRIVATE` (V037) |
+| `audit_sample` | `BOOLEAN` | NO | `FALSE` | - | In the random audit sample: drawn at upload of a certificate or diploma with probability `app.ocr.risk.audit-share` (0.10), independent of the reading; such an award is never decided in a batch, and only these documents' reviewer marks calibrate the document check threshold (V065, 3.4.18; earlier documents stay outside) |
 
 **Processing Status Values** (`processing_status`):
 | Value | Description | Next States |
@@ -582,6 +583,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 - `gin_documents_metadata_path` - GIN on `parsed_metadata jsonb_path_ops`
 - `uq_documents_award_checksum` - Unique B-tree on `(award_id, checksum_sha256)` (V025)
 - `idx_documents_shown` - Partial B-tree on `award_id` where `shown_to_colleagues` (V037)
+- `idx_documents_audit_sample` - Partial B-tree on `award_id` where `audit_sample` (V065)
 
 **Relationships**:
 - BELONGS TO `awards` (N:1) via `award_id`
@@ -700,7 +702,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 | **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
 |------------|---------------|--------------|-------------|-----------------|-----------------|
 | `computation_id` | `BIGSERIAL` | NO | auto | PK | Identifier |
-| `threshold` | `NUMERIC(3,2)` | NO | - | CHECK `ck_ocr_risk_thresholds_threshold` (0.50 to 1.00) | Lowest field probability an award needs for `MATCHES`; 1 when no tested value passed |
+| `threshold` | `NUMERIC(3,2)` | NO | - | CHECK `ck_ocr_risk_thresholds_threshold` (0.50 to 1.00) | Lowest field probability an award needs for `MATCHES`; 1 stands for no threshold when no tested value passed, and then no award matches |
 | `epsilon` | `NUMERIC(4,3)` | NO | - | - | Bound on the share of checked awards that are `MATCHES` and wrong (`app.ocr.risk.epsilon`, 0.02) |
 | `delta` | `NUMERIC(4,3)` | NO | - | - | Allowed probability that the bound fails (`app.ocr.risk.delta`, 0.10) |
 | `source` | `VARCHAR(10)` | NO | - | CHECK `ck_ocr_risk_thresholds_source` (`MARKS`, `SHIPPED`) | Where the calibration units came from |
@@ -708,6 +710,8 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 | `errors` | `INTEGER` | NO | - | - | Documents at or above the threshold with a wrong field (k), an estimate and not a bound |
 | `curve` | `JSONB` | NO | - | - | Every tested threshold with `threshold`, `units`, `errors`, `pValue`, the failing one last |
 | `computed_at` | `TIMESTAMPTZ` | NO | `now()` | - | When the job ran |
+| `error_steps` | `JSONB` | YES | - | - | Monotone (pool-adjacent-violators) estimate of document error over the calibration documents of the run: steps `from`, `units`, `wrong`, lowest probability first; orders `CHECK` awards in the review queue (V066, 9.7.20); null for runs stored before |
+| `guarantee` | `VARCHAR(11)` | NO | `'JOINT'` | CHECK `ck_ocr_risk_thresholds_guarantee` (`JOINT`, `CONDITIONAL`) | Which share epsilon bounds: `MATCHES` and wrong among all checked (`JOINT`), or wrong among `MATCHES` (`CONDITIONAL`, Bonferroni over the 50 tested values, from `app.ocr.risk.conditional-min-units` marked documents, 3000) (9.7.21) |
 
 **Indexes**: `ocr_risk_thresholds_pkey`, `idx_ocr_risk_thresholds_computed` on `(computed_at DESC)`
 
@@ -718,7 +722,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 **Description**: Fits of the duplicate model (V063, 3.4.6). Two awards of one block (personal awards of the same owner, unit awards of the same recipient unit) with a title similarity of at least 0.3 form a candidate pair with a comparison vector: title (highest `pg_trgm` similarity of `title` and `title_uk`: ≥ 0.9, ≥ 0.7, ≥ 0.5, below), date (same, ≤ 7 days, ≤ 366 days, more), issuer (equal text after trimming and lower-casing, similarity ≥ 0.8, different, blank), category (same, different) and a shared document file (a document of each with the same `checksum_sha256`). The Fellegi-Sunter model with three latent classes, duplicate D, series S (the same event of another year) and unrelated U, gives P(D | γ) = π_D ∏ θ_Dj(γ_j) / Σ_c π_c ∏ θ_cj(γ_j); a pair is a possible duplicate from `app.duplicates.probability` (0.5) with a title similarity of at least 0.5 (two different awards of one day with the same issuer and a weakly similar title would otherwise be reported).
 
 **Business Rules**:
-- The weekly job (`APP_DUPLICATE_FIT_CRON`, default Monday 05:30 Kyiv) fits π and θ by EM (add-one smoothing, stops on a log-likelihood gain under 1e-6 or after 300 iterations; D is the class with the most pairs at the top title level and a date within 7 days; a fit whose D class is not closer in title and date than the others or weighs more than one half is refused and the shipped parameters are stored instead; each block contributes at most 200 pairs) when the database has at least `app.duplicates.min-pairs` (2000) candidate pairs → source `EM`; otherwise it stores the parameters shipped in `duplicates/duplicate-model.json` → `SHIPPED`
+- The weekly job (`APP_DUPLICATE_FIT_CRON`, default Monday 05:30 Kyiv) fits π and θ by EM (add-one smoothing, stops on a log-likelihood gain under 1e-6 or after 300 iterations; runs from the heuristic start and 20 random starts with a fixed seed and keeps the passing run with the highest log-likelihood, 9.7.19; D is the class with the most pairs at the top title level and a date within 7 days; a fit whose D class is not closer in title and date than the others or weighs more than one half does not pass, and when no run passes the shipped parameters are stored instead; each block contributes at most 200 pairs) when the database has at least `app.duplicates.min-pairs` (10 000) candidate pairs → source `EM`; otherwise it stores the parameters shipped in `duplicates/duplicate-model.json` → `SHIPPED`
 - The latest row is in force from the start of the application and after each run; without a row the shipped parameters apply
 - Every run stores a row under a transaction-scoped advisory lock; no audit row (the table is the record of the fits)
 - Aggregates only: no award, person or text; not audited by trigger
@@ -937,7 +941,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 - `DATA_EXPORT` - the person downloaded their own data (`entity_type` = `GDPR`, `entity_id` = the user; `new_values` carries the entry count of each list section of the file)
 - `AUDIT_EXPORT` - an `audit:read` holder downloaded the audit trail of an award as CSV (`entity_type` = `awards`, `entity_id` = the award, `user_id` = the auditor; `new_values` = `rows` written and `truncated` when older rows beyond 10 000 were left out)
 - `UNIT_REMINDED` - a faculty secretary or dean (own or delegated role) sent «Нагадати завідувачу» to a colleague of a department with no counted award this year (`entity_type` = `organizations`, `entity_id` = the department, `user_id` = the sender; `new_values` = `recipientId`, `year`). Written in the reminder's transaction under the department's advisory lock; the newest row within `app.reminders.unit-interval` refuses the next reminder with 409 `recently-reminded` and is the department's `lastReminderAt` (9.4.5)
-- `OCR_THRESHOLD_COMPUTED` - the calibration job chose a document check threshold other than the previous one, or the first one (`entity_type` = `ocr_risk_thresholds`, `entity_id` = the computation, `user_id` null; `new_values` = `from` (absent on the first run), `to`, `source`, `units`, `errors`). Written in the job's transaction under its advisory lock (3.4.5)
+- `OCR_THRESHOLD_COMPUTED` - the calibration job chose a document check threshold other than the previous one, or the first one (`entity_type` = `ocr_risk_thresholds`, `entity_id` = the computation, `user_id` null; `new_values` = `from` (absent on the first run), `to`, `guarantee`, `source`, `units`, `errors`; a change of guarantee alone also counts, 9.7.21). Written in the job's transaction under its advisory lock (3.4.5)
 - `ANALYTICS_EXPORTED` - a dean, faculty secretary or rector exported the analytics of a faculty or department (`entity_type` = `ANALYTICS`, `entity_id` = the unit, `user_id` = the exporter; `new_values` = `format` (`csv`, `xlsx`, `pdf`), the period `from` and `to`, `language` and `peopleNamed`, the number of people named in the file); not written for a refused request (5.2.3). The rector or the rector's secretary exporting the board report writes the same row with `entity_id` = the university, `format` = `board-pdf` and `peopleNamed` = 0 (5.3.3). A person exporting their own approved awards for a CV writes it with `entity_id` = `user_id` = the person and `new_values` = `format` (`cv-pdf`, `cv-text`), `language` and `count`, never award content (9.4.4)
 - `DOCUMENT_DOWNLOAD` - a reader of the award downloaded a document (`entity_type` = `documents`, `entity_id` = the document, `user_id` = the reader; `new_values` = `awardId`, and `via: colleague` when a colleague opened a document shown on a shared award, 4.3.8); uploads and deletions are the trigger's `INSERT` and `DELETE` rows with the caller as actor (Feature 3.1)
 - `DOCUMENT_SHARING_CHANGED` - a document was shown to or hidden from colleagues (`entity_type` = `documents`, `entity_id` = the document, `user_id` = the award owner; `new_values` = `awardId`, `from`, `to` as booleans); written for an effective change by the owner and for each flag cleared when the award returns to `PRIVATE`; the record of the owner's consent (4.3.8)
@@ -984,7 +988,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 - Registration writes a `DATA_PROCESSING` row for the notice version the person acknowledged, in the same transaction as the account; a later notice version asks for a new acknowledgement (another `DATA_PROCESSING` row)
 - An acknowledgement of the version already acknowledged, or an `ANALYTICS` choice equal to the current state, appends nothing; changes of one person are serialised by a row lock on `users`
 - A withdrawal is a row with `is_granted` false and `withdrawn_at`; `granted_at` is set on grants only
-- Processing itself rests on legitimate interest (PRIVACY_BY_DESIGN §4.2): `DATA_PROCESSING` records that the notice was read, not a consent that could be withdrawn
+- Processing itself rests on the public task, Art. 6(1)(e) (PRIVACY_BY_DESIGN §4.2): `DATA_PROCESSING` records that the notice was read, not a consent that could be withdrawn
 - Audited as `PRIVACY_NOTICE_ACKNOWLEDGED`, `CONSENT_GRANTED`, `CONSENT_WITHDRAWN` (entity type `GDPR`)
 
 | **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |

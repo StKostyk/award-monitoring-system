@@ -86,6 +86,27 @@ def summary(p: np.ndarray, y: np.ndarray, clusters: np.ndarray, rounds: int, see
     return out
 
 
+def paired_difference(p_a: np.ndarray, p_b: np.ndarray, y: np.ndarray, clusters: np.ndarray, rounds: int,
+                      seed: int) -> dict:
+    """Brier score of ``p_a`` minus that of ``p_b`` with a paired cluster bootstrap: each round resamples whole
+    clusters once and scores both predictions on the same rows. ``low`` and ``high`` bound the 95 % percentile
+    interval; ``pValue`` is the two-sided bootstrap p-value of a zero difference."""
+    names = sorted(set(clusters))
+    members = [np.flatnonzero(clusters == name) for name in names]
+    rng = np.random.default_rng(seed)
+    draws = np.empty(rounds)
+    for index in range(rounds):
+        picked = rng.integers(0, len(members), size=len(members))
+        rows = np.concatenate([members[i] for i in picked])
+        draws[index] = brier(p_a[rows], y[rows]) - brier(p_b[rows], y[rows])
+    value = brier(p_a, y) - brier(p_b, y)
+    if rounds < 1:
+        return {"value": value, "low": math.nan, "high": math.nan, "pValue": math.nan, "rounds": 0}
+    low, high = np.percentile(draws, [2.5, 97.5])
+    p_value = min(1.0, 2 * min(np.mean(draws <= 0), np.mean(draws >= 0)))
+    return {"value": value, "low": float(low), "high": float(high), "pValue": float(p_value), "rounds": rounds}
+
+
 def bayes_threshold(ratio: float) -> float:
     """The Bayes threshold on the probability of a wrong field for c_miss / c_review = ``ratio``."""
     return 1.0 / (1.0 + ratio)

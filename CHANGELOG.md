@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Every retraining of the field model compares it with the (field, rule) lookup and ships the lookup only when it is better on more than 15 persons.
+- Model report: Brier difference of the chosen model to each baseline with a paired cluster bootstrap interval and figure
+- Batch approval shows the share of wrong documents among matching calibration documents with an exact (Clopper-Pearson) 90 % upper bound (SCRUM-242)
 - Concurrency tests for the advisory locks of the threshold and duplicate-model jobs (3.4.13).
 - Certificate kind word (Грамота, Подяка, Диплом, …) recognised from the image when the text has none, used as the title (precision 0.96)
 - Possible duplicates by a three-class Fellegi-Sunter model with a weekly EM refit; a date typo no longer hides a duplicate, a yearly event is not reported, and the dialog shows the duplicate probability (3.4.6)
@@ -124,6 +127,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- Privacy notice 1.2, the invitation mail and the compliance documents name the public task (GDPR Art. 6(1)(e)) as the basis of the award record
+- Nightly document check threshold bounds the share of wrong awards among the matching ones once 3000 documents carry reviewer marks (Bonferroni over the tested values); the approval dialog states which bound holds (9.7.21).
+- Duplicate model fitted from the heuristic start and 20 random EM starts, keeping the best run that passes the D-class check; the model report states how much the start matters (9.7.19).
+- Review queue in check order ranks awards to check by a monotone (PAV) estimate of document error; awards of one step by deadline (9.7.20).
+- Frontend unit-test coverage reported in CI and enforced by thresholds (lines 95.6 %, build fails below 94 %)
+- The weekly duplicate-model refit waits for 10 000 candidate pairs (was 2000) (3.4.19)
+- Growth and decline highlights switch to a beta-binomial test when a chi-square test finds the units of a level overdispersed (5.3.5)
 - Board report: the faculty comparison shows the empirical-Bayes estimate per 100 members next to the raw rate and charts the faculties in its order
 - OCR suggestions name the award by its kind as printed («Почесна грамота», «Сертифікат учасника») without the issuer, take the issuing unit above its parent body, and no longer turn award verbs or misread lines into titles; the field model is refitted on these readings and the shipped threshold is 0.96 (3.4.9)
 - Analytics highlights carry their test: growth and decline by an exact binomial test with Benjamini-Hochberg, lagging units by an empirical-Bayes posterior, above average by a funnel limit; the comparison ranks by the estimate and the projection shows a 90 % interval with the chosen model (5.3.4)
@@ -188,6 +198,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- Document check threshold calibrated on a random audit sample; batch approvals no longer count as reviewer marks (3.4.18)
+- Document check: when no threshold passes the learn-then-test walk, no award matches, including awards read with probability 1, and bulk approval stays off until the next calculation finds one
 - A document thumbnail clicked while its file is loading opens the viewer once the file arrives, and a refused held decision keeps its message when the shown request left the queue meanwhile
 - The kind read from the image as «Dyplom» suggests the Ukrainian title «Диплом» (3.4.16).
 - The field mark in the document check panel names the reviewer who holds the request on a 409 request-claimed and reloads the pane (SCRUM-234).

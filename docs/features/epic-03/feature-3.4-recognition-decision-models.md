@@ -165,14 +165,16 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
 - **AC-5.1** (Procedure) Given n calibration units (one per document with its compared fields: the lowest
   probability and whether any field is wrong), when the threshold is computed, then for λ = 0.99, 0.98, …, 0.50 in
   that order k(λ) is the number of units with lowest probability ≥ λ and a wrong field and p(λ) = P(Bin(n, ε) ≤
-  k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99 already fails, λ̂ = 1
-  (no award is `MATCHES`). Defaults ε = 0.02, δ = 0.10 (`app.ocr.risk.*`). The share of wrong units among those at
+  k(λ)); the walk stops at the first λ with p(λ) > δ and λ̂ is the last λ before it; when 0.99 already fails, there is no
+  threshold (λ̂ = +∞, stored as 1): no award is `MATCHES`, not even one with probability 1, and bulk approval is off
+  until the next run finds one. Defaults ε = 0.02, δ = 0.10 (`app.ocr.risk.*`). The share of wrong units among those at
   or above λ̂ is stored as an estimate, not a bound.
 - **AC-5.2** (Guarantee) Given exchangeable units, then the procedure gives P(share of awards that are `MATCHES` and
   have a wrong field ≤ ε) ≥ 1 − δ (the joint risk is monotone in λ, so the fixed sequence needs no correction);
   the unit test checks it on simulated data (10 000 runs, observed violation rate within the binomial interval of
   δ), and the admin guide states the condition.
-- **AC-5.3** (Source) Given reviewer marks of verified approvals of the last 365 days (3.3 AC-4.5: unit wrong when a
+- **AC-5.3** (Source) Given reviewer marks of verified approvals of the last 365 days on documents of the random audit
+  sample (3.4.18: drawn at upload with p = 0.10, never decided in a batch) (3.3 AC-4.5: unit wrong when a
   field is flagged), when there are at least 200 units, then they are the calibration units; otherwise the counts
   shipped in `field-model.json` (the real set's calibration split) are used; the source is stored.
 - **AC-5.4** (Job) The job runs at `APP_OCR_CALIBRATION_CRON` (default `0 0 5 * * *`, Europe/Kyiv), stores a row in
@@ -200,7 +202,7 @@ its 3.3.6 moves here as 3.4.5 under the same keys (SCRUM-217, #596).
   and the title similarity at least 0.5 (two different awards of one day would otherwise outweigh a weak title). A
   fit whose D class is not closer in title and date than the others, or weighs more than one half, is refused. The
   two-class model is kept in the study as the baseline.
-- **AC-6.3** (Parameters) Given at least 2000 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
+- **AC-6.3** (Parameters) Given at least 10 000 candidate pairs in the database, when the weekly job runs (`0 30 5 * *
   MON`), then EM refits on them and a row goes to `duplicate_model_fits` (parameters, pairs, iterations,
   log-likelihood, source); with fewer pairs the parameters shipped in `duplicate-model.json` (fit on the synthetic
   and real labelled awards by the study) are used.
@@ -322,8 +324,11 @@ Proposed deviations:
   wrong), not the share among `MATCHES`: the conditional bound with a fixed sequence from 0.99 never passes (too few
   units at strict λ) and with Bonferroni over the grid needs about 3000 labelled documents to approve anything,
   while the joint bound is valid from about 200 units and lets 24 to 34 % of awards through. The conditional share
-  is reported as an estimate. Duplicates use three latent classes: yearly events break the conditional independence
-  of the two-class model (F1 0.17 against 0.93 with three classes at 10 000 pairs), hence the minimum of 2000 pairs.
+  is reported as an estimate (9.7.21: from 3000 marked documents the job bounds the conditional share instead,
+  with Bonferroni over the 50 tested values; ADR-026 addendum 9.7.21). Duplicates use three latent classes: yearly events break the conditional independence
+  of the two-class model (F1 0.17 against 0.93 with three classes at 10 000 pairs). The three-class fit trails the
+  current rule at 500 and 2000 pairs (0.50 and 0.79 against 0.89) and passes it only at 10 000 (0.93 against 0.88),
+  hence the minimum of 10 000 pairs (3.4.19; 2000 before).
 - **D5** The guarantee is on the share of `MATCHES` awards with a wrong field (the risk bulk approval takes), not on
   single fields; λ walks from strict to lenient so no multiple-testing correction is needed (fixed-sequence
   testing).
@@ -368,7 +373,7 @@ Written in this PRD's PR, `x-status: planned`:
 
 `APP_OCR_MODEL_ENABLED` (default `true`), `app.ocr.risk.epsilon` 0.02, `app.ocr.risk.delta` 0.10,
 `app.ocr.risk.min-units` 200, `app.ocr.risk.window-days` 365, `APP_OCR_CALIBRATION_CRON` (`0 0 5 * * *`),
-`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 2000, `app.duplicates.probability` 0.5.
+`APP_DUPLICATE_FIT_CRON` (`0 30 5 * * MON`), `app.duplicates.min-pairs` 10 000, `app.duplicates.probability` 0.5.
 
 ## 9. Test plan
 
@@ -437,15 +442,23 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
    application starts, `fieldModel` is DEGRADED with `state: DOWN`, the pane as with the switch off. With the
    switch off and `APP_OCR_CALIBRATION_CRON` a minute ahead: no new `ocr_risk_thresholds` row, no
    `OCR_THRESHOLD_COMPUTED` audit row, the log line «Document check threshold not computed». (AC-4.5, 3.4.11)
-8. Seed 152 verified units with psql (`VERIFIED` documents with marks on title, issuer and date: 150 at 0.995, 2
-   with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99), wait for the job.
+8. Seed 152 verified units with psql (`VERIFIED` documents with `audit_sample` true and marks on title, issuer and
+   date: 150 at 0.995, 2 with the title flagged at 0.97; with ε 0.02 fewer than 114 units can never pass 0.99;
+   units outside the audit sample do not count, 3.4.18), wait for the job.
    Expected: an `ocr_risk_thresholds` row with source `MARKS`, λ̂ = 0.98, errors 0 and a curve of 3 points (0.97
    fails); audit `OCR_THRESHOLD_COMPUTED` (`to` 0.98); checks of open requests recomputed; a second run stores a
    row and no audit row. (AC-5.1, AC-5.3, AC-5.4)
 9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403;
-   `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1}`. (AC-5.5)
+   `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1,
+   guarantee: "JOINT", matching}` (`CONDITIONAL` once 3000 documents carry marks, 9.7.21),
+   where `matching` holds the calibration documents at or above the threshold, the wrong ones, their share and the
+   Clopper-Pearson upper bound (`upper` ≥ `share`, `confidence` 0.9). (AC-5.5, 3.4.20)
 10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Нагород, що
-    збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %». (AC-5.5)
+    збігаються з документом і містять помилку, не більше 2 % від усіх перевірених, з імовірністю 90 %», and below it
+    «Серед N документів калібрування, що збіглися: з помилкою S %, не більше U % з імовірністю 90 %» with the values
+    of `matching` from step 9 (U rounded up). (AC-5.5, 3.4.20)
+    Under the `CONDITIONAL` guarantee (9.7.21) the first line reads «Серед нагород, що збігаються з документом, з
+    помилкою не більше 2 %, з імовірністю 90 %».
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
     Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
     later: no dialog. The same award sent through `POST /awards` with the title and issuer in NFD (Python
@@ -474,8 +487,8 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
   at once: `OcrThresholdFT#d2_*` and `DuplicateModelFT#d2_*` start two runs behind the held advisory lock and check
   that both wait on it.
 - D3 Leave fewer than 200 units (default). Expected: source `SHIPPED`, λ̂ from the shipped counts.
-- D4 Seed units so that λ = 0.99 already fails. Expected: λ̂ = 1, every award «Перевірте поля», no bound line in
-  the dialog.
+- D4 Seed units so that λ = 0.99 already fails. Expected: no threshold (stored as 1), every award «Перевірте поля»,
+  including one whose fields all read with probability 1, no bound line in the dialog.
 - D5 Session expired with the batch dialog open, then approve. Expected: sign-in, nothing decided.
 - D6 Hidden in state: the bound line is absent when the filter is not «Збігається з документом» and in a batch
   without «Документи перевірено».
@@ -542,7 +555,7 @@ wait on `duplicate-fit`, then store one fit each. Both fail with `store.lock()` 
 | Labelled real set too small or one person dominates | Medium | High | target 300 to 400 documents, at most 40 % per person; leave-one-person-out |
 | Reviewer marks biased (only verified approvals marked) | High | Medium | exchangeability condition stated; shipped counts as fallback; source stored |
 | λ̂ = 1 for long (no evidence) | Medium | Low | bulk approval still works by choice; the dialog shows no bound |
-| EM poor on few pairs | Medium | Medium | minimum 2000 pairs, shipped parameters otherwise |
+| EM poor on few pairs | Medium | Medium | minimum 10 000 pairs, shipped parameters otherwise |
 | Real data leaks into the repository | Low | High | private directory only, loopback tool, grep check in the gate, aggregates only |
 
 ## 12. Definition of Done

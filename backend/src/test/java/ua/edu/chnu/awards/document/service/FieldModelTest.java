@@ -158,6 +158,57 @@ class FieldModelTest {
             .isEqualByComparingTo("0.5000");
     }
 
+    @Test
+    void ac3_lookup_file_gives_the_wrong_share_of_the_field_and_rule_cell() {
+        FieldModel lookup = new FieldModel(lookupFile(0.2, 0.1));
+        Map<String, Object> anchored = document("OCR", 1, 24, 0.88);
+        anchored.put("rule", "ANCHORED");
+        Map<String, Object> positional = document("OCR", 1, 24, 0.88);
+        positional.put("rule", "POSITIONAL");
+
+        assertThat(lookup.failure()).isEmpty();
+        assertThat(lookup.probability(FieldExtractor.TITLE, new BigDecimal("0.3"), anchored))
+            .isEqualByComparingTo("0.8000");
+        assertThat(lookup.probability(FieldExtractor.TITLE, new BigDecimal("0.3"), positional))
+            .isEqualByComparingTo("0.9000");
+        assertThat(lookup.probability(FieldExtractor.ISSUER, new BigDecimal("0.3"), anchored))
+            .isEqualByComparingTo("0.7500");
+    }
+
+    @Test
+    void ac3_lookup_file_with_a_share_outside_zero_to_one_is_refused() {
+        assertThat(new FieldModel(lookupFile(1.2, 0.1)).failure()).isPresent();
+        assertThat(new FieldModel(lookupFile(0.2, -0.1)).failure()).isPresent();
+    }
+
+    private static byte[] lookupFile(double titleAnchored, double overall) {
+        return changed(file -> {
+            file.put("family", "lookup");
+            file.put("model", "field+rule");
+            ArrayNode features = file.putArray("features");
+            for (String column : new String[] {"field", "rule"}) {
+                String[] values = "field".equals(column)
+                    ? new String[] {FieldExtractor.TITLE, FieldExtractor.ISSUER, "awardDate"}
+                    : new String[] {"ANCHORED", "POSITIONAL", "FALLBACK", "GUESSED"};
+                for (String value : values) {
+                    ObjectNode feature = features.addObject();
+                    feature.put("name", column + "=" + value);
+                    feature.put("column", column);
+                    feature.put("transform", "oneHot");
+                    feature.put("value", value);
+                }
+            }
+            ObjectNode parameters = file.putObject("parameters");
+            parameters.put("overall", overall);
+            ArrayNode cells = parameters.putArray("cells");
+            cells.addObject().put("field", FieldExtractor.TITLE).put("rule", "ANCHORED").put("wrong", titleAnchored)
+                .put("rows", 40);
+            cells.addObject().put("field", FieldExtractor.ISSUER).put("rule", "ANCHORED").put("wrong", 0.25)
+                .put("rows", 30);
+            file.putObject("calibration").put("method", "none");
+        });
+    }
+
     private static Map<String, Object> document(String source, int pages, int lines, double meanConfidence) {
         return FieldModelFixture.document(source, pages, lines, meanConfidence);
     }

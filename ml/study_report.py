@@ -94,6 +94,7 @@ def figures(out: Path, predictions: dict, results: dict) -> None:
             axes.set_title(f"{kind.upper() if kind != 'reliability' else 'Reliability'}: {scheme}")
             axes.legend(fontsize=7)
             _save(figure, out / f"{kind}-{scheme}.png")
+    _difference_figure(out, results)
     figure, axes = plt.subplots(figsize=(6, 4))
     cost = results["cost"]
     for row in cost["ratios"]:
@@ -112,6 +113,49 @@ def figures(out: Path, predictions: dict, results: dict) -> None:
     axes.set_ylabel("Brier score")
     axes.set_title(f"Learning curve: {results['chosen']}")
     _save(figure, out / "learning-curve.png")
+
+
+def _difference_row(label: str, value: dict) -> str:
+    if value["low"] is None or value["rounds"] < 1:
+        return f"| {label} | {value['value']:+.4f} [n/a, n/a] | n/a | n/a |"
+    holds = "yes" if value["low"] <= 0 <= value["high"] else "no"
+    floor = 1 / value["rounds"]
+    p_text = f"< {floor:.3f}" if value["pValue"] < floor else f"{value['pValue']:.3f}"
+    return f"| {label} | {value['value']:+.4f} [{value['low']:+.4f}, {value['high']:+.4f}] | {p_text} | {holds} |"
+
+
+def _difference_figure(out: Path, results: dict) -> None:
+    rows = [(f"{scheme}\nvs {name}", value) for scheme, data in results["schemes"].items()
+            for name, value in data.get("differences", {}).items() if value["rounds"] > 0]
+    figure, axes = plt.subplots(figsize=(6, 0.5 + 0.5 * max(1, len(rows))))
+    for index, (_, value) in enumerate(rows):
+        axes.plot([value["low"], value["high"]], [index, index], color="black", marker="|", markersize=10)
+        axes.plot(value["value"], index, "o", color="black")
+    axes.axvline(0, color="grey", linestyle=":")
+    axes.set_yticks(range(len(rows)), [label for label, _ in rows], fontsize=7)
+    axes.invert_yaxis()
+    axes.set_xlabel(f"Brier {results['chosen']} minus baseline (95 % paired cluster bootstrap)")
+    axes.set_title("Brier difference: below 0 the model is better")
+    _save(figure, out / "brier-difference.png")
+
+
+def _baseline_check_lines(results: dict) -> list[str]:
+    check = results["baselineCheck"]
+    difference = check["difference"]
+    interval = ("[n/a, n/a]" if difference["low"] is None or difference["rounds"] < 1
+                else f"[{difference['low']:+.4f}, {difference['high']:+.4f}]")
+    verdict = ("the lookup predicts better and the real set is large enough: the lookup is shipped"
+               if check["switched"] else
+               "the lookup predicts better, but the real set is too small to switch: the chosen model is shipped"
+               if check["lookupBetter"] else
+               "the lookup is not better with the whole interval above 0: the chosen model is shipped")
+    return ["## Baseline check (9.7.22)", "",
+            f"Every retraining compares {results['chosen']} with the {BASELINE_NAMES[check['baseline']].lower()} on "
+            f"`{results['mainScheme']}`. The lookup replaces the chosen model only when the 95 % paired interval of "
+            f"the Brier difference lies entirely above 0 and the real set holds more than {check['minPersons']} "
+            "persons (fewer clusters give an optimistic interval).", "",
+            f"Difference {results['chosen']} minus lookup: {difference['value']:+.4f} {interval}; {check['persons']} persons; "
+            f"{verdict} (`{results['shipped']}`).", ""]
 
 
 def _cell(value: dict) -> str:
@@ -155,6 +199,14 @@ def markdown(results: dict, model: dict, has_real: bool) -> str:
             lines.append(f"| {BASELINE_NAMES[name]} | {_cell(values['auc'])} | {_cell(values['averagePrecision'])} | "
                          f"{_cell(values['brier'])} | {parts['reliability']:.4f} | {parts['resolution']:.4f} | "
                          f"{_cell(values['logLoss'])} | {_cell(values['ece'])} |")
+        if data.get("differences"):
+            lines += ["", f"Brier difference {results['chosen']} minus baseline, paired cluster bootstrap (the same "
+                      "resampled clusters score both): below 0 the model is better. "
+                      "Figure: `brier-difference.png`.", "",
+                      "| Baseline | Difference [95 % interval] | Bootstrap p | Interval holds 0 |", "|---|---|---|---|"]
+            lines += [_difference_row(BASELINE_NAMES[name], value) for name, value in data["differences"].items()]
+            lines += ["", f"The resampling unit has {first['clusters']} clusters: with few clusters the interval is "
+                      "narrow and the p-value optimistic, and a p below 1/rounds only means no resample crossed 0."]
         lines += ["", f"Figures: `reliability-{scheme}.png`, `roc-{scheme}.png`, `pr-{scheme}.png`.", ""]
     lines += ["## Calibration (AC-3.4)", "", "| Model | Kept |", "|---|---|"]
     lines += [f"| {NAMES[name]} | {method} |" for name, method in results["calibration"].items()]
@@ -174,8 +226,11 @@ def markdown(results: dict, model: dict, has_real: bool) -> str:
               "|---|---|---|"]
     lines += [f"| {row['fraction']:.2f} | {row['documents']:.0f} | {row['brier']:.4f} |"
               for row in results["learningCurve"]]
+    lines += ["", "Figure: `learning-curve.png`.", ""]
+    if "baselineCheck" in results:
+        lines += _baseline_check_lines(results)
     units = model["calibrationUnits"]
-    lines += ["", "Figure: `learning-curve.png`.", "", "## Shipped file", "",
+    lines += ["## Shipped file", "",
               f"`field-model.json`: family `{model['family']}` fitted on the {results.get('trainingSet', 'synthetic')} "
               f"rows of the main scheme, {len(model['features'])} features "
               f"(features version {model['featuresVersion']}), fallback calibration of the raw confidence, "

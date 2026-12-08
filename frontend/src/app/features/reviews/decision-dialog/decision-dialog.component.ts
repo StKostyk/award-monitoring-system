@@ -171,7 +171,12 @@ interface DecisionProblem {
       }
       @if (boundParams(); as params) {
         <p class="decision__bound" data-testid="decision-bound">
-          {{ 'reviews.decide.bound' | transloco: params }}
+          {{ boundKey() | transloco: params }}
+        </p>
+      }
+      @if (shareParams(); as params) {
+        <p class="decision__bound" data-testid="decision-share">
+          {{ 'reviews.decide.share' | transloco: params }}
         </p>
       }
       @if (problem(); as shown) {
@@ -295,6 +300,24 @@ export class DecisionDialogComponent {
       ? { epsilon: percent(bound.epsilon), confidence: percent(1 - bound.delta) }
       : null;
   });
+  /** The wording of the bound line: the joint share, or the share among matching awards (story 9.7.21). */
+  readonly boundKey = computed(() =>
+    this.bound()?.guarantee === 'CONDITIONAL'
+      ? 'reviews.decide.boundConditional'
+      : 'reviews.decide.bound',
+  );
+  /** The share of wrong matching calibration documents and its upper bound, shown under the bound line. */
+  readonly shareParams = computed(() => {
+    const matching = this.boundParams() ? this.bound()?.matching : null;
+    return matching
+      ? {
+          share: percent(matching.share),
+          upper: percentUp(matching.upper),
+          confidence: percent(matching.confidence),
+          units: matching.units,
+        }
+      : null;
+  });
   readonly template = new FormControl<number | null>(null);
   readonly templates = toSignal(
     inject(ReviewsService)
@@ -413,4 +436,9 @@ function explain(error: unknown, self: string | null): DecisionProblem {
 /** A share as a percentage with at most one decimal. */
 function percent(share: number): string {
   return String(Math.round(share * 1000) / 10);
+}
+
+/** A bound in percent with one decimal, rounded up so that it never understates the bound. */
+function percentUp(bound: number): string {
+  return String(Math.ceil(Math.round(bound * 10000) / 10) / 10);
 }

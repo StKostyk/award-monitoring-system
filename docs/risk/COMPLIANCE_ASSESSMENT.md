@@ -32,7 +32,7 @@ This compliance risk assessment evaluates the Award Monitoring & Tracking System
 |------------------|-------------------|----------------|------------------------------|
 | **Personal Data Processing** | High - Employee profiles, awards, documents | **High** | Medium |
 | **Data Subject Rights** | High - All Ukrainian employees | **High** | High |
-| **Lawful Basis** | Medium - Legitimate interest for transparency | **Medium** | Medium |
+| **Lawful Basis** | Medium - Public task (Art. 6(1)(e)) of a higher education institution | **Medium** | Medium |
 | **Cross-Border Data Transfer** | Low - Ukraine to EU potential | **Low** | Low |
 | **Data Protection by Design** | High - Architecture requirement | **High** | Medium |
 
@@ -40,12 +40,12 @@ This compliance risk assessment evaluates the Award Monitoring & Tracking System
 
 | **Data Category** | **GDPR Classification** | **Processing Purpose** | **Lawful Basis** | **Retention Period** |
 |------------------|------------------------|----------------------|------------------|---------------------|
-| **Employee Names** | Personal Data | Award recognition display | Legitimate Interest | 7 years post-employment |
-| **Organizational Affiliation** | Personal Data | Award categorization | Legitimate Interest | 7 years post-employment |
-| **Award Details** | Personal Data | Achievement documentation | Legitimate Interest | Permanent (public record) |
-| **Scanned Documents** | Personal Data + Special Categories | Award verification | Explicit Consent | User-defined (1-10 years) |
+| **Employee Names** | Personal Data | Award recognition display | Public Task | 7 years post-employment |
+| **Organizational Affiliation** | Personal Data | Award categorization | Public Task | 7 years post-employment |
+| **Award Details** | Personal Data | Achievement documentation | Public Task | Permanent (public record) |
+| **Scanned Documents** | Personal Data + Special Categories | Award verification | Public Task | User-defined (1-10 years) |
 | **Contact Information** | Personal Data | System notifications | Consent | User-controlled |
-| **System Activity Logs** | Personal Data | Audit requirements | Legitimate Interest | 3 years |
+| **System Activity Logs** | Personal Data | Audit requirements | Public Task | 3 years |
 
 ### **1.3 Data Subject Rights Implementation**
 

@@ -107,6 +107,10 @@ differs is recomputed once and logged with the count.
   evaluates and refits it in Java, `DuplicateModelJob` stores each weekly fit in `duplicate_model_fits` (EM on the
   database's candidate pairs once there are 2000, the shipped parameters before), and `DuplicateFinder` keeps the
   pairs whose probability reaches 0.5. No Python runs in production.
+- Addendum 9.7.19: both EM fits (the study and the weekly job) run from the heuristic start and 20 seeded random
+  starts and keep the run with the highest log-likelihood whose D class passes the check of the job; the study reports
+  how far the passing starts differ (`MODEL_REPORT.md`). Each uses its own random generator, so their random starts
+  differ; the stored log-likelihood is that of the returned parameters.
 - Addendum 3.4.10: the kind word classifier follows the same split, but is evaluated in the OCR engine, which has the
   image. `ml/kind_pages.py` renders synthetic certificate pages (pinned OFL fonts, `ml/kind-fonts.txt`); the ocr
   test `KindFeatureDump` applies the engine's own band finder and features to them and to the real pages, so Python
@@ -118,6 +122,33 @@ differs is recomputed once and logged with the count.
   method, feature layout or parameter length; the engine then answers without kinds and reports `kindModel: off`.
   The backend takes the kind as the title only when the text has no kind line (`FieldExtractor`, rule `IMAGE`, the
   calibrated probability as its confidence); the field model gains the `IMAGE` category of the rule one-hot.
+- Addendum 9.7.20: the review queue in check order no longer assumes that a lower lowest field probability S means
+  a likelier wrong document. Each threshold run fits the share of wrong documents as a non-increasing step function
+  of S by pool-adjacent-violators over the same calibration bins (`IsotonicErrorUtils`, the weighted least-squares
+  and maximum-likelihood fit under that order; neighbouring bins whose shares rise or stay equal are pooled) and
+  stores the steps in `ocr_risk_thresholds.error_steps`. `CHECK` awards are ranked by the step S falls in, highest
+  estimated error first, and awards of one step by deadline. For estimated errors p and any k, reviewing the k
+  awards with the largest p first maximises the expected number of wrong documents among the first k reviewed
+  (rearrangement inequality), so this order is optimal for every queue length without a monotonicity assumption:
+  the data decide where S does not separate documents (on the shipped counts, S below 0.18 is one step with every
+  document wrong). Without a stored run the steps come from the shipped counts; with the model off the queue orders
+  by S, which is then the reading confidence.
+- Addendum 9.7.21: once the reviewer marks of the window reach `app.ocr.risk.conditional-min-units` documents
+  (3000), the job bounds the conditional risk, the share of wrong documents among those at or above the threshold,
+  instead of the joint one. Every value 0.99 ... 0.50 is tested by a binomial test on the documents at or above it at
+  level δ/50 (Bonferroni), and the most lenient rejected value is chosen: the family-wise error of the 50 tests stays
+  within δ, so the bound holds for any value among the rejected ones, and a failing strict value does not end the
+  walk. The switch depends on the number of marked documents only, never on their errors, so the guarantee a run
+  states holds at level δ whichever procedure ran. Each run stores its `guarantee` (`JOINT` or `CONDITIONAL`, V067);
+  the threshold and bound endpoints return it, the batch approval dialog states the conditional bound in its own
+  words, and a change of guarantee alone is audited like a change of threshold.
+- Addendum 9.7.22: every retraining (`ml/study.py`) compares the chosen model with the (field, rule) lookup on the
+  main scheme by the paired cluster bootstrap of the Brier difference. The lookup is shipped only when the whole
+  95 % interval lies above 0 (the lookup better) and the real set holds more than 15 persons; with fewer clusters
+  the interval is optimistic. A shipped lookup is a file of family `lookup`: the training wrong share and row count
+  per (field, rule) cell, the overall share for an unseen cell, no calibration map (`FieldLookup`; the logistic
+  family is `FieldLogistic`). On the shipped data the lookup is better (+0.0096 [+0.0067, +0.0107]) but on 8
+  persons, so M1 stays shipped; the result is in `results.json` and the model report.
 
 ## Compliance & Quality
 
@@ -145,3 +176,7 @@ differs is recomputed once and logged with the count.
 | 2026-12-04 | Stefan Kostyk | Addendum: shipped calibration counts and the threshold in force | Story 3.4.5 (SCRUM-217) |
 | 2026-12-04 | Stefan Kostyk | Addendum: duplicate model fitted in Python, evaluated and refitted in Java | Story 3.4.6 (SCRUM-222) |
 | 2026-12-04 | Stefan Kostyk | Addendum: kind word classifier fitted in Python, evaluated in the OCR engine | Story 3.4.10 (SCRUM-229) |
+| 2026-12-08 | Stefan Kostyk | Addendum: multi-start EM for the duplicate model | Story 9.7.19 (SCRUM-245) |
+| 2026-12-08 | Stefan Kostyk | Addendum: review queue ordered by a monotone estimate of document error | Story 9.7.20 (SCRUM-246) |
+| 2026-12-08 | Stefan Kostyk | Addendum: conditional guarantee once reviewer marks suffice | Story 9.7.21 (SCRUM-247) |
+| 2026-12-08 | Stefan Kostyk | Addendum: comparison with the (field, rule) lookup at every retraining | Story 9.7.22 (SCRUM-248) |

@@ -108,7 +108,8 @@ the readings are, so a no-go in 3.3.1 does not stop the feature.
 - **AC-3.4** (Queue) Given `GET /reviews`, then every item carries `documentCheck` and `documentConfidence`;
   `check=MATCHES|CHECK|PENDING|NONE` filters (`NONE` = null); `order=check` sorts `CHECK` first by
   `documentConfidence` ascending, then `PENDING`, null, `MATCHES`, each by deadline; without `order` the order stays
-  the deadline. An unknown value answers 400 `invalid-parameter`.
+  the deadline. (9.7.20: with the field model on, `CHECK` is ranked by the monotone estimate of document error,
+  ADR-026 addendum 9.7.20, and awards of one estimate step by deadline.) An unknown value answers 400 `invalid-parameter`.
 - **AC-3.5** (Queue UI) Given the queue at `/reviews`, then each row shows a chip «Збігається з документом»,
   «Перевірте поля», «Документ читається» (pending) or nothing; a filter «Перевірка документа» with the four values and
   an order switch «Спершу ті, що треба перевірити» next to «спершу найдавніші»; both kept in the URL.
@@ -339,6 +340,10 @@ Chrome at `http://localhost`. For step 9 `APP_OCR_CALIBRATION_CRON` set to a min
 ### Detours
 
 - D1 Open `/reviews?check=CHECK&order=check` directly after sign-in. Expected: filter and order applied.
+- D4 (9.7.20) psql `select error_steps from ocr_risk_thresholds order by computed_at desc limit 1` (no row: the
+  steps of the shipped counts, the first from 0 to 0.18). Set two `CHECK` awards to confidences inside one step and a
+  third to a higher step, the later deadline on the lowest confidence, and open `/reviews?check=CHECK&order=check`.
+  Expected: the two of one step by deadline, the higher step last.
 - D2 Submit an award while the engine is stopped. Expected: `PENDING` chip; after the engine starts and the reading
   finishes, the chip changes on reload without resubmission.
 - D3 Restart the backend between marking a field and approving. Expected: the mark kept; the approval adds rows

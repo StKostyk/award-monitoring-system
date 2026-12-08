@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ua.edu.chnu.awards.authz.AccessScope;
+import ua.edu.chnu.awards.award.AwardDocuments;
 import ua.edu.chnu.awards.award.dto.ReviewItem;
 import ua.edu.chnu.awards.award.dto.ReviewQuery;
 import ua.edu.chnu.awards.award.entity.AwardRequest;
@@ -37,6 +38,7 @@ public class ReviewQueue {
     private final AwardRequestRepository requests;
     private final ReviewSpecifications specifications;
     private final ReviewerRule rule;
+    private final AwardDocuments documents;
     private final ReviewItemMapper mapper;
     private final AccessScope access;
     private final OrganizationTree tree;
@@ -78,7 +80,8 @@ public class ReviewQueue {
                 tree.subtree(grant.organizationId()), grant.delegatorId()))
             .toList();
         return specifications.queue(access.callerId(), reaches, query,
-            query.organizationId() == null ? null : tree.subtree(query.organizationId()), clock.instant());
+            query.organizationId() == null ? null : tree.subtree(query.organizationId()), clock.instant(),
+            query.order() == ReviewQuery.Order.CHECK ? documents.errorSteps() : List.of());
     }
 
     private static ApiProblemException invalid(String parameter, String detail) {

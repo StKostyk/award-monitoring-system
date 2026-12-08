@@ -104,6 +104,10 @@ Tracker: [EPIC-03-DOCUMENT-PROCESSING-STATUS.md](../epics/EPIC-03-DOCUMENT-PROCE
 | 3.4.14 | Judge read fields by the calibrated probability against the threshold in force | 2 | ✅ Done | SCRUM-233 | [#648](https://github.com/StKostyk/award-monitoring-system/issues/648) |
 | 3.4.15 | Field flag honours 409 request-claimed in the document check panel | 1 | ✅ Done | SCRUM-234 | [#650](https://github.com/StKostyk/award-monitoring-system/issues/650) |
 | 3.4.16 | Kind class dyplom suggests the Ukrainian title «Диплом», not the Latin «Dyplom» | 1 | ✅ Done | SCRUM-235 | [#652](https://github.com/StKostyk/award-monitoring-system/issues/652) |
+| 3.4.17 | Learn-then-test returns no threshold when 0.99 already fails | 2 | ✅ Done | SCRUM-238 | [#660](https://github.com/StKostyk/award-monitoring-system/issues/660) |
+| 3.4.18 | Calibrate the bulk-approval threshold on a random audit sample | 5 | ✅ Done | SCRUM-240 | [#664](https://github.com/StKostyk/award-monitoring-system/issues/664) |
+| 3.4.19 | Refit the duplicate model only from 10 000 candidate pairs | 1 | ✅ Done | SCRUM-241 | [#666](https://github.com/StKostyk/award-monitoring-system/issues/666) |
+| 3.4.20 | Show an exact 90 % upper bound next to the share-wrong estimate | 2 | ✅ Done | SCRUM-242 | [#668](https://github.com/StKostyk/award-monitoring-system/issues/668) |
 
 ### Epic 4 — Approval Workflow Engine (Jira epic SCRUM-47)
 Tracker: [EPIC-04-APPROVAL-WORKFLOW-STATUS.md](../epics/EPIC-04-APPROVAL-WORKFLOW-STATUS.md). Kickoff 2026-10-06; the organisational award model comes first, the achievement pages last. Story 2.4.1 from Epic 2 belongs here. Feature 4.1 PRD approved 2026-10-06: [feature-4.1-workflow-engine-core.md](../features/epic-04/feature-4.1-workflow-engine-core.md). Feature 4.2 PRD approved 2026-10-08: [feature-4.2-review-period-escalation.md](../features/epic-04/feature-4.2-review-period-escalation.md).
@@ -165,6 +169,7 @@ Tracker: [EPIC-06-COMPLIANCE-AUDIT-STATUS.md](../epics/EPIC-06-COMPLIANCE-AUDIT-
 | 6.1.5 | Erasure across modules with anonymised awards | 8 | ✅ Done | SCRUM-90 | [#256](https://github.com/StKostyk/award-monitoring-system/issues/256) |
 | 6.1.6 | Mails without a reverse DNS lookup per message | 2 | ✅ Done | SCRUM-93 | [#266](https://github.com/StKostyk/award-monitoring-system/issues/266) |
 | 6.1.7 | Shared erasure guard, postponement enum and consent append helper | 2 | ✅ Done | SCRUM-94 | [#268](https://github.com/StKostyk/award-monitoring-system/issues/268) |
+| 6.1.8 | Base the award record on public task in the privacy notice, mails and documents | 3 | 👀 In review (13) | SCRUM-249 | [#683](https://github.com/StKostyk/award-monitoring-system/issues/683) |
 | 6.2.1 | Nightly retention job with configurable policies | 5 | ✅ Done | SCRUM-91 | [#257](https://github.com/StKostyk/award-monitoring-system/issues/257) |
 | 6.2.2 | Compliance page for retention runs, erasures and legal holds | 5 | ✅ Done | SCRUM-92 | [#258](https://github.com/StKostyk/award-monitoring-system/issues/258) |
 | 6.2.3 | Retention of accounts, consent records and audit partitions | 5 | ✅ Done | SCRUM-95 | [#272](https://github.com/StKostyk/award-monitoring-system/issues/272) |
@@ -188,6 +193,7 @@ Tracker: [EPIC-05-ANALYTICS-REPORTING-STATUS.md](../epics/EPIC-05-ANALYTICS-REPO
 | 5.3.3 | Presentation-ready board report | 3 | ✅ Done | SCRUM-106 | [#293](https://github.com/StKostyk/award-monitoring-system/issues/293) |
 | 5.3.4 | Analytics pages show translation keys after the language switch | 2 | ✅ Done | SCRUM-112 | [#319](https://github.com/StKostyk/award-monitoring-system/issues/319) |
 | 5.3.4 | Statistical highlights and forecast interval | 8 | ✅ Done | SCRUM-227 | [#630](https://github.com/StKostyk/award-monitoring-system/issues/630) |
+| 5.3.5 | Growth and decline highlights robust to overdispersion | 3 | ✅ Done | SCRUM-239 | [#661](https://github.com/StKostyk/award-monitoring-system/issues/661) |
 | 5.4.1 | Full-text award search on PostgreSQL | 5 | ✅ Done | SCRUM-107 | [#294](https://github.com/StKostyk/award-monitoring-system/issues/294) |
 | 5.4.2 | Search words and names in every typed form | 3 | ✅ Done | SCRUM-113 | [#325](https://github.com/StKostyk/award-monitoring-system/issues/325) |
 
@@ -285,7 +291,13 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.13 | Users search matches names typed in decomposed Unicode | 1 | ✅ Done | SCRUM-193 | [#526](https://github.com/StKostyk/award-monitoring-system/issues/526) |
 | 9.7.14 | Onboarding tour tailored per role | 3 | ✅ Done | SCRUM-202 | [#558](https://github.com/StKostyk/award-monitoring-system/issues/558) |
 | 9.7.15 | Stabilise flaky tests: review-queue ac6_6, privacy-centre ac2_3, accessibility ac3_2, DocumentStorageDownFT f4 | 3 | ✅ Done | SCRUM-236 | [#655](https://github.com/StKostyk/award-monitoring-system/issues/655) |
-| 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | 👀 In review | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
+| 9.7.16 | Board report shows the empirical-Bayes rate per 100 members | 2 | ✅ Done | SCRUM-237 | [#657](https://github.com/StKostyk/award-monitoring-system/issues/657) |
+| 9.7.17 | Measure frontend test coverage in CI | 2 | ✅ Done | SCRUM-243 | [#670](https://github.com/StKostyk/award-monitoring-system/issues/670) |
+| 9.7.18 | Paired bootstrap of the Brier difference between M1 and the baselines | 2 | ✅ Done | SCRUM-244 | [#672](https://github.com/StKostyk/award-monitoring-system/issues/672) |
+| 9.7.19 | Multi-start EM for the duplicate model with a D-class check | 3 | ✅ Done | SCRUM-245 | [#674](https://github.com/StKostyk/award-monitoring-system/issues/674) |
+| 9.7.20 | Order the review queue by a monotone PAV estimate of document error | 3 | ✅ Done | SCRUM-246 | [#676](https://github.com/StKostyk/award-monitoring-system/issues/676) |
+| 9.7.21 | Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 3 | ✅ Done | SCRUM-247 | [#678](https://github.com/StKostyk/award-monitoring-system/issues/678) |
+| 9.7.22 | Compare the chosen field model with the (field, rule) lookup at every retraining | 3 | ✅ Done | SCRUM-248 | [#680](https://github.com/StKostyk/award-monitoring-system/issues/680) |
 
 ### Later epics
 | ID | Story | Points | Epic |

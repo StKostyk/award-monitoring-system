@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import ua.edu.chnu.awards.award.dto.SharedDocument;
 import ua.edu.chnu.awards.award.entity.Award;
+import ua.edu.chnu.awards.document.dto.ErrorStep;
 import ua.edu.chnu.awards.document.entity.Document;
 import ua.edu.chnu.awards.document.entity.DocumentType;
 import ua.edu.chnu.awards.document.repository.DocumentCount;
@@ -29,8 +31,17 @@ class DocumentsOfAwardsTest {
     private final CorrectionRecorder corrections = mock(CorrectionRecorder.class);
     private final DocumentCheck check = mock(DocumentCheck.class);
     private final DocumentVerification verification = mock(DocumentVerification.class);
+    private final RiskThresholds thresholds = mock(RiskThresholds.class);
     private final DocumentsOfAwards awardDocuments = new DocumentsOfAwards(documents, service, sharing, corrections,
-        check, verification);
+        check, verification, thresholds);
+
+    @Test
+    void ac2_the_queue_gets_where_the_error_steps_start() {
+        when(thresholds.errorSteps()).thenReturn(List.of(new ErrorStep(BigDecimal.ZERO, 4, 3),
+            new ErrorStep(new BigDecimal("0.80"), 9, 0)));
+
+        assertThat(awardDocuments.errorSteps()).containsExactly(BigDecimal.ZERO, new BigDecimal("0.80"));
+    }
 
     @Test
     void ac2_5_countsComeFromTheStoredDocuments() {
@@ -69,7 +80,7 @@ class DocumentsOfAwardsTest {
         awardDocuments.checkDocuments(award);
         verify(check).refresh(award);
 
-        awardDocuments.verify(AWARD_ID, 7L);
-        verify(verification).verify(AWARD_ID, 7L);
+        awardDocuments.verify(AWARD_ID, 7L, false);
+        verify(verification).verify(AWARD_ID, 7L, false);
     }
 }

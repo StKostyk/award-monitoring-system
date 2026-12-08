@@ -2,7 +2,9 @@ package ua.edu.chnu.awards.award.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import ua.edu.chnu.awards.award.AwardDocuments;
@@ -25,6 +27,9 @@ public class DecisionRules {
 
     /** Longest reviewer comment. */
     public static final int MAX_COMMENT = 2000;
+
+    /** Problem type of a batch decision on an award in the audit sample. */
+    public static final String AUDIT_SAMPLE = "audit-sample";
 
     private static final String COMMENT = "comment";
 
@@ -95,11 +100,26 @@ public class DecisionRules {
      * @param award    the award, locked by the caller, with the status of this decision
      * @param body     the decision
      * @param callerId the reviewer
+     * @param marked   true for a decision on this award alone, whose shown fields count as confirmed
      */
-    public void recordVerified(Award award, ReviewDecisionRequest body, long callerId) {
+    public void recordVerified(Award award, ReviewDecisionRequest body, long callerId, boolean marked) {
         if (body.isVerified() && body.decision() == Decision.APPROVE && award.getStatus() == AwardStatus.APPROVED) {
             award.setVerificationBadge(true);
-            documents.verify(award.getId(), callerId);
+            documents.verify(award.getId(), callerId, marked);
+        }
+    }
+
+    /**
+     * Refuses a batch decision on an award with a document in the random audit sample, which is reviewed one by one
+     * (story 3.4.18).
+     *
+     * @param awardId the award
+     * @throws ApiProblemException 422 {@code audit-sample}
+     */
+    public void checkBatchable(long awardId) {
+        if (!documents.auditedOf(List.of(awardId)).isEmpty()) {
+            throw new ApiProblemException(HttpStatus.UNPROCESSABLE_ENTITY, AUDIT_SAMPLE,
+                "The award is in the audit sample and is decided on its own", Map.of());
         }
     }
 

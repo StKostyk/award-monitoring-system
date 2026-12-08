@@ -3,6 +3,7 @@ import datetime
 import json
 
 import numpy as np
+import pytest
 
 import duplicates as d
 
@@ -74,7 +75,7 @@ def test_ac6_5_rule_needs_the_same_date():
 
 def test_ac6_5_study_writes_aggregates_only(tmp_path):
     args = type("Args", (), {"seed": 3, "rounds": 20, "private": None, "out": str(tmp_path), "publish": False,
-                             "trained_at": "2026-12-04"})()
+                             "trained_at": "2026-12-04", "starts": 4})()
 
     results = d.run(args)
 
@@ -84,3 +85,80 @@ def test_ac6_5_study_writes_aggregates_only(tmp_path):
     text = (tmp_path / "duplicates.md").read_text(encoding="utf-8")
     assert d.SECTION in text
     assert "Грамота" not in text
+    assert "starts" in text
+    assert results["shipped"]["starts"]["total"] == 5
+
+
+def synthetic_vectors(seed: int = 42) -> list[tuple[int, ...]]:
+    awards, _, _ = d.synthetic(seed)
+    return [d.levels(a, b) for a, b in d.candidates(awards)]
+
+
+def test_ac19_1_random_starts_are_reproducible_with_the_seed():
+    vectors = synthetic_vectors()
+
+    first = d.fit(vectors, starts=3, seed=7)
+    again = d.fit(vectors, starts=3, seed=7)
+
+    assert first["starts"] == again["starts"]
+    assert first["theta"] == again["theta"]
+    assert first["starts"]["total"] == 4
+
+
+def test_ac19_2_check_refuses_a_duplicate_class_without_close_titles_or_near_dates():
+    model = d.fit(synthetic_vectors(), starts=0)
+    assert d.plausible(model)
+
+    swapped = d.ordered({"weights": model["weights"][::-1],
+                         "theta": {f: rows[::-1] for f, rows in model["theta"].items()}})
+    large = {**model, "weights": [0.6, 0.3, 0.1]}
+    far = {**model, "theta": {**model["theta"], "date": [model["theta"]["date"][2]] + model["theta"]["date"][1:]}}
+
+    assert d.plausible(swapped)
+    assert not d.plausible(large)
+    assert not d.plausible(far)
+
+
+def test_ac19_3_best_passing_start_is_kept_and_agreement_reported():
+    model = d.fit(synthetic_vectors(), starts=6, seed=11)
+    starts = model["starts"]
+
+    assert d.plausible(model)
+    assert 1 <= starts["passing"] <= starts["total"] == 7
+    assert 1 <= starts["atBest"] <= starts["passing"]
+    assert 0 <= starts["chosen"] < starts["total"]
+    heuristic = d.fit(synthetic_vectors(), starts=0)
+    assert d.plausible(heuristic)
+    assert model["logLikelihood"] >= heuristic["logLikelihood"]
+    assert 0 < starts["agreement"] <= 1
+    assert starts["logLikelihoodSpread"] >= 0
+    assert 0 <= starts["probabilityGap"] <= 1
+
+
+def test_ac19_3_no_passing_start_keeps_the_heuristic_start(monkeypatch):
+    monkeypatch.setattr(d, "plausible", lambda model: False)
+
+    model = d.fit(synthetic_vectors(), starts=2, seed=1)
+
+    assert model["starts"]["passing"] == 0
+    assert model["starts"]["chosen"] == 0
+    assert "none passes" in d.dependence(model["starts"])
+
+
+def test_ac19_3_study_refuses_to_publish_without_a_passing_start(monkeypatch, tmp_path):
+    monkeypatch.setattr(d, "plausible", lambda model: False)
+    monkeypatch.setattr(d, "SHIPPED", tmp_path / "model.json")
+    args = type("Args", (), {"seed": 3, "rounds": 5, "private": None, "out": str(tmp_path), "publish": True,
+                             "trained_at": "2026-12-08", "starts": 1})()
+
+    with pytest.raises(RuntimeError):
+        d.run(args)
+    assert not (tmp_path / "model.json").exists()
+
+
+def test_ac19_3_agreement_is_floored_and_the_gap_raised():
+    text = d.dependence({"total": 3, "passing": 3, "atBest": 1, "chosen": 0, "agreement": 0.99996,
+                         "logLikelihoodSpread": 0.1, "probabilityGap": 0.00421})
+
+    assert "99.9 %" in text
+    assert "0.0043" in text
