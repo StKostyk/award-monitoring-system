@@ -91,13 +91,13 @@ This document defines the Privacy by Design (PbD) implementation strategy for th
 | **Data Field** | **Purpose** | **Legal Basis** | **Retention** | **Minimization Strategy** |
 |----------------|-------------|-----------------|---------------|--------------------------|
 | `email_address` | Authentication, notifications | Contract | Account lifetime + 30 days | Single purpose collection |
-| `first_name`, `last_name` | Award attribution | Legitimate interest | 7 years post-employment | Required for transparency |
+| `first_name`, `last_name` | Award attribution | Public task | 7 years post-employment | Required for transparency |
 | `phone_number` | Optional MFA | Consent | Until consent withdrawn | Not required, user choice |
 | `award_title` | Core functionality | Contract | Indefinite (public record) | Essential field |
-| `award_documents` | Verification | Consent | User-defined retention | User controls retention |
-| `documents.parsed_metadata` (as built, 3.2) | Suggest the fields of a certificate or diploma, compare them with the award for the reviewer | Same as the award (legitimate interest of the university, Art. 6(1)(f)); no separate consent, see §4.2 | Lifetime of the document | Certificates and diplomas only; at most 20 000 characters; read on the university's own server; left out of the audit trail; full text only in the owner's export |
-| `ocr_alias_votes` (3.2.5) | Learn issuer names from the owner's corrections | Legitimate interest | Until the owner's erasure | Awarding organisation only, never titles, dates or names |
-| `ocr_field_reviews` (3.3.4) | Labels for the field model and its threshold | Legitimate interest | Lifetime of the document; the reviewer is removed on the reviewer's erasure | Field key, confidence and flag only, no read or submitted value |
+| `award_documents` | Verification | Public task (with the award) | User-defined retention | User controls retention |
+| `documents.parsed_metadata` (as built, 3.2) | Suggest the fields of a certificate or diploma, compare them with the award for the reviewer | Same as the award (public task of the university, Art. 6(1)(e)); no separate consent, see §4.2 | Lifetime of the document | Certificates and diplomas only; at most 20 000 characters; read on the university's own server; left out of the audit trail; full text only in the owner's export |
+| `ocr_alias_votes` (3.2.5) | Learn issuer names from the owner's corrections | Public task | Until the owner's erasure | Awarding organisation only, never titles, dates or names |
+| `ocr_field_reviews` (3.3.4) | Labels for the field model and its threshold | Public task | Lifetime of the document; the reviewer is removed on the reviewer's erasure | Field key, confidence and flag only, no read or submitted value |
 
 ### 2.3 Technical Implementation
 
@@ -328,20 +328,20 @@ public class NotificationService {
 
 ### 4.2 Consent Types
 
-Processing of the data needed to run the system rests on legitimate interest (DATA_GOVERNANCE §2.1), so it is not asked as a consent: a consent that the system cannot be used without would not be freely given (Art. 7(4)). The person acknowledges the privacy notice instead, and the acknowledgement is recorded per notice version.
+Processing of the data needed to run the system rests on the public task of the university (Art. 6(1)(e); Art. 11 of the Law of Ukraine "On Personal Data Protection"; DATA_GOVERNANCE §2.1), so it is not asked as a consent: a consent that the system cannot be used without would not be freely given (Art. 7(4)). The person acknowledges the privacy notice instead, and the acknowledgement is recorded per notice version.
 
 | **Record** | **Purpose** | **Legal basis** | **Required** | **Granularity** | **Withdrawal Impact** |
 |------------|-------------|-----------------|--------------|-----------------|----------------------|
-| `DATA_PROCESSING` | Acknowledgement of a privacy notice version, at registration and after each new version | Legitimate interest (records that the notice was read) | Yes | Per notice version | Cannot be withdrawn; erasure (§5) ends the processing |
+| `DATA_PROCESSING` | Acknowledgement of a privacy notice version, at registration and after each new version | Public task (records that the notice was read) | Yes | Per notice version | Cannot be withdrawn; erasure (§5) ends the processing |
 | `ANALYTICS` | Naming the person in rankings and comparisons of unit reports (Epic 5) | Consent | No | Binary | Counted only in totals |
 | Award visibility (`awards.visibility`) | Showing an approved personal award beyond the person's unit (4.3.1) | Consent | No | Per award | Award back to `PRIVATE` at once |
 | Document shown to colleagues (`documents.shown_to_colleagues`) | A chosen document of a shared award opened by signed-in colleagues | Consent | No | Per document | Document hidden at once |
-| E-mail per notification type (`notification_preferences`) | E-mail and in-app chosen per notification type (1.3.2); security and privacy mails are always sent | Legitimate interest | No | Per notification type | No e-mail of that type |
-| Colour scheme and dashboard layouts (`dashboard_preferences`) | Colour scheme and, per dashboard, widget order and hidden widgets (5.1.2, 9.4.1); a display choice, not audited, exported and erased | Legitimate interest | No | Per dashboard and widget | System scheme, default layouts |
+| E-mail per notification type (`notification_preferences`) | E-mail and in-app chosen per notification type (1.3.2); security and privacy mails are always sent | Public task | No | Per notification type | No e-mail of that type |
+| Colour scheme and dashboard layouts (`dashboard_preferences`) | Colour scheme and, per dashboard, widget order and hidden widgets (5.1.2, 9.4.1); a display choice, not audited, exported and erased | Public task | No | Per dashboard and widget | System scheme, default layouts |
 
 The former consent types `PUBLIC_VISIBILITY`, `EMAIL_NOTIFICATIONS` and `SMS_NOTIFICATIONS` were removed (V040): the first two are chosen per award and per notification type, and there is no SMS channel. Metadata extraction from documents (`DOCUMENT_AI_PROCESSING`) is not built; it would need its own consent type before it is.
 
-Addendum 2026-12-05 (Features 3.2 to 3.4): reading of certificates was built without a consent type, on purpose. The owner uploads the certificate so that the award can be checked; reading it on the university's own server serves that same purpose and adds no recipient, no transfer and no decision: the owner confirms every suggestion and the reviewer decides, the document check only supports that decision. Consent would also not be freely given by an employee for a step of the university's own recognition process. The reading therefore follows the basis of the award record (legitimate interest), stays with its document, is erased with it and is exported to the owner; PRIVACY_IMPACT lists it as an innovative technology with its mitigations. A cloud reader (ADR-025, alternative 2) would change this assessment.
+Addendum 2026-12-05 (Features 3.2 to 3.4): reading of certificates was built without a consent type, on purpose. The owner uploads the certificate so that the award can be checked; reading it on the university's own server serves that same purpose and adds no recipient, no transfer and no decision: the owner confirms every suggestion and the reviewer decides, the document check only supports that decision. Consent would also not be freely given by an employee for a step of the university's own recognition process. The reading therefore follows the basis of the award record (public task, Art. 6(1)(e)), stays with its document, is erased with it and is exported to the owner; PRIVACY_IMPACT lists it as an innovative technology with its mitigations. A cloud reader (ADR-025, alternative 2) would change this assessment.
 
 Showing documents to colleagues (4.3.8) follows the award's visibility choice (4.3.1): every document starts hidden, including those uploaded before the choice existed, and only the owner of an approved personal award shared at `UNIVERSITY` or `PUBLIC` can show one. Colleagues see the shown documents on the read-only achievement view and download them while signed in; the public page and anonymous visitors never receive a document. Returning the award to `PRIVATE` clears every choice, so sharing it again does not reopen documents silently. Each effective change is a `DOCUMENT_SHARING_CHANGED` audit row (the record of consent), each colleague download a `DOCUMENT_DOWNLOAD` row marked `via: colleague`, and the export lists the choice per document.
 

@@ -18,7 +18,7 @@ This Privacy Impact Assessment (DPIA) evaluates the privacy risks associated wit
 **Key Findings**:
 - **Processing Necessity**: Justified for institutional transparency and academic recognition
 - **Risk Level**: Medium - manageable with proper implementation
-- **Legal Basis**: Combination of legitimate interest and explicit consent
+- **Legal Basis**: Public task of the university (Art. 6(1)(e); Art. 11 of the Law of Ukraine "On Personal Data Protection"), with consent only for naming a person in analytics (Art. 6(1)(a))
 - **Safeguards Required**: Enhanced consent management, data minimization, user controls
 
 ---
@@ -42,14 +42,14 @@ This Privacy Impact Assessment (DPIA) evaluates the privacy risks associated wit
 processing_activities:
   award_registration:
     purpose: "Record and validate employee achievements"
-    legal_basis: "Legitimate interest (institutional transparency)"
+    legal_basis: "Public task (Art. 6(1)(e): recognition and accounting of staff achievements)"
     data_categories: ["names", "positions", "departments", "award_details"]
     retention: "7 years post-employment"
     access: "Public display"
     
   document_processing:
     purpose: "Verify award authenticity through document analysis"
-    legal_basis: "Explicit consent"
+    legal_basis: "Public task, the basis of the award record (Appendix B)"
     data_categories: ["scanned_certificates", "supporting_documents"]
     retention: "User-defined (1-10 years)"
     access: "Restricted to verification"
@@ -63,7 +63,7 @@ processing_activities:
     
   analytics_processing:
     purpose: "System improvement and institutional insights"
-    legal_basis: "Legitimate interest"
+    legal_basis: "Public task (aggregated statistics; naming a person needs consent)"
     data_categories: ["usage_patterns", "aggregated_statistics"]
     retention: "3 years"
     access: "Anonymized reporting"
@@ -429,7 +429,7 @@ export class PrivacyControlsComponent {
       type: 'analytics',
       displayName: 'Usage Analytics',
       description: 'Help improve the system through anonymized usage analytics',
-      legalBasis: 'Legitimate Interest',
+      legalBasis: 'Public Task',
       granted: true
     }
   ];

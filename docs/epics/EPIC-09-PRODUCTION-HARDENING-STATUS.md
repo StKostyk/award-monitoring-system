@@ -127,7 +127,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6p | 9.7.19 Multi-start EM for the duplicate model with a D-class check | 9.7 | 3 | SCRUM-245 | #674 | no | Done |
 | 6q | 9.7.20 Order the review queue by a monotone PAV estimate of document error | 9.7 | 3 | SCRUM-246 | #676 | no | Done |
 | 6r | 9.7.21 Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 9.7 | 3 | SCRUM-247 | #678 | no | Done |
-| 6s | 9.7.22 Compare the chosen field model with the (field, rule) lookup at every retraining | 9.7 | 3 | SCRUM-248 | #680 | no | In review |
+| 6s | 9.7.22 Compare the chosen field model with the (field, rule) lookup at every retraining | 9.7 | 3 | SCRUM-248 | #680 | no | Done |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.

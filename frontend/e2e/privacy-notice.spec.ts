@@ -17,13 +17,15 @@ test.describe('privacy notice', () => {
     await expect(page.getByTestId('notice-text')).toContainText('Хто відповідає за обробку');
     await expect(page.getByTestId('notice-text')).toContainText('gdpr@chnu.edu.ua');
     await expect(page.getByTestId('notice-text')).toContainText('Файли cookie та сховище браузера');
+    await expect(page.getByTestId('notice-text')).toContainText('ст. 6(1)(e)');
     await expect(page.getByTestId('notice-acknowledge')).toHaveCount(0);
     expect(await seriousViolations(page)).toEqual([]);
 
     await page.getByTestId('notice-version').click();
-    await expect(page.getByRole('option')).toHaveCount(2);
-    await expect(page.getByRole('option').nth(0)).toContainText('1.1 · 26.11.2026');
-    await expect(page.getByRole('option').nth(1)).toContainText('1.0 · 15.10.2026');
+    await expect(page.getByRole('option')).toHaveCount(3);
+    await expect(page.getByRole('option').nth(0)).toContainText('1.2 · 08.12.2026');
+    await expect(page.getByRole('option').nth(1)).toContainText('1.1 · 26.11.2026');
+    await expect(page.getByRole('option').nth(2)).toContainText('1.0 · 15.10.2026');
     await page.keyboard.press('Escape');
 
     await toggleLanguage(page);
@@ -47,7 +49,7 @@ test.describe('privacy notice', () => {
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/\/privacy-notice\?acknowledge=true&returnUrl=%2Fnotifications/);
-    await expect(page.getByTestId('notice-acknowledge-hint')).toContainText('1.1');
+    await expect(page.getByTestId('notice-acknowledge-hint')).toContainText('1.2');
     await expect(page.getByTestId('notice-text')).toContainText('Хто відповідає за обробку');
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByTestId('notice-acknowledge').click();

@@ -169,6 +169,7 @@ Tracker: [EPIC-06-COMPLIANCE-AUDIT-STATUS.md](../epics/EPIC-06-COMPLIANCE-AUDIT-
 | 6.1.5 | Erasure across modules with anonymised awards | 8 | ✅ Done | SCRUM-90 | [#256](https://github.com/StKostyk/award-monitoring-system/issues/256) |
 | 6.1.6 | Mails without a reverse DNS lookup per message | 2 | ✅ Done | SCRUM-93 | [#266](https://github.com/StKostyk/award-monitoring-system/issues/266) |
 | 6.1.7 | Shared erasure guard, postponement enum and consent append helper | 2 | ✅ Done | SCRUM-94 | [#268](https://github.com/StKostyk/award-monitoring-system/issues/268) |
+| 6.1.8 | Base the award record on public task in the privacy notice, mails and documents | 3 | 👀 In review (13) | SCRUM-249 | [#683](https://github.com/StKostyk/award-monitoring-system/issues/683) |
 | 6.2.1 | Nightly retention job with configurable policies | 5 | ✅ Done | SCRUM-91 | [#257](https://github.com/StKostyk/award-monitoring-system/issues/257) |
 | 6.2.2 | Compliance page for retention runs, erasures and legal holds | 5 | ✅ Done | SCRUM-92 | [#258](https://github.com/StKostyk/award-monitoring-system/issues/258) |
 | 6.2.3 | Retention of accounts, consent records and audit partitions | 5 | ✅ Done | SCRUM-95 | [#272](https://github.com/StKostyk/award-monitoring-system/issues/272) |
@@ -296,7 +297,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.19 | Multi-start EM for the duplicate model with a D-class check | 3 | ✅ Done | SCRUM-245 | [#674](https://github.com/StKostyk/award-monitoring-system/issues/674) |
 | 9.7.20 | Order the review queue by a monotone PAV estimate of document error | 3 | ✅ Done | SCRUM-246 | [#676](https://github.com/StKostyk/award-monitoring-system/issues/676) |
 | 9.7.21 | Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 3 | ✅ Done | SCRUM-247 | [#678](https://github.com/StKostyk/award-monitoring-system/issues/678) |
-| 9.7.22 | Compare the chosen field model with the (field, rule) lookup at every retraining | 3 | 👀 In review (13) | SCRUM-248 | [#680](https://github.com/StKostyk/award-monitoring-system/issues/680) |
+| 9.7.22 | Compare the chosen field model with the (field, rule) lookup at every retraining | 3 | ✅ Done | SCRUM-248 | [#680](https://github.com/StKostyk/award-monitoring-system/issues/680) |
 
 ### Later epics
 | ID | Story | Points | Epic |
