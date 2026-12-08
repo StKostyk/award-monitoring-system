@@ -71,8 +71,9 @@ class RiskThresholdsTest {
         assertThat(current.computedAt()).isNull();
         assertThat(current.curve()).isNotEmpty();
         assertThat(thresholds.inForce().value()).isEqualByComparingTo("0.96");
+        assertThat(current.guarantee()).isEqualTo(OcrRiskThreshold.JOINT);
         assertThat(thresholds.bound()).isEqualTo(new OcrRiskBound(true, new BigDecimal("0.02"),
-            new BigDecimal("0.10"), current.matching()));
+            new BigDecimal("0.10"), OcrRiskThreshold.JOINT, current.matching()));
         assertThat(current.matching().upper()).isGreaterThanOrEqualTo(current.matching().share());
     }
 
@@ -119,6 +120,47 @@ class RiskThresholdsTest {
         assertThat(none.found()).isFalse();
         assertThat(none.threshold()).isEqualByComparingTo(BigDecimal.ONE);
         assertThat(none.errors()).isZero();
+    }
+
+    @Test
+    void ac1_marks_of_the_configured_size_switch_to_the_conditional_guarantee() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+        List<LearnThenTestUtils.UnitBin> bins = List.of(
+            new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"), OcrPropertiesHelper.CONDITIONAL_MIN_UNITS, 10));
+
+        OcrRiskThreshold computed = thresholds.compute(bins, OcrRiskThreshold.MARKS, null);
+
+        assertThat(computed.guarantee()).isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(computed.threshold()).isEqualByComparingTo("0.50");
+        assertThat(computed.curve()).hasSize(LearnThenTestUtils.GRID);
+    }
+
+    @Test
+    void ac2_fewer_marks_and_the_shipped_counts_keep_the_joint_guarantee() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+        List<LearnThenTestUtils.UnitBin> bins = List.of(new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"),
+            OcrPropertiesHelper.CONDITIONAL_MIN_UNITS - 1, 10));
+
+        assertThat(thresholds.compute(bins, OcrRiskThreshold.MARKS, null).guarantee())
+            .isEqualTo(OcrRiskThreshold.JOINT);
+        assertThat(thresholds.compute(List.of(new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"),
+            OcrPropertiesHelper.CONDITIONAL_MIN_UNITS, 10)), OcrRiskThreshold.SHIPPED, null).guarantee())
+            .isEqualTo(OcrRiskThreshold.JOINT);
+    }
+
+    @Test
+    void ac3_the_switch_ignores_the_errors_of_the_marks() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+        List<LearnThenTestUtils.UnitBin> allWrong = List.of(new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"),
+            OcrPropertiesHelper.CONDITIONAL_MIN_UNITS, OcrPropertiesHelper.CONDITIONAL_MIN_UNITS));
+
+        OcrRiskThreshold computed = thresholds.compute(allWrong, OcrRiskThreshold.MARKS, null);
+
+        assertThat(computed.guarantee()).isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(computed.found()).isFalse();
     }
 
     @Test

@@ -50,6 +50,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
     private static final long FINAL_AT_SECRETARY_CATEGORY = 21L;
     private static final int CLEAN_UNITS = 150;
     private static final int WRONG_UNITS = 2;
+    private static final int CONDITIONAL_UNITS = 3000;
     private static final String THRESHOLDS = "/api/v1/ocr/thresholds";
     private static final String COMPUTED =
         "select count(*) from audit_logs where action_type = 'OCR_THRESHOLD_COMPUTED'";
@@ -113,6 +114,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
             .body("epsilon", equalTo(0.02f))
             .body("delta", equalTo(0.1f))
             .body("source", equalTo(OcrRiskThreshold.SHIPPED))
+            .body("guarantee", equalTo(OcrRiskThreshold.JOINT))
             .body("units", greaterThan(0))
             .body("computedAt", nullValue())
             .body("curve", hasSize(5))
@@ -124,6 +126,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then()
             .statusCode(HttpStatus.OK.value())
             .body("guaranteed", equalTo(true))
+            .body("guarantee", equalTo(OcrRiskThreshold.JOINT))
             .body("epsilon", equalTo(0.02f))
             .body("delta", equalTo(0.1f))
             .body("matching.units", greaterThan(0))
@@ -143,6 +146,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         OcrRiskThreshold first = job.run().orElseThrow();
 
         assertThat(first.source()).isEqualTo(OcrRiskThreshold.MARKS);
+        assertThat(first.guarantee()).isEqualTo(OcrRiskThreshold.JOINT);
         assertThat(first.threshold()).isEqualByComparingTo("0.98");
         assertThat(first.units()).isEqualTo(CLEAN_UNITS + WRONG_UNITS);
         assertThat(first.errors()).isZero();
@@ -166,6 +170,30 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(count(COMPUTED)).isEqualTo(audited + 1);
         assertThat(count("select count(*) from ocr_risk_thresholds")).isEqualTo(2);
         assertThat(check(open)).isNotEqualTo(Map.of("document_check", "MATCHES", "confidence", "0.0100"));
+    }
+
+    @Test
+    void ac1_ac4_marks_of_the_configured_size_store_and_serve_the_conditional_guarantee() {
+        long marked = submitted();
+        units(marked, CONDITIONAL_UNITS, "0.995", false);
+        units(marked, WRONG_UNITS, "0.97", true);
+
+        OcrRiskThreshold result = job.run().orElseThrow();
+
+        assertThat(result.guarantee()).isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(result.threshold()).isEqualByComparingTo("0.50");
+        assertThat(result.errors()).isEqualTo(WRONG_UNITS);
+        assertThat(jdbc.queryForObject("select guarantee from ocr_risk_thresholds", String.class))
+            .isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(jdbc.queryForObject("select new_values ->> 'guarantee' from audit_logs"
+            + " where action_type = 'OCR_THRESHOLD_COMPUTED' order by log_id desc limit 1", String.class))
+            .isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        as(tokenOf(ADMIN)).get(THRESHOLDS).then().statusCode(HttpStatus.OK.value())
+            .body("guarantee", equalTo(OcrRiskThreshold.CONDITIONAL))
+            .body("curve", hasSize(50));
+        as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.OK.value())
+            .body("guaranteed", equalTo(true))
+            .body("guarantee", equalTo(OcrRiskThreshold.CONDITIONAL));
     }
 
     @Test

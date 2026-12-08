@@ -171,7 +171,7 @@ interface DecisionProblem {
       }
       @if (boundParams(); as params) {
         <p class="decision__bound" data-testid="decision-bound">
-          {{ 'reviews.decide.bound' | transloco: params }}
+          {{ boundKey() | transloco: params }}
         </p>
       }
       @if (shareParams(); as params) {
@@ -300,6 +300,12 @@ export class DecisionDialogComponent {
       ? { epsilon: percent(bound.epsilon), confidence: percent(1 - bound.delta) }
       : null;
   });
+  /** The wording of the bound line: the joint share, or the share among matching awards (story 9.7.21). */
+  readonly boundKey = computed(() =>
+    this.bound()?.guarantee === 'CONDITIONAL'
+      ? 'reviews.decide.boundConditional'
+      : 'reviews.decide.bound',
+  );
   /** The share of wrong matching calibration documents and its upper bound, shown under the bound line. */
   readonly shareParams = computed(() => {
     const matching = this.boundParams() ? this.bound()?.matching : null;

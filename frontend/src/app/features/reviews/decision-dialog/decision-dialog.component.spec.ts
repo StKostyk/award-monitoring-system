@@ -29,6 +29,8 @@ const translations = {
         tooLong: 'Не більше 2000 символів',
         verified: 'Документи перевірено',
         bound: 'Помилкових не більше {{epsilon}} % з імовірністю {{confidence}} %',
+        boundConditional:
+          'Серед збіжних помилкових не більше {{epsilon}} % з імовірністю {{confidence}} %',
         share: 'З {{units}}: {{share}} %, не більше {{upper}} % з імовірністю {{confidence}} %',
         confirm: { APPROVE: 'Затвердити', RETURN: 'Повернути', REJECT: 'Відхилити' },
         to: { DEAN: 'декану', higher: 'на вищий рівень' },
@@ -79,7 +81,7 @@ describe('DecisionDialogComponent', () => {
   async function create(
     settings: Omit<DecisionDialogData, 'draft' | 'submit'>,
     templates: ReviewTemplate[] = [],
-    bound: RiskBound = { guaranteed: true, epsilon: 0.02, delta: 0.1 },
+    bound: RiskBound = { guaranteed: true, epsilon: 0.02, delta: 0.1, guarantee: 'JOINT' },
   ): Promise<HTMLElement> {
     const data: DecisionDialogData = { ...settings, draft: '42', submit };
     ref.close.mockReset();
@@ -285,6 +287,7 @@ describe('DecisionDialogComponent', () => {
         guaranteed: true,
         epsilon: 0.02,
         delta: 0.1,
+        guarantee: 'JOINT',
         matching: { units: 200, wrong: 2, share: 0.01, upper: 0.0264, confidence: 0.9 },
       },
     );
@@ -295,6 +298,25 @@ describe('DecisionDialogComponent', () => {
     find(element, 'decision-verified')?.querySelector('input')?.click();
     fixture.detectChanges();
     expect(find(element, 'decision-share')).toBeNull();
+  });
+
+  it('ac5_the_conditional_guarantee_states_the_bound_among_matching_awards', async () => {
+    const element = await create(
+      {
+        decision: 'APPROVE',
+        target: null,
+        documents: 4,
+        count: 4,
+        verifiedDefault: true,
+        riskBound: true,
+      },
+      [],
+      { guaranteed: true, epsilon: 0.02, delta: 0.1, guarantee: 'CONDITIONAL' },
+    );
+
+    expect(find(element, 'decision-bound')?.textContent?.trim()).toBe(
+      'Серед збіжних помилкових не більше 2 % з імовірністю 90 %',
+    );
   });
 
   it('ac3_no_share_line_without_matching_calibration_documents', async () => {
@@ -323,6 +345,7 @@ describe('DecisionDialogComponent', () => {
       guaranteed: false,
       epsilon: 0.02,
       delta: 0.1,
+      guarantee: 'JOINT',
     });
     expect(find(element, 'decision-bound')).toBeNull();
 

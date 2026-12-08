@@ -24,8 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * The nightly calibration of the document check threshold (AC-5.3, AC-5.4): reviewer marks of the window when there
- * are enough of them, the shipped counts otherwise; one stored row per run, one audit row when the threshold
- * changed, and a recheck of the pending awards.
+ * are enough of them, the shipped counts otherwise; one stored row per run, one audit row when the threshold or
+ * its guarantee changed (story 9.7.21), and a recheck of the pending awards.
  */
 @Slf4j
 @Component
@@ -80,11 +80,13 @@ public class RiskThresholdJob {
         OcrRiskThreshold next = thresholds.compute(bins, enough ? OcrRiskThreshold.MARKS : OcrRiskThreshold.SHIPPED,
             now);
         long id = store.insert(next, IsotonicErrorUtils.fit(bins));
-        boolean changed = previous.map(last -> last.threshold().compareTo(next.threshold()) != 0).orElse(true);
+        boolean changed = previous.map(last -> last.threshold().compareTo(next.threshold()) != 0
+            || !last.guarantee().equals(next.guarantee())).orElse(true);
         if (changed) {
             Map<String, Object> details = new LinkedHashMap<>();
             previous.ifPresent(last -> details.put("from", last.threshold()));
             details.put("to", next.threshold());
+            details.put("guarantee", next.guarantee());
             details.put("source", next.source());
             details.put("units", next.units());
             details.put("errors", next.errors());

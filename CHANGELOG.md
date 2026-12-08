@@ -127,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- Nightly document check threshold bounds the share of wrong awards among the matching ones once 3000 documents carry reviewer marks (Bonferroni over the tested values); the approval dialog states which bound holds (9.7.21).
 - Duplicate model fitted from the heuristic start and 20 random EM starts, keeping the best run that passes the D-class check; the model report states how much the start matters (9.7.19).
 - Review queue in check order ranks awards to check by a monotone (PAV) estimate of document error; awards of one step by deadline (9.7.20).
 - Frontend unit-test coverage reported in CI and enforced by thresholds (lines 95.6 %, build fails below 94 %)

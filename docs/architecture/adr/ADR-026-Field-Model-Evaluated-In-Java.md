@@ -133,6 +133,15 @@ differs is recomputed once and logged with the count.
   the data decide where S does not separate documents (on the shipped counts, S below 0.18 is one step with every
   document wrong). Without a stored run the steps come from the shipped counts; with the model off the queue orders
   by S, which is then the reading confidence.
+- Addendum 9.7.21: once the reviewer marks of the window reach `app.ocr.risk.conditional-min-units` documents
+  (3000), the job bounds the conditional risk, the share of wrong documents among those at or above the threshold,
+  instead of the joint one. Every value 0.99 ... 0.50 is tested by a binomial test on the documents at or above it at
+  level δ/50 (Bonferroni), and the most lenient rejected value is chosen: the family-wise error of the 50 tests stays
+  within δ, so the bound holds for any value among the rejected ones, and a failing strict value does not end the
+  walk. The switch depends on the number of marked documents only, never on their errors, so the guarantee a run
+  states holds at level δ whichever procedure ran. Each run stores its `guarantee` (`JOINT` or `CONDITIONAL`, V067);
+  the threshold and bound endpoints return it, the batch approval dialog states the conditional bound in its own
+  words, and a change of guarantee alone is audited like a change of threshold.
 - Addendum 9.7.22: every retraining (`ml/study.py`) compares the chosen model with the (field, rule) lookup on the
   main scheme by the paired cluster bootstrap of the Brier difference. The lookup is shipped only when the whole
   95 % interval lies above 0 (the lookup better) and the real set holds more than 15 persons; with fewer clusters
@@ -169,4 +178,5 @@ differs is recomputed once and logged with the count.
 | 2026-12-04 | Stefan Kostyk | Addendum: kind word classifier fitted in Python, evaluated in the OCR engine | Story 3.4.10 (SCRUM-229) |
 | 2026-12-08 | Stefan Kostyk | Addendum: multi-start EM for the duplicate model | Story 9.7.19 (SCRUM-245) |
 | 2026-12-08 | Stefan Kostyk | Addendum: review queue ordered by a monotone estimate of document error | Story 9.7.20 (SCRUM-246) |
+| 2026-12-08 | Stefan Kostyk | Addendum: conditional guarantee once reviewer marks suffice | Story 9.7.21 (SCRUM-247) |
 | 2026-12-08 | Stefan Kostyk | Addendum: comparison with the (field, rule) lookup at every retraining | Story 9.7.22 (SCRUM-248) |
