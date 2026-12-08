@@ -43,6 +43,15 @@ Choice rule: lowest Brier score on the main scheme (`leave-one-person-out`); amo
 | Baseline: wrong share per field | 0.814 [0.741, 0.875] | 0.401 [0.368, 0.595] | 0.085 [0.070, 0.104] | 0.0062 | 0.0375 | 0.315 [0.241, 0.573] | 0.052 [0.028, 0.138] |
 | Baseline: wrong share per (field, rule) | 0.917 [0.875, 0.956] | 0.724 [0.671, 0.895] | 0.047 [0.028, 0.060] | 0.0023 | 0.0741 | 0.270 [0.175, 0.436] | 0.035 [0.025, 0.065] |
 
+Brier difference M1 minus baseline, paired cluster bootstrap (the same resampled clusters score both): below 0 the model is better. Figure: `brier-difference.png`.
+
+| Baseline | Difference [95 % interval] | Bootstrap p | Interval holds 0 |
+|---|---|---|---|
+| Baseline: wrong share per field | -0.0287 [-0.0452, -0.0242] | < 0.001 | no |
+| Baseline: wrong share per (field, rule) | +0.0096 [+0.0067, +0.0107] | < 0.001 | no |
+
+The resampling unit has 8 clusters: with few clusters the interval is narrow and the p-value optimistic, and a p below 1/rounds only means no resample crossed 0.
+
 Figures: `reliability-leave-one-person-out.png`, `roc-leave-one-person-out.png`, `pr-leave-one-person-out.png`.
 
 ## issuer-5-fold
@@ -59,6 +68,15 @@ Figures: `reliability-leave-one-person-out.png`, `roc-leave-one-person-out.png`,
 | M5 neural network | 0.888 [0.874, 1.000] | 0.551 [0.540, 1.000] | 0.130 [0.124, 0.221] | 0.0588 | 0.0466 | 0.706 [0.449, 0.719] | 0.127 [0.118, 0.267] |
 | Baseline: wrong share per field | 0.818 [0.776, 1.000] | 0.407 [0.392, 1.000] | 0.138 [0.068, 0.185] | 0.0495 | 0.0369 | 1.523 [0.216, 1.610] | 0.153 [0.140, 0.255] |
 | Baseline: wrong share per (field, rule) | 0.931 [0.918, 1.000] | 0.732 [0.686, 1.000] | 0.048 [0.006, 0.052] | 0.0036 | 0.0709 | 0.447 [0.047, 0.479] | 0.035 [0.029, 0.064] |
+
+Brier difference M1 minus baseline, paired cluster bootstrap (the same resampled clusters score both): below 0 the model is better. Figure: `brier-difference.png`.
+
+| Baseline | Difference [95 % interval] | Bootstrap p | Interval holds 0 |
+|---|---|---|---|
+| Baseline: wrong share per field | -0.0037 [-0.0662, +0.0650] | 0.492 | yes |
+| Baseline: wrong share per (field, rule) | +0.0856 [+0.0813, +0.1420] | < 0.001 | no |
+
+The resampling unit has 4 clusters: with few clusters the interval is narrow and the p-value optimistic, and a p below 1/rounds only means no resample crossed 0.
 
 Figures: `reliability-issuer-5-fold.png`, `roc-issuer-5-fold.png`, `pr-issuer-5-fold.png`.
 
@@ -77,6 +95,15 @@ Figures: `reliability-issuer-5-fold.png`, `roc-issuer-5-fold.png`, `pr-issuer-5-
 | Baseline: wrong share per field | 0.326 [0.255, 0.347] | 0.139 [0.131, 0.194] | 0.150 [0.142, 0.207] | 0.0607 | 0.0345 | 0.517 [0.481, 0.731] | 0.211 [0.200, 0.289] |
 | Baseline: wrong share per (field, rule) | 0.560 [0.528, 0.603] | 0.306 [0.260, 0.388] | 0.109 [0.102, 0.155] | 0.0488 | 0.0493 | 0.612 [0.513, 0.750] | 0.146 [0.136, 0.212] |
 
+Brier difference M1 minus baseline, paired cluster bootstrap (the same resampled clusters score both): below 0 the model is better. Figure: `brier-difference.png`.
+
+| Baseline | Difference [95 % interval] | Bootstrap p | Interval holds 0 |
+|---|---|---|---|
+| Baseline: wrong share per field | -0.0528 [-0.1026, -0.0429] | < 0.001 | no |
+| Baseline: wrong share per (field, rule) | -0.0118 [-0.0537, -0.0006] | 0.036 | no |
+
+The resampling unit has 8 clusters: with few clusters the interval is narrow and the p-value optimistic, and a p below 1/rounds only means no resample crossed 0.
+
 Figures: `reliability-synthetic-to-real.png`, `roc-synthetic-to-real.png`, `pr-synthetic-to-real.png`.
 
 ## synthetic-plus-real
@@ -93,6 +120,15 @@ Figures: `reliability-synthetic-to-real.png`, `roc-synthetic-to-real.png`, `pr-s
 | M5 neural network | 0.717 [0.644, 0.861] | 0.578 [0.498, 0.772] | 0.088 [0.070, 0.100] | 0.0114 | 0.0405 | 0.346 [0.276, 0.407] | 0.085 [0.076, 0.131] |
 | Baseline: wrong share per field | 0.327 [0.265, 0.352] | 0.111 [0.109, 0.164] | 0.144 [0.136, 0.195] | 0.0534 | 0.0320 | 0.487 [0.454, 0.680] | 0.201 [0.189, 0.271] |
 | Baseline: wrong share per (field, rule) | 0.794 [0.723, 0.868] | 0.538 [0.466, 0.736] | 0.103 [0.095, 0.144] | 0.0413 | 0.0526 | 0.380 [0.348, 0.545] | 0.132 [0.117, 0.202] |
+
+Brier difference M1 minus baseline, paired cluster bootstrap (the same resampled clusters score both): below 0 the model is better. Figure: `brier-difference.png`.
+
+| Baseline | Difference [95 % interval] | Bootstrap p | Interval holds 0 |
+|---|---|---|---|
+| Baseline: wrong share per field | -0.0620 [-0.1191, -0.0501] | < 0.001 | no |
+| Baseline: wrong share per (field, rule) | -0.0207 [-0.0688, -0.0129] | < 0.001 | no |
+
+The resampling unit has 8 clusters: with few clusters the interval is narrow and the p-value optimistic, and a p below 1/rounds only means no resample crossed 0.
 
 Figures: `reliability-synthetic-plus-real.png`, `roc-synthetic-plus-real.png`, `pr-synthetic-plus-real.png`.
 

@@ -183,21 +183,29 @@ def run(args: argparse.Namespace) -> dict:
     pooled, predictions = evaluated[main_scheme.name]
     calibration = {name: pick_calibration(predictions[name], pooled.y) for name in MODELS if name != "M0"}
     chosen_predictions, results = {}, {"mainScheme": main_scheme.name, "calibration": calibration, "schemes": {}}
+    baseline_predictions = {}
     for scheme in plans:
         data, models = evaluated[scheme.name]
         final = {name: models[name][calibration.get(name, "raw")] for name in MODELS}
         chosen_predictions[scheme.name] = (data, final)
+        baseline_predictions[scheme.name] = baselines(scheme)
         results["schemes"][scheme.name] = {
             "clusters": scheme.clusters, "folds": len(scheme.folds),
             "models": {name: study_metrics.summary(p, data.y, data.groups(scheme.clusters), args.rounds, args.seed)
                        for name, p in final.items()},
             "baselines": {name: study_metrics.summary(p, data.y, data.groups(scheme.clusters), args.rounds,
                                                       args.seed)
-                          for name, p in baselines(scheme).items()}}
+                          for name, p in baseline_predictions[scheme.name].items()}}
     main_models = results["schemes"][main_scheme.name]["models"]
     chosen = choose({name: (main_models[name]["brier"]["value"], main_models[name]["brier"]["low"],
                             main_models[name]["brier"]["high"]) for name in SIMPLICITY})
     results["chosen"] = chosen
+    for scheme in plans:
+        data, final = chosen_predictions[scheme.name]
+        results["schemes"][scheme.name]["differences"] = {
+            name: study_metrics.paired_difference(final[chosen], p, data.y, data.groups(scheme.clusters),
+                                                  args.rounds, args.seed)
+            for name, p in baseline_predictions[scheme.name].items()}
     if real_set is not None:
         results["realSet"] = real_set
     documents = per_document(pooled, chosen_predictions[main_scheme.name][1][chosen])
