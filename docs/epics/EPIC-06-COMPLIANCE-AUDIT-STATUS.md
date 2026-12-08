@@ -51,6 +51,7 @@ recorded in the thesis as a limitation).
 | 6a | 6.2.3 Retention of accounts, consent records and audit partitions | 6.2 | 5 | SCRUM-95 | #272 | no | Done |
 | 7 | 6.2.2 Compliance page for retention runs, erasures and legal holds | 6.2 | 5 | SCRUM-92 | #258 | yes | Done |
 | 7a | 6.2.4 Nightly erasure run outside the clock-change hour | 6.2 | 1 | SCRUM-96 | #277 | no | Done |
+| 7b | 6.1.8 Base the award record on public task in the privacy notice, mails and documents | 6.1 | 3 | SCRUM-249 | #683 | no | In review |
 
 Total: 46 points (roadmap estimate 26; 6.2.1 split into 6.2.1 and 6.2.3), planned for sprints 6 and 7 (2026-10-19 to 2026-11-01). 6.1.5 replaces
 2.4.2 "GDPR-compliant award deletion" (moved here at the Epic 2 kickoff, no tracker item existed).

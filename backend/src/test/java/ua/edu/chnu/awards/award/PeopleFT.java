@@ -113,7 +113,7 @@ class PeopleFT extends AbstractFunctionalTest {
         assertThat(text).contains("Test User додав(ла) вас")
             .contains("gdpr@chnu.edu.ua")
             .contains("/register?email=ft.person.invited%40chnu.edu.ua")
-            .contains("6(1)(f)");
+            .contains("6(1)(e)");
     }
 
     @Test

@@ -988,7 +988,7 @@ per suggested field `ACCEPTED` (submitted value equal to the suggestion after NF
 - Registration writes a `DATA_PROCESSING` row for the notice version the person acknowledged, in the same transaction as the account; a later notice version asks for a new acknowledgement (another `DATA_PROCESSING` row)
 - An acknowledgement of the version already acknowledged, or an `ANALYTICS` choice equal to the current state, appends nothing; changes of one person are serialised by a row lock on `users`
 - A withdrawal is a row with `is_granted` false and `withdrawn_at`; `granted_at` is set on grants only
-- Processing itself rests on legitimate interest (PRIVACY_BY_DESIGN §4.2): `DATA_PROCESSING` records that the notice was read, not a consent that could be withdrawn
+- Processing itself rests on the public task, Art. 6(1)(e) (PRIVACY_BY_DESIGN §4.2): `DATA_PROCESSING` records that the notice was read, not a consent that could be withdrawn
 - Audited as `PRIVACY_NOTICE_ACKNOWLEDGED`, `CONSENT_GRANTED`, `CONSENT_WITHDRAWN` (entity type `GDPR`)
 
 | **Column** | **Data Type** | **Nullable** | **Default** | **Constraints** | **Description** |
