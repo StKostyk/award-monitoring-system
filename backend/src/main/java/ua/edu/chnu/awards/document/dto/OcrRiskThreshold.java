@@ -12,14 +12,18 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param threshold  the lowest field probability an award needs for {@code MATCHES}; 1 stands for no threshold
  *                   when no tested value passed, and then no award matches
  * @param epsilon    the bound on the share of checked awards that are {@code MATCHES} and have a wrong field
+ *                   ({@code JOINT}), or on the share of wrong ones among the {@code MATCHES} awards
+ *                   ({@code CONDITIONAL})
  * @param delta      the allowed probability that the bound does not hold
+ * @param guarantee  which share epsilon bounds: {@code JOINT} or {@code CONDITIONAL} (story 9.7.21)
  * @param source     where the calibration documents came from: {@code MARKS} or {@code SHIPPED}
  * @param units      the calibration documents
  * @param errors     the documents at or above the threshold with a wrong field, an estimate and not a bound
  * @param computedAt when the job computed it; null while the shipped counts apply without a stored run
  * @param curve      every tested threshold, the failing one last
  */
-public record OcrRiskThreshold(BigDecimal threshold, BigDecimal epsilon, BigDecimal delta, String source,
+public record OcrRiskThreshold(BigDecimal threshold, BigDecimal epsilon, BigDecimal delta, String guarantee,
+                               String source,
                                int units, int errors, Instant computedAt, List<RiskCurvePoint> curve) {
 
     /** Calibration documents from reviewer marks. */
@@ -27,6 +31,12 @@ public record OcrRiskThreshold(BigDecimal threshold, BigDecimal epsilon, BigDeci
 
     /** Calibration counts shipped with the field model. */
     public static final String SHIPPED = "SHIPPED";
+
+    /** Epsilon bounds the share of checked awards that are {@code MATCHES} and wrong. */
+    public static final String JOINT = "JOINT";
+
+    /** Epsilon bounds the share of wrong awards among the {@code MATCHES} ones. */
+    public static final String CONDITIONAL = "CONDITIONAL";
 
     /**
      * Keeps a copy of the curve.

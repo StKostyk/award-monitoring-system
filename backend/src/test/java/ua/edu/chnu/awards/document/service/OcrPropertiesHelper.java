@@ -32,6 +32,9 @@ public final class OcrPropertiesHelper {
 
     public static final int WINDOW_DAYS = 365;
 
+    /** The reviewer-marked documents from which the conditional guarantee applies. */
+    public static final int CONDITIONAL_MIN_UNITS = 3000;
+
     /** Share of uploads in the audit sample. */
     public static final double AUDIT_SHARE = 0.10;
 
@@ -72,11 +75,11 @@ public final class OcrPropertiesHelper {
     /**
      * The default error guarantee of the threshold.
      *
-     * @return epsilon 0.02, delta 0.10, 200 units, 365 days, audit share 0.10
+     * @return epsilon 0.02, delta 0.10, 200 units, 365 days, audit share 0.10, conditional from 3000 units
      */
     public static OcrRiskProperties risk() {
         return new OcrRiskProperties(new BigDecimal("0.02"), new BigDecimal("0.10"), MIN_UNITS, WINDOW_DAYS,
-            AUDIT_SHARE);
+            AUDIT_SHARE, CONDITIONAL_MIN_UNITS);
     }
 
     /**
@@ -89,8 +92,8 @@ public final class OcrPropertiesHelper {
     public static RiskThresholds thresholds(FieldModel model, String threshold) {
         RiskThresholdStore store = mock(RiskThresholdStore.class);
         when(store.latest()).thenReturn(Optional.of(new OcrRiskThreshold(new BigDecimal(threshold),
-            new BigDecimal("0.02"), new BigDecimal("0.10"), OcrRiskThreshold.MARKS, MIN_UNITS, 0, Instant.now(),
-            List.of())));
+            new BigDecimal("0.02"), new BigDecimal("0.10"), OcrRiskThreshold.JOINT, OcrRiskThreshold.MARKS, MIN_UNITS,
+            0, Instant.now(), List.of())));
         return new RiskThresholds(store, model, reading(true), risk());
     }
 

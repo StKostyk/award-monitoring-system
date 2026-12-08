@@ -38,7 +38,7 @@ public class RiskThresholdStore {
     };
     private static final String LOCK = AdvisoryLockUtils.transactionLock(AdvisoryLockUtils.OCR_RISK);
     private static final String LATEST = """
-        select threshold, epsilon, delta, source, units, errors, computed_at, curve::text as curve
+        select threshold, epsilon, delta, guarantee, source, units, errors, computed_at, curve::text as curve
           from ocr_risk_thresholds
          order by computed_at desc, computation_id desc
          limit 1
@@ -63,9 +63,9 @@ public class RiskThresholdStore {
          order by 1
         """;
     private static final String INSERT = """
-        insert into ocr_risk_thresholds (threshold, epsilon, delta, source, units, errors, curve, error_steps,
-                                         computed_at)
-        values (:threshold, :epsilon, :delta, :source, :units, :errors, cast(:curve as jsonb),
+        insert into ocr_risk_thresholds (threshold, epsilon, delta, guarantee, source, units, errors, curve,
+                                         error_steps, computed_at)
+        values (:threshold, :epsilon, :delta, :guarantee, :source, :units, :errors, cast(:curve as jsonb),
                 cast(:steps as jsonb), :computedAt)
         returning computation_id
         """;
@@ -125,6 +125,7 @@ public class RiskThresholdStore {
             .addValue("threshold", threshold.threshold())
             .addValue("epsilon", threshold.epsilon())
             .addValue("delta", threshold.delta())
+            .addValue("guarantee", threshold.guarantee())
             .addValue("source", threshold.source())
             .addValue("units", threshold.units())
             .addValue("errors", threshold.errors())
@@ -137,7 +138,8 @@ public class RiskThresholdStore {
     private OcrRiskThreshold threshold(ResultSet rs) throws SQLException {
         try {
             return new OcrRiskThreshold(rs.getBigDecimal("threshold"), rs.getBigDecimal("epsilon"),
-                rs.getBigDecimal("delta"), rs.getString("source"), rs.getInt("units"), rs.getInt("errors"),
+                rs.getBigDecimal("delta"), rs.getString("guarantee"), rs.getString("source"), rs.getInt("units"),
+                rs.getInt("errors"),
                 rs.getTimestamp("computed_at").toInstant(), mapper.readValue(rs.getString("curve"), CURVE));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Stored threshold curve is not readable", e);
