@@ -185,8 +185,8 @@ test.describe('colleague visibility and the achievements page', () => {
 
     await page.getByTestId('filter-unit').focus();
     await expect(page.getByRole('listbox')).toBeVisible();
-    await page.keyboard.type('факульт');
-    await expect(page.locator('.unit-picker__match').first()).toHaveText(/факульт/i);
+    await page.keyboard.type('facult');
+    await expect(page.locator('.unit-picker__match').first()).toHaveText(/facult/i);
     await page.keyboard.press('Escape');
   });
 });
