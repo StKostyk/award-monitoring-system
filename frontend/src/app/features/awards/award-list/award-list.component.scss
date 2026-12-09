@@ -72,12 +72,23 @@
 }
 
 .awards__item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+  }
+
+  &:has(.awards__link:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
 }
 
 .awards__link {
@@ -87,6 +98,16 @@
   min-width: 0;
   color: inherit;
   text-decoration: none;
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .awards__name {
@@ -125,6 +146,11 @@
   align-items: flex-end;
   gap: 4px;
   flex-shrink: 0;
+
+  :is(a, button, input, select, textarea, [tabindex]) {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .awards__empty {

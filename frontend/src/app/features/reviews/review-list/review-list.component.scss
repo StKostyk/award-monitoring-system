@@ -61,6 +61,7 @@
 }
 
 .reviews__row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0;
@@ -73,10 +74,18 @@
     min-width: 0;
     padding-left: 8px;
     border-bottom: 0;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
   }
 }
 
 .reviews__row-select {
+  position: relative;
+  z-index: 1;
   flex: none;
 }
 

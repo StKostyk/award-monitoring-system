@@ -7,6 +7,7 @@ import {
   openNewAward,
   pastDay,
   seriousViolations,
+  settled,
   signedInAs,
   sql,
   submitWithoutDocuments,
@@ -213,6 +214,31 @@ test.describe('reviewer queue', () => {
     );
     expect(await seriousViolations(page)).toEqual([]);
     expect(sql(`select status from award_requests where award_id = ${id}`)).toBe('SUBMITTED');
+  });
+
+  test('9_2_20 ac1 ac2 the whole row opens the award and its checkbox only ticks it', async ({
+    browser,
+  }) => {
+    const title = `Грамота для рядка ${uniqueToken()}`;
+    const id = await submittedBy(browser, owner, title);
+    const page = await signedInAs(browser, first, FRESH_PASSWORD);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/reviews');
+    const row = page.getByTestId('review-item').filter({ hasText: title });
+    await expect(row).toBeVisible();
+    await expect(page.getByTestId('reviews-loading')).toHaveCount(0);
+
+    await row.getByRole('checkbox').click();
+    await expect(row.getByRole('checkbox')).toBeChecked();
+    await expect(page.locator(`[data-testid=queue-selected][data-award="${id}"]`)).toHaveCount(0);
+
+    await row.scrollIntoViewIfNeeded();
+    await settled(page);
+    const box = await row.boundingBox();
+    await page.mouse.click(box!.x + 2, box!.y + box!.height / 2);
+    await expect(page.getByTestId('queue-selected')).toHaveAttribute('data-award', id);
+    await expect(row.getByRole('checkbox')).toBeChecked();
+    await page.context().close();
   });
 
   test('ac2_4 ac2_11 a returned award goes back to its owner with the comment', async ({

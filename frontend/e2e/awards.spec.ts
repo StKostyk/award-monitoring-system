@@ -9,6 +9,7 @@ import {
   pastDay,
   SEED,
   seriousViolations,
+  settled,
   signedInAs,
   signIn,
   signOut,
@@ -348,6 +349,58 @@ test.describe('award drafts and submission on a phone', () => {
     await openAwards(page);
     await expect(page.getByRole('heading', { name: 'My awards' })).toBeVisible();
     await expect(page.getByTestId('award-add')).toContainText('Add award');
+  });
+});
+
+test.describe('opening an award from its row', () => {
+  test('9_2_20 ac1 ac2 the whole row opens the award, by mouse, middle click and keyboard', async ({
+    browser,
+  }) => {
+    const owner = await freshEmployee(browser, 'rowclick');
+    const title = `Грамота ${uniqueToken()}`;
+    const page = await signedInAs(browser, owner, FRESH_PASSWORD);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openAwards(page);
+    await page.getByTestId('award-add').click();
+    await page.getByTestId('upload-skip').click();
+    await page.getByTestId('award-title-uk').fill(title);
+    await page.getByTestId('award-save').click();
+    await expect(page).toHaveURL(/\/awards\/\d+\/edit$/);
+    const target = new URL(page.url()).pathname;
+
+    await openAwards(page);
+    const row = page.getByTestId('award-item').filter({ hasText: title });
+    await expect(row).toBeVisible();
+    await settled(page);
+    const box = await row.boundingBox();
+    await page.mouse.click(box!.x + box!.width - 4, box!.y + box!.height - 4);
+    await expect(page).toHaveURL(target);
+
+    const chip = row.getByTestId('award-status');
+    await openAwards(page);
+    await expect(chip).toBeVisible();
+    await settled(page);
+    let spot = await chip.boundingBox();
+    await page.mouse.click(spot!.x + spot!.width / 2, spot!.y + spot!.height / 2);
+    await expect(page).toHaveURL(target);
+
+    await openAwards(page);
+    await expect(chip).toBeVisible();
+    await settled(page);
+    spot = await chip.boundingBox();
+    const opened = page.context().waitForEvent('page');
+    await page.mouse.click(spot!.x + spot!.width / 2, spot!.y + spot!.height / 2, {
+      button: 'middle',
+    });
+    const tab = await opened;
+    await expect(tab).toHaveURL(target);
+    await tab.close();
+    await expect(page).toHaveURL(/\/awards$/);
+
+    await row.getByRole('link').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(target);
+    await page.context().close();
   });
 });
 
