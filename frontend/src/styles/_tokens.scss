@@ -5,6 +5,10 @@
   --app-on-gold: #2a1c00;
   --app-gold-text: light-dark(#7a5300, #f2be4e);
   --app-cyan: light-dark(#00bbff, #4fd0ff);
+  /* Fields filled from a document, and those read with low confidence. */
+  --app-filled: light-dark(#2c5fb8, #9dbcff);
+  --app-filled-soft: light-dark(#e3ecfb, #1c2a48);
+  --app-gold-pale: light-dark(#fbf0d6, #3a2f12);
   --app-on-cyan: #00243a;
   --app-ok: light-dark(#2f6b3a, #8fd5b0);
   --app-bad: light-dark(#b3261e, #ffb4ab);

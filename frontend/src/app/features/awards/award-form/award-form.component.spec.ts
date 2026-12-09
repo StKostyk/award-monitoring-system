@@ -1558,6 +1558,30 @@ describe('AwardFormComponent', () => {
       expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.check');
     });
 
+    it('9_2_16_ac1_the_read_fields_are_outlined_beside_the_document_and_in_the_form', async () => {
+      await openDraft();
+      documents.extraction.mockReturnValue(
+        reading('COMPLETED', { titleUk: sure('Почесна грамота'), awardDate: unsure('2025-05-01') }),
+      );
+
+      component.documentsListed([certificate(3, 'PENDING')]);
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const item = (name: string) => root.querySelector(`[data-testid="award-read-${name}"]`);
+      const field = (testId: string) =>
+        root.querySelector(`[data-testid="${testId}"]`)!.closest('mat-form-field')!.classList;
+      expect(item('titleUk')?.textContent).toContain('Почесна грамота');
+      expect(item('titleUk')?.classList).not.toContain('award-form__read-field--check');
+      expect(item('awardDate')?.classList).toContain('award-form__read-field--check');
+      expect(field('award-title-uk')).toContain('award-form__field--filled');
+      expect(field('award-title-uk')).not.toContain('award-form__field--check');
+      expect(field('award-date')).toContain('award-form__field--check');
+      expect(text('reading-mark-titleUk')).toContain('awards.form.ocr.filled');
+      expect(text('reading-mark-awardDate')).toContain('awards.form.ocr.check');
+    });
+
     it('ac4_2_editing_a_field_removes_its_mark', async () => {
       await openDraft();
       documents.extraction.mockReturnValue(
@@ -2216,6 +2240,187 @@ describe('AwardFormComponent', () => {
     });
   });
 
+  describe('layout (9.2.16)', () => {
+    const word = { id: 4, fileName: 'gramota.docx', mimeType: 'application/msword' };
+
+    function el(testId: string): HTMLElement | null {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+    }
+
+    function hidden(testId: string): boolean {
+      return el(testId)!.closest('mat-form-field')!.classList.contains('award-form__hidden');
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('ac2_without_a_document_the_ready_panel_lists_what_is_missing', async () => {
+      await open(null);
+
+      expect(el('award-document-pane')).toBeNull();
+      expect(el('award-ready')).not.toBeNull();
+      expect(el('award-ready-count')?.textContent).toContain('awards.form.ready.progress');
+      expect(component.readiness()).toEqual({ done: 0, total: 4, percent: 0 });
+      expect(el('award-ready-go-title')).not.toBeNull();
+
+      type('titleUk', 'Грамота');
+      type('categoryId', 13);
+
+      expect(component.readiness()).toEqual({ done: 2, total: 4, percent: 50 });
+      expect(el('award-ready-go-title')).toBeNull();
+      expect(el('award-ready-title')?.classList).toContain('award-form__check-item--done');
+      expect(el('award-submit')?.closest('[data-testid="award-ready"]')).not.toBeNull();
+      expect(el('award-save')?.closest('[data-testid="award-ready"]')).not.toBeNull();
+    });
+
+    it('ac2_a_unit_recipient_adds_the_unit_to_the_checklist', async () => {
+      service.recipientUnits.mockReturnValue(of(units));
+      await open(null);
+
+      type('recipient', 'UNIT');
+
+      expect(component.checklist()[0]).toEqual({
+        key: 'recipient',
+        field: 'recipientOrganizationId',
+        done: false,
+      });
+      type('recipientOrganizationId', 64);
+      expect(component.checklist()[0].done).toBe(true);
+    });
+
+    it('ac2_the_card_preview_shows_what_was_entered', async () => {
+      await open(null);
+      expect(el('award-ready-card')?.textContent).toContain('awards.form.ready.untitled');
+
+      fillComplete();
+
+      const card = el('award-ready-card')!.textContent;
+      expect(card).toContain('Грамота');
+      expect(card).toContain('Відзнака міністерства');
+      expect(card).toContain('categories.levels.NATIONAL');
+      expect(card).toContain('МОН України');
+      expect(component.readiness().percent).toBe(100);
+    });
+
+    it('ac2_a_missing_item_leads_to_its_field', async () => {
+      await open(null);
+
+      el('award-ready-go-awardingOrganization')!.click();
+      await settle();
+
+      expect(document.activeElement?.getAttribute('data-testid')).toBe('award-organization');
+    });
+
+    it('ac1_a_document_replaces_the_panel_with_its_preview_beside_the_form', async () => {
+      await open(null);
+
+      component.documentsListed([word as AwardDocument]);
+
+      expect(el('award-ready')).toBeNull();
+      expect(el('award-document-pane')?.querySelector('app-document-thumbnail')).not.toBeNull();
+      expect(el('award-submit')?.closest('.award-form__actions')).not.toBeNull();
+
+      component.documentsListed([]);
+
+      expect(el('award-document-pane')).toBeNull();
+      expect(el('award-ready')).not.toBeNull();
+    });
+
+    it('ac3_title_and_description_show_one_language_at_a_time', async () => {
+      await open(null);
+
+      expect(hidden('award-title-uk')).toBe(false);
+      expect(hidden('award-title')).toBe(true);
+      expect(hidden('award-description-uk')).toBe(false);
+      expect(hidden('award-description')).toBe(true);
+
+      el('award-title-tab-en')!.click();
+
+      expect(hidden('award-title-uk')).toBe(true);
+      expect(hidden('award-title')).toBe(false);
+      expect(el('award-title-tab-en')!.getAttribute('aria-pressed')).toBe('true');
+      expect(el('award-title-tab-uk')!.getAttribute('aria-pressed')).toBe('false');
+      expect(hidden('award-description-uk')).toBe(false);
+    });
+
+    it('ac3_one_language_is_enough_and_its_tab_is_marked', async () => {
+      await open(null);
+
+      type('title', 'Letter of thanks');
+
+      expect(component.form.hasError('titleRequired')).toBe(false);
+      expect(component.filledIn('title', 'en')).toBe(true);
+      expect(component.filledIn('title', 'uk')).toBe(false);
+      expect(el('award-title-tab-en')!.querySelector('.award-form__language-dot')).not.toBeNull();
+      expect(el('award-title-tab-uk')!.querySelector('.award-form__language-dot')).toBeNull();
+    });
+
+    it('ac3_an_english_only_draft_opens_on_the_english_tab', async () => {
+      service.get.mockReturnValue(of(award({ titleUk: null, title: 'Letter of thanks' })));
+      await open('5');
+
+      expect(component.tab('title')).toBe('en');
+      expect(component.tab('description')).toBe('uk');
+    });
+
+    it('ac3_a_missing_title_opens_the_ukrainian_tab', async () => {
+      await open(null);
+      el('award-title-tab-en')!.click();
+
+      component.save();
+
+      expect(component.tab('title')).toBe('uk');
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('ac4_the_category_is_a_typeahead_with_the_suggestions_first', async () => {
+      const suggestion = { ...tree[0].children[0], score: 2, reasons: ['HISTORY'] as const };
+      await open(null);
+      component.suggestions.set([{ ...suggestion, reasons: [...suggestion.reasons] }]);
+
+      const field = el('award-category') as HTMLInputElement;
+      expect(field.tagName).toBe('INPUT');
+      field.focus();
+      field.dispatchEvent(new Event('focusin'));
+      await settle();
+
+      const ids = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-testid^="category-option-"]'),
+      ).map((option) => option.dataset['testid']);
+      expect(ids).toEqual(['category-option-none', 'category-option-13', 'category-option-10']);
+    });
+
+    it('ac5_the_recipient_is_a_segmented_control', async () => {
+      service.recipientUnits.mockReturnValue(of(units));
+      await open(null);
+
+      expect(el('award-recipient')?.querySelector('mat-button-toggle-group')).not.toBeNull();
+      (el('award-recipient-unit')!.querySelector('button') as HTMLButtonElement).click();
+
+      expect(component.form.controls.recipient.value).toBe('UNIT');
+      expect(el('award-recipient-picker')).not.toBeNull();
+    });
+
+    it('ac6_a_phone_shows_the_document_above_the_form_and_the_panel_on_the_last_step', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 600px)' }));
+      await open(null);
+
+      expect(el('award-ready')).toBeNull();
+      component.step.set(3);
+      expect(el('award-ready')).not.toBeNull();
+
+      component.documentsListed([word as AwardDocument]);
+      const pane = el('award-document-pane')!;
+      const fields = fixture.nativeElement.querySelector('.award-form__fields') as HTMLElement;
+      expect(pane.compareDocumentPosition(fields) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      vi.unstubAllGlobals();
+    });
+  });
+
   describe('steps on a phone (9.2.12)', () => {
     let narrow = true;
 
@@ -2223,6 +2428,8 @@ describe('AwardFormComponent', () => {
       narrow = true;
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: narrow && query === '(max-width: 600px)',
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       }));
     });
 
@@ -2337,6 +2544,20 @@ describe('AwardFormComponent', () => {
       expect(component.step()).toBe(2);
       expect(service.submit).not.toHaveBeenCalled();
       expect(focused()).toBe('award-organization');
+    });
+
+    it('ac12_3_a_submit_without_a_category_focuses_it_with_the_list_closed', async () => {
+      await open(null);
+      type('titleUk', 'Грамота');
+      component.step.set(3);
+      await settle();
+
+      component.submit();
+      await settle();
+
+      expect(component.step()).toBe(1);
+      expect(focused()).toBe('award-category');
+      expect(document.querySelector('[data-testid^="category-option-"]')).toBeNull();
     });
 
     it('ac12_4_the_value_and_dirty_state_survive_moving_between_steps', async () => {

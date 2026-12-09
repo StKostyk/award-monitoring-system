@@ -1,0 +1,53 @@
+<mat-form-field class="category-typeahead" [subscriptSizing]="subscriptSizing()">
+  <mat-label>{{ label() | transloco }}</mat-label>
+  <input
+    matInput
+    type="text"
+    autocomplete="off"
+    [formControl]="query"
+    [matAutocomplete]="options"
+    [errorStateMatcher]="errors"
+    (focus)="entered()"
+    (blur)="left()"
+    (input)="typed()"
+    [attr.data-testid]="testId()"
+  />
+  <mat-autocomplete
+    #options="matAutocomplete"
+    class="category-typeahead__panel"
+    [displayWith]="display"
+    (optionSelected)="picked($event.option.value)"
+    (closed)="closed()"
+  >
+    <ng-template #row let-category>
+      <mat-option [value]="category" [attr.data-testid]="'category-option-' + category.id">
+        <span class="category-typeahead__option">
+          <span class="category-typeahead__name">{{ name(category) }}</span>
+          <span class="category-typeahead__level app-lv" [class]="'app-lv--' + category.level">{{
+            'categories.levels.' + category.level | transloco
+          }}</span>
+        </span>
+      </mat-option>
+    </ng-template>
+    @if (noneLabel(); as none) {
+      @if (!text().trim()) {
+        <mat-option [value]="null" data-testid="category-option-none">{{
+          none | transloco
+        }}</mat-option>
+      }
+    }
+    @if (suggested().length) {
+      <mat-optgroup [label]="'categories.suggestions' | transloco" data-testid="category-suggested">
+        @for (category of suggested(); track category.id) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: category }" />
+        }
+      </mat-optgroup>
+    }
+    @for (category of others(); track category.id) {
+      <ng-container *ngTemplateOutlet="row; context: { $implicit: category }" />
+    }
+  </mat-autocomplete>
+  @if (error(); as key) {
+    <mat-error>{{ key | transloco }}</mat-error>
+  }
+</mat-form-field>
