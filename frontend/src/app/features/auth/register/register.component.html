@@ -71,21 +71,14 @@
           </mat-form-field>
         </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'register.department' | transloco }}</mat-label>
-          <mat-select formControlName="organizationId" data-testid="department">
-            @for (group of groups(); track group.faculty) {
-              <mat-optgroup [label]="group.faculty">
-                @for (department of group.departments; track department.id) {
-                  <mat-option [value]="department.id">{{ name(department) }}</mat-option>
-                }
-              </mat-optgroup>
-            }
-          </mat-select>
-          @if (form.controls.organizationId.invalid) {
-            <mat-error>{{ 'register.validation.required' | transloco }}</mat-error>
-          }
-        </mat-form-field>
+        <app-unit-picker
+          formControlName="organizationId"
+          [units]="departments()"
+          label="register.department"
+          appearance="outline"
+          error="register.validation.required"
+          testId="department"
+        />
 
         <div class="auth-form__consent">
           <mat-checkbox formControlName="privacyNotice" data-testid="privacy-notice-box">

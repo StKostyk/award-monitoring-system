@@ -148,7 +148,7 @@ export class UserDetailComponent implements OnInit {
   /** Confirms the person in another unit, or links the account to a person without one. */
   correctDepartment(user: UserDetail): void {
     this.dialog
-      .open(ConfirmMembershipDialogComponent, { data: user, width: '480px' })
+      .open(ConfirmMembershipDialogComponent, { data: user, width: '480px', autoFocus: 'dialog' })
       .afterClosed()
       .subscribe((choice?: MembershipChoice) => {
         if (choice?.person) {
@@ -196,7 +196,11 @@ export class UserDetailComponent implements OnInit {
   /** Moves a confirmed member, with the awards not decided yet, to another department. */
   moveDepartment(user: UserDetail): void {
     this.dialog
-      .open(ConfirmMembershipDialogComponent, { data: { ...user, move: true }, width: '480px' })
+      .open(ConfirmMembershipDialogComponent, {
+        data: { ...user, move: true },
+        width: '480px',
+        autoFocus: 'dialog',
+      })
       .afterClosed()
       .subscribe((choice?: MembershipChoice) => {
         if (choice) {
@@ -217,6 +221,7 @@ export class UserDetailComponent implements OnInit {
       .open(ConfirmMembershipDialogComponent, {
         data: { ...user, linkOnly: true },
         width: '480px',
+        autoFocus: 'dialog',
       })
       .afterClosed()
       .subscribe((choice?: MembershipChoice) => {

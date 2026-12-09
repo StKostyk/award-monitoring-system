@@ -60,21 +60,15 @@
         }
       </mat-select>
     </mat-form-field>
-    <mat-form-field class="awards__filter" subscriptSizing="dynamic">
-      <mat-label>{{ 'awards.filters.category' | transloco }}</mat-label>
-      <mat-select
-        [ngModel]="filters().category"
-        (ngModelChange)="filter({ category: $event })"
-        data-testid="filter-category"
-      >
-        <mat-option [value]="null">{{ 'awards.filters.all' | transloco }}</mat-option>
-        @for (item of categories(); track item.category.id) {
-          <mat-option [value]="item.category.id" [class.awards__child]="item.depth > 0">
-            {{ optionName(item.category) }}
-          </mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    <app-category-typeahead
+      class="awards__filter"
+      [control]="categoryFilter"
+      [categories]="categoryChoices()"
+      label="awards.filters.category"
+      noneLabel="awards.filters.all"
+      subscriptSizing="dynamic"
+      testId="filter-category"
+    />
     <mat-form-field class="awards__filter" subscriptSizing="dynamic">
       <mat-label>{{ 'awards.filters.dateFrom' | transloco }}</mat-label>
       <input

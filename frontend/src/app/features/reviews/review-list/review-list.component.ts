@@ -43,6 +43,7 @@ import { querySelection } from '../../../shared/layout/query-selection';
 import { SplitComponent } from '../../../shared/layout/split.component';
 import { organizationName } from '../../../shared/organization-name';
 import { TranslatedPaginatorIntl } from '../../../shared/translated-paginator-intl';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 import { initials } from '../../../shared/widgets/top-widget.component';
 import { ApprovalLevel, awardTitle } from '../../awards/awards.service';
 import {
@@ -125,6 +126,7 @@ const TABS: { assigned: ReviewAssignment | null; label: string }[] = [
     SplitComponent,
     TranslocoPipe,
     KyivDatePipe,
+    UnitPickerComponent,
     ReviewPeriodComponent,
     ReviewQueueComponent,
     ReworkListComponent,
@@ -411,10 +413,6 @@ export class ReviewListComponent implements OnInit {
   recipient(item: ReviewItem): string {
     const unit = item.recipient.organization;
     return unit ? organizationName(unit, this.language.current()) : item.owner.name;
-  }
-
-  unitName(unit: OrganizationSummary): string {
-    return organizationName(unit, this.language.current());
   }
 
   /**

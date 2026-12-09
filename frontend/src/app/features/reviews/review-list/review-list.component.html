@@ -57,21 +57,16 @@
             }
           </mat-select>
         </mat-form-field>
-        <mat-form-field class="reviews__filter" subscriptSizing="dynamic">
-          <mat-label>{{ 'reviews.filters.unit' | transloco }}</mat-label>
-          <mat-select
-            [ngModel]="filters().organizationId"
-            (ngModelChange)="filter({ organizationId: $event })"
-            data-testid="review-filter-unit"
-          >
-            <mat-option [value]="null">{{ 'reviews.filters.all' | transloco }}</mat-option>
-            @for (unit of units(); track unit.id) {
-              <mat-option [value]="unit.id" [class.reviews__child]="unit.type === 'DEPARTMENT'">
-                {{ unitName(unit) }}
-              </mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-unit-picker
+          class="reviews__filter"
+          [ngModel]="filters().organizationId"
+          (ngModelChange)="filter({ organizationId: $event })"
+          [units]="units()"
+          label="reviews.filters.unit"
+          noneLabel="reviews.filters.all"
+          subscriptSizing="dynamic"
+          testId="review-filter-unit"
+        />
         <mat-form-field class="reviews__filter" subscriptSizing="dynamic">
           <mat-label>{{ 'reviews.filters.check' | transloco }}</mat-label>
           <mat-select

@@ -742,6 +742,9 @@
     "text": "You can sign in as soon as the connection returns.",
     "retry": "Try again"
   },
+  "unitPicker": {
+    "noMatches": "No units match"
+  },
   "categories": {
     "suggestions": "Suggested categories",
     "levels": {

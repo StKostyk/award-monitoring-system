@@ -11,16 +11,15 @@ import {
 } from '@angular/material/dialog';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 
 import { OrganizationRef } from '../../../core/auth/user-profile';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { OrganizationSummary } from '../../../core/organizations/organizations.service';
-import { organizationName } from '../../../shared/organization-name';
 import { PeopleService, Person } from '../people.service';
 import { UsersService } from '../users.service';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 
 /** The account whose membership is confirmed, or which takes over a colleague's awards. */
 export interface MembershipDialogData {
@@ -46,14 +45,13 @@ const CANDIDATES = 100;
 @Component({
   selector: 'app-confirm-membership-dialog',
   imports: [
+    UnitPickerComponent,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,
     MatDialogActions,
     MatFormField,
     MatLabel,
-    MatSelect,
-    MatOption,
     MatRadioGroup,
     MatRadioButton,
     MatButton,
@@ -114,10 +112,6 @@ export class ConfirmMembershipDialogComponent implements OnInit {
         this.person.setValue(null);
         this.candidates.set(people);
       });
-  }
-
-  name(organization: { name: string; nameUk: string | null }): string {
-    return organizationName(organization, this.language.current());
   }
 
   submittable(): boolean {

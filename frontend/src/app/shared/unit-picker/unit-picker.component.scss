@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+
+.unit-picker {
+  width: 100%;
+}
+
+.unit-picker__option {
+  padding-inline-start: calc(16px + var(--unit-depth, 0) * 20px);
+}
+
+.unit-picker__option--heading {
+  font-weight: 600;
+}
+
+.unit-picker__match {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

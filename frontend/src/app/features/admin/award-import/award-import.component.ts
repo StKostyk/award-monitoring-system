@@ -5,6 +5,7 @@ import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
+import { FormsModule } from '@angular/forms';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -32,6 +33,7 @@ import {
   ImportRow,
 } from '../award-import.service';
 import { PeopleService } from '../people.service';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 
 /** Problems the page explains in its own words; anything else shows the generic message. */
 const KNOWN = [
@@ -60,6 +62,8 @@ const ORGANIZATION_LENGTH = 255;
 @Component({
   selector: 'app-award-import',
   imports: [
+    FormsModule,
+    UnitPickerComponent,
     IconComponent,
     KyivDatePipe,
     MatButton,
