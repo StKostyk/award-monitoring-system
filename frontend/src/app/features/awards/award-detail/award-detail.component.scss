@@ -134,3 +134,9 @@
   margin-inline-start: 8px;
   vertical-align: middle;
 }
+
+.award-detail__proposal-note {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}

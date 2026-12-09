@@ -119,6 +119,7 @@ describe('AwardFormComponent', () => {
     update: vi.fn(),
     submit: vi.fn(),
     remove: vi.fn(),
+    proposeCategory: vi.fn(),
     suggestions: vi.fn((): Observable<CategorySuggestion[]> => of([])),
     recipientUnits: vi.fn((): Observable<UnitRef[]> => of([])),
   };
@@ -1150,6 +1151,100 @@ describe('AwardFormComponent', () => {
 
     expect(component.retiredCategory()?.id).toBe(44);
     expect(component.form.controls.categoryId.value).toBe(44);
+  });
+
+  describe('category proposal (9.2.19)', () => {
+    const nationalRoot = {
+      id: 10,
+      name: 'National Awards',
+      nameUk: 'Національні нагороди',
+      level: 'NATIONAL' as const,
+    };
+    const proposal = {
+      name: 'Премія НАН для молодих',
+      level: 'NATIONAL' as const,
+      note: 'Щорічна',
+    };
+
+    function proposalBox(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('[data-testid="award-proposal"]');
+    }
+
+    it('ac1_a_proposal_gives_the_draft_the_root_of_its_level_and_is_sent_after_the_save', async () => {
+      await open(null);
+      dialog.open.mockReturnValue({ afterClosed: () => of(proposal) });
+      type('titleUk', 'Премія');
+
+      component.proposeCategory('Премія НАН');
+      fixture.detectChanges();
+
+      expect(dialog.open.mock.calls.at(-1)?.[1]).toEqual(
+        expect.objectContaining({ data: { name: 'Премія НАН', level: null, note: null } }),
+      );
+      expect(component.form.controls.categoryId.value).toBe(10);
+      expect(proposalBox()?.textContent).toContain('categories.propose.shown');
+      expect(proposalBox()?.textContent).toContain('categories.propose.unsaved');
+
+      service.create.mockReturnValue(created(award({ category: nationalRoot })));
+      service.proposeCategory.mockReturnValue(
+        of(
+          award({
+            category: nationalRoot,
+            version: 2,
+            proposedCategory: { name: proposal.name, note: 'Щорічна' },
+          }),
+        ),
+      );
+      component.save();
+      fixture.detectChanges();
+
+      expect(service.proposeCategory).toHaveBeenCalledWith(5, proposal, 1);
+      expect(component.proposal()).toBeNull();
+      expect(component.shownProposal()).toEqual({ ...proposal, note: 'Щорічна' });
+      expect(proposalBox()?.textContent).not.toContain('categories.propose.unsaved');
+    });
+
+    it('ac1_choosing_a_catalogue_category_drops_the_unsaved_proposal', async () => {
+      await open(null);
+      dialog.open.mockReturnValue({ afterClosed: () => of(proposal) });
+      type('titleUk', 'Премія');
+      component.proposeCategory('');
+
+      type('categoryId', 13);
+      fixture.detectChanges();
+      service.create.mockReturnValue(created(award()));
+      component.save();
+
+      expect(component.proposal()).toBeNull();
+      expect(proposalBox()).toBeNull();
+      expect(service.proposeCategory).not.toHaveBeenCalled();
+    });
+
+    it('ac1_a_saved_proposal_shows_until_it_is_withdrawn', async () => {
+      service.get.mockReturnValue(
+        of(award({ category: nationalRoot, proposedCategory: { name: 'Премія НАН', note: null } })),
+      );
+      await open('5');
+      fixture.detectChanges();
+
+      expect(proposalBox()?.textContent).toContain('categories.propose.counted');
+
+      fixture.nativeElement.querySelector('[data-testid="award-proposal-drop"]').click();
+      fixture.detectChanges();
+
+      expect(component.form.controls.categoryId.value).toBeNull();
+      expect(proposalBox()).toBeNull();
+    });
+
+    it('ac1_a_cancelled_dialog_changes_nothing', async () => {
+      await open(null);
+      dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+
+      component.proposeCategory('Щось');
+
+      expect(component.form.controls.categoryId.value).toBeNull();
+      expect(component.proposal()).toBeNull();
+    });
   });
 
   describe('category suggestions', () => {
@@ -2391,7 +2486,12 @@ describe('AwardFormComponent', () => {
       const ids = Array.from(
         document.querySelectorAll<HTMLElement>('[data-testid^="category-option-"]'),
       ).map((option) => option.dataset['testid']);
-      expect(ids).toEqual(['category-option-none', 'category-option-13', 'category-option-10']);
+      expect(ids).toEqual([
+        'category-option-none',
+        'category-option-13',
+        'category-option-10',
+        'category-option-propose',
+      ]);
     });
 
     it('ac5_the_recipient_is_a_segmented_control', async () => {

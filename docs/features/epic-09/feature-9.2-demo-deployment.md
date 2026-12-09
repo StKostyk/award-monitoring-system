@@ -618,6 +618,18 @@ service running, a scanned certificate PDF.
     колегу без облікового запису" and "Змінити кафедру" (admin, `http://localhost/admin/users`) and on
     `http://localhost/register` (faculty headings that cannot be picked). On `http://localhost/awards` (employee) the category filter is a typeahead like
     the new award form; type `подяка` and pick one; "Скинути фільтри" empties the field. Repeat once in English.
+30. `http://localhost/awards/new` (employee), "Заповнити без документа": title `Грамота обласного конкурсу`, type
+    `Обласна премія` in "Категорія" and pick the last option "Немає в списку? Запропонуйте нову категорію".
+    Expected: a dialog with the typed name, "Найближчий рівень" and an optional note; choose "Регіональний", save.
+    The category field shows "Регіональні нагороди" and a box "Запропонована категорія: «Обласна премія»" with
+    "Змінити" and "Відкликати"; "Зберегти чернетку", reload: the box stays. Submit the award, then sign in as admin:
+    `http://localhost/admin/category-proposals` (menu "Запропоновані категорії") lists the proposal with "Нагород: 1",
+    the level and the note. "Розглянути" → "Додати як нову категорію", English name `Regional prize` (the Ukrainian
+    name is filled in), "Зберегти": the row disappears and a message names the category. As the employee, the award
+    now shows "Обласна премія" as its category; `psql`: `select category_id, proposed_category, impact_score from
+    awards where title_uk = 'Грамота обласного конкурсу'` gives the new category, NULL and 70. "Обрати наявну
+    категорію" maps a second proposal to an existing category the same way; an employee opening
+    `/admin/category-proposals` lands on the forbidden page.
 
 ### Detours
 

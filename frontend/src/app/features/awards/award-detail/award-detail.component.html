@@ -43,6 +43,18 @@
             }
             <dt>{{ 'awards.fields.category' | transloco }}</dt>
             <dd data-testid="award-detail-category">{{ category(award) || '—' }}</dd>
+            @if (award.proposedCategory; as proposed) {
+              <dt>{{ 'categories.propose.detail' | transloco }}</dt>
+              <dd data-testid="award-detail-proposal">
+                «{{ proposed.name }}»
+                <span class="award-detail__proposal-note">{{
+                  'categories.propose.detailNote' | transloco
+                }}</span>
+                @if (proposed.note) {
+                  <q class="award-detail__proposal-note">{{ proposed.note }}</q>
+                }
+              </dd>
+            }
             <dt>{{ 'awards.fields.awardingOrganization' | transloco }}</dt>
             <dd>{{ award.awardingOrganization || '—' }}</dd>
             <dt>{{ 'awards.fields.awardDate' | transloco }}</dt>

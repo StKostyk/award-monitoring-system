@@ -35,6 +35,7 @@ import ua.edu.chnu.awards.organization.dto.OrganizationRef;
  * @param ownerWithoutAccount  true when the owner has no account of their own yet
  * @param managedByCaller      true when the caller manages the award in place of an owner without an account
  * @param source               how the award was entered
+ * @param proposedCategory     category proposed when none fitted, null when none waits
  */
 @SuppressWarnings("PMD.CommentSize")
 public record AwardResponse(Long id, String title, String titleUk, String description, String descriptionUk,
@@ -43,5 +44,6 @@ public record AwardResponse(Long id, String title, String titleUk, String descri
                             AwardRecipient recipient, OrganizationRef organization, RequestSummary request,
                             List<AwardWarning> warnings, AwardVisibility visibility,
                             Instant createdAt, Instant updatedAt, Long version,
-                            boolean ownerWithoutAccount, boolean managedByCaller, AwardSource source) {
+                            boolean ownerWithoutAccount, boolean managedByCaller, AwardSource source,
+                            ProposedCategory proposedCategory) {
 }

@@ -232,6 +232,19 @@ export interface Award {
   createdAt: string;
   updatedAt: string;
   version: number;
+  /** A category proposed because none fitted, while it waits; `category` is then the root of its level. */
+  proposedCategory?: ProposedCategory | null;
+}
+
+/** A category proposed for an award when none of the catalogue fits (9.2.19). */
+export interface ProposedCategory {
+  name: string;
+  note: string | null;
+}
+
+/** A proposal as entered: the name, the closest level, whose root category the award takes meanwhile, a note. */
+export interface CategoryProposal extends ProposedCategory {
+  level: RecognitionLevel;
 }
 
 /** A created award, and whether an earlier request with the same key had already created it. */
@@ -437,6 +450,11 @@ export class AwardsService {
     return this.http.put<Award>(`${this.base}/${id}`, { ...form, version });
   }
 
+  /** Proposes a new category for a draft; the draft takes the root category of the level meanwhile. */
+  proposeCategory(id: number, proposal: CategoryProposal, version: number): Observable<Award> {
+    return this.http.put<Award>(`${this.base}/${id}/category-proposal`, { ...proposal, version });
+  }
+
   remove(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
@@ -504,6 +522,11 @@ export class AwardsService {
       `${environment.apiUrl}/award-categories/suggestions`,
       { params },
     );
+  }
+
+  /** Forgets the fetched category tree, so that the next read shows a category added since. */
+  refreshCategories(): void {
+    this.catalogue$ = undefined;
   }
 
   /** The category tree, fetched once while the app is open; a failed fetch is tried again next time. */

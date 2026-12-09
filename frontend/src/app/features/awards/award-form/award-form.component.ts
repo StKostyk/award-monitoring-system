@@ -101,10 +101,12 @@ import {
   AwardForm,
   AwardsService,
   CategoryNode,
+  CategoryProposal,
   CategoryRef,
   CategorySuggestion,
   DuplicateMatch,
   MAX_AGE_YEARS,
+  RecognitionLevel,
   SUGGESTION_MIN_LENGTH,
   UnitRef,
   awardTitle,
@@ -113,6 +115,10 @@ import {
   flattenCategories,
   isRecent,
 } from '../awards.service';
+import {
+  CategoryProposalData,
+  CategoryProposalDialogComponent,
+} from '../category-proposal-dialog/category-proposal-dialog.component';
 import { CategoryTypeaheadComponent } from '../category-typeahead/category-typeahead.component';
 import { confirmAction } from '../confirm-dialog/confirm-dialog.component';
 import {
@@ -279,6 +285,8 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   readonly attached = signal<number | null>(null);
   readonly suggestions = signal<CategorySuggestion[]>([]);
   readonly categoryChosen = signal(false);
+  /** A category proposed in this form and not saved yet; sent right after the next save of the draft. */
+  readonly proposal = signal<CategoryProposal | null>(null);
   readonly documentCount = signal(0);
   readonly units = signal<UnitRef[]>([]);
   readonly unitChosen = signal(false);
@@ -395,6 +403,21 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   );
   /** The first document of the draft, shown beside the form. */
   readonly preview = signal<AwardDocument | null>(null);
+  /**
+   * The category proposal shown under the category field: the one entered here, or the one saved with the draft
+   * while the draft keeps the root category it was given.
+   */
+  readonly shownProposal = computed<CategoryProposal | null>(() => {
+    const entered = this.proposal();
+    if (entered) {
+      return entered;
+    }
+    const award = this.current();
+    const saved = award?.proposedCategory;
+    return saved && award.category && this.values().categoryId === award.category.id
+      ? { ...saved, level: award.category.level }
+      : null;
+  });
   readonly categoryOptions = computed<CategoryRef[]>(() => {
     const all = this.categories().map((item) => item.category);
     const retired = this.retiredCategory();
@@ -479,9 +502,13 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     this.form.controls.awardDate.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((date) => this.recentDate.set(isRecent(date, this.today)));
-    this.form.controls.categoryId.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.categoryChosen.set(id !== null));
+    this.form.controls.categoryId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
+      this.categoryChosen.set(id !== null);
+      const entered = this.proposal();
+      if (entered && id !== this.rootOf(entered.level)) {
+        this.proposal.set(null);
+      }
+    });
     for (const name of EXTRACTED_FIELD_NAMES) {
       this.form.controls[name].valueChanges
         .pipe(takeUntilDestroyed())
@@ -907,6 +934,51 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
       });
   }
 
+  /**
+   * Asks for a category that is not in the catalogue; the draft takes the root category of the chosen level
+   * until an administrator settles the proposal, which is sent with the next save.
+   *
+   * @param typed the text typed in the category field
+   */
+  proposeCategory(typed: string): void {
+    const shown = this.shownProposal();
+    const data: CategoryProposalData = {
+      name: typed || shown?.name || '',
+      level: shown?.level ?? this.suggestions()[0]?.level ?? null,
+      note: shown?.note ?? null,
+    };
+    this.dialog
+      .open(CategoryProposalDialogComponent, { data, width: '520px' })
+      .afterClosed()
+      .pipe(filter((result): result is CategoryProposal => !!result))
+      .subscribe((result) => {
+        const root = this.rootOf(result.level);
+        if (root === null) {
+          return;
+        }
+        this.proposal.set(result);
+        const control = this.form.controls.categoryId;
+        control.setValue(root);
+        control.markAsDirty();
+        control.markAsTouched();
+      });
+  }
+
+  /** Drops the proposed category; the category is chosen again. */
+  dropProposal(): void {
+    this.proposal.set(null);
+    const control = this.form.controls.categoryId;
+    control.setValue(null);
+    control.markAsDirty();
+  }
+
+  private rootOf(level: RecognitionLevel): number | null {
+    return (
+      this.categories().find((item) => item.depth === 0 && item.category.level === level)?.category
+        .id ?? null
+    );
+  }
+
   remove(): void {
     const id = this.id;
     if (id === null || !this.removable() || this.saving()) {
@@ -1130,6 +1202,24 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   }
 
   private store(): Observable<Award> {
+    return this.storeForm().pipe(switchMap((award) => this.storeProposal(award)));
+  }
+
+  /** Sends the category proposal entered since the last save, once the draft it belongs to is saved. */
+  private storeProposal(award: Award): Observable<Award> {
+    const entered = this.proposal();
+    if (!entered || award.category?.id !== this.rootOf(entered.level)) {
+      return of(award);
+    }
+    return this.service.proposeCategory(award.id, entered, award.version).pipe(
+      tap((proposed) => {
+        this.proposal.set(null);
+        this.show(proposed);
+      }),
+    );
+  }
+
+  private storeForm(): Observable<Award> {
     const value = this.value();
     if (this.id !== null) {
       return this.service

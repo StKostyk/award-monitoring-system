@@ -38,7 +38,8 @@
     "users": "Users",
     "user": "User",
     "commandCentre": "Command centre",
-    "import": "Award import"
+    "import": "Award import",
+    "categoryProposals": "Proposed categories"
   },
   "app": {
     "language": "UK",
@@ -762,6 +763,26 @@
       "KEYWORD": "keywords",
       "ORGANISATION": "university unit",
       "HISTORY": "chosen before"
+    },
+    "propose": {
+      "option": "Not listed? Suggest a new category",
+      "title": "Suggest a new category",
+      "intro": "Name the category and choose the closest level. The award is counted at that level until an administrator adds the category or chooses an existing one; the award then follows.",
+      "name": "Category name",
+      "nameRequired": "Enter the name of the category",
+      "level": "Closest level",
+      "levelHint": "The award is counted at this level meanwhile",
+      "levelRequired": "Choose the closest level",
+      "note": "Note to the administrator (optional)",
+      "cancel": "Cancel",
+      "save": "Suggest",
+      "shown": "Suggested category: «{{name}}»",
+      "counted": "Counted at the level «{{level}}» until an administrator settles it.",
+      "unsaved": "It is sent when the draft is saved.",
+      "edit": "Change",
+      "drop": "Withdraw",
+      "detail": "Suggested category",
+      "detailNote": "Waiting for an administrator; counted at the level of the category above."
     }
   },
   "admin": {
@@ -1102,6 +1123,34 @@
         "network": "The server cannot be reached. Try again.",
         "template": "The template could not be downloaded.",
         "unknown": "Something went wrong. Try again."
+      }
+    },
+    "proposals": {
+      "title": "Proposed categories",
+      "count": "Waiting: {{count}}",
+      "intro": "Categories suggested by the people entering awards when none of the catalogue fitted. Add a category under its level or map the suggestion to an existing category; every award waiting with it moves there.",
+      "empty": "No category suggestions are waiting.",
+      "failed": "The suggestions could not be loaded.",
+      "retry": "Try again",
+      "awards": "Awards: {{count}}",
+      "settleAction": "Settle",
+      "settled": "Awards moved to «{{category}}»: {{count}}",
+      "settle": {
+        "title": "Settle «{{name}}»",
+        "mode": "What the suggestion becomes",
+        "add": "Add as a new category",
+        "map": "Use an existing category",
+        "addHint": "The category is added under the level «{{level}}».",
+        "newName": "Name in English",
+        "newNameUk": "Name in Ukrainian",
+        "nameRequired": "Enter the English name",
+        "category": "Existing category",
+        "categoryRequired": "Choose a category",
+        "taken": "A category with this name already exists",
+        "gone": "The suggestion was settled in the meantime",
+        "failed": "The suggestion could not be settled. Try again.",
+        "cancel": "Cancel",
+        "save": "Settle"
       }
     }
   },

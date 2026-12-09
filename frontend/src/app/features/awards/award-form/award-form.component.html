@@ -322,7 +322,42 @@
               label="awards.fields.category"
               noneLabel="awards.form.noCategory"
               [error]="errorKey('categoryId')"
+              [proposable]="true"
+              (propose)="proposeCategory($event)"
             />
+            @if (shownProposal(); as proposed) {
+              <div class="award-form__proposal" role="status" data-testid="award-proposal">
+                <div class="award-form__proposal-text">
+                  <strong data-testid="award-proposal-name">{{
+                    'categories.propose.shown' | transloco: { name: proposed.name }
+                  }}</strong>
+                  <span
+                    >{{
+                      'categories.propose.counted'
+                        | transloco: { level: 'categories.levels.' + proposed.level | transloco }
+                    }}{{ proposal() ? ' ' + ('categories.propose.unsaved' | transloco) : '' }}</span
+                  >
+                </div>
+                <div class="award-form__proposal-actions">
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="proposeCategory('')"
+                    data-testid="award-proposal-edit"
+                  >
+                    {{ 'categories.propose.edit' | transloco }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="dropProposal()"
+                    data-testid="award-proposal-drop"
+                  >
+                    {{ 'categories.propose.drop' | transloco }}
+                  </button>
+                </div>
+              </div>
+            }
             <ng-container [ngTemplateOutlet]="categorySuggestions" />
           }
 
