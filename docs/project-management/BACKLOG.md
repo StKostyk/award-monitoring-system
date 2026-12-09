@@ -237,7 +237,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.11 | Sender display name in outgoing mail | 1 | ✅ Done | SCRUM-200 | [#553](https://github.com/StKostyk/award-monitoring-system/issues/553) |
 | 9.2.12 | Award form in steps on phones | 5 | ✅ Done | SCRUM-136 | [#381](https://github.com/StKostyk/award-monitoring-system/issues/381) |
 | 9.2.13 | Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 2 | ✅ Done | SCRUM-203 | [#563](https://github.com/StKostyk/award-monitoring-system/issues/563) |
-| 9.2.14 | Demo seed: university-wide sample data for the demo server | 3 | 👀 In review (13) | SCRUM-250 | [#687](https://github.com/StKostyk/award-monitoring-system/issues/687) |
+| 9.2.14 | Demo seed: university-wide sample data for the demo server | 3 | ✅ Done | SCRUM-250 | [#687](https://github.com/StKostyk/award-monitoring-system/issues/687) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |
