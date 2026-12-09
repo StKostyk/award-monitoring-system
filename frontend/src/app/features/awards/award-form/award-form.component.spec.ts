@@ -2428,6 +2428,8 @@ describe('AwardFormComponent', () => {
       narrow = true;
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: narrow && query === '(max-width: 600px)',
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       }));
     });
 
