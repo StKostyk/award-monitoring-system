@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Demo seed with 120 fictional employees in twelve faculties and about 600 approved awards, so the university analytics, highlights and board report have data on the demo server
 - Every retraining of the field model compares it with the (field, rule) lookup and ships the lookup only when it is better on more than 15 persons.
 - Model report: Brier difference of the chosen model to each baseline with a paired cluster bootstrap interval and figure
 - Batch approval shows the share of wrong documents among matching calibration documents with an exact (Clopper-Pearson) 90 % upper bound (SCRUM-242)

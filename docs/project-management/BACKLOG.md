@@ -169,7 +169,7 @@ Tracker: [EPIC-06-COMPLIANCE-AUDIT-STATUS.md](../epics/EPIC-06-COMPLIANCE-AUDIT-
 | 6.1.5 | Erasure across modules with anonymised awards | 8 | ✅ Done | SCRUM-90 | [#256](https://github.com/StKostyk/award-monitoring-system/issues/256) |
 | 6.1.6 | Mails without a reverse DNS lookup per message | 2 | ✅ Done | SCRUM-93 | [#266](https://github.com/StKostyk/award-monitoring-system/issues/266) |
 | 6.1.7 | Shared erasure guard, postponement enum and consent append helper | 2 | ✅ Done | SCRUM-94 | [#268](https://github.com/StKostyk/award-monitoring-system/issues/268) |
-| 6.1.8 | Base the award record on public task in the privacy notice, mails and documents | 3 | 👀 In review (13) | SCRUM-249 | [#683](https://github.com/StKostyk/award-monitoring-system/issues/683) |
+| 6.1.8 | Base the award record on public task in the privacy notice, mails and documents | 3 | ✅ Done | SCRUM-249 | [#683](https://github.com/StKostyk/award-monitoring-system/issues/683) |
 | 6.2.1 | Nightly retention job with configurable policies | 5 | ✅ Done | SCRUM-91 | [#257](https://github.com/StKostyk/award-monitoring-system/issues/257) |
 | 6.2.2 | Compliance page for retention runs, erasures and legal holds | 5 | ✅ Done | SCRUM-92 | [#258](https://github.com/StKostyk/award-monitoring-system/issues/258) |
 | 6.2.3 | Retention of accounts, consent records and audit partitions | 5 | ✅ Done | SCRUM-95 | [#272](https://github.com/StKostyk/award-monitoring-system/issues/272) |
@@ -237,6 +237,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.11 | Sender display name in outgoing mail | 1 | ✅ Done | SCRUM-200 | [#553](https://github.com/StKostyk/award-monitoring-system/issues/553) |
 | 9.2.12 | Award form in steps on phones | 5 | ✅ Done | SCRUM-136 | [#381](https://github.com/StKostyk/award-monitoring-system/issues/381) |
 | 9.2.13 | Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 2 | ✅ Done | SCRUM-203 | [#563](https://github.com/StKostyk/award-monitoring-system/issues/563) |
+| 9.2.14 | Demo seed: university-wide sample data for the demo server | 3 | ✅ Done | SCRUM-250 | [#687](https://github.com/StKostyk/award-monitoring-system/issues/687) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |

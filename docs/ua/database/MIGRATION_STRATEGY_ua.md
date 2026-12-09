@@ -111,7 +111,8 @@ src/main/resources/
         ├── local/
         │   └── R__seed_users_dev.sql
         └── demo/
-            └── R__seed_users_demo.sql
+            ├── R__seed_users_demo.sql
+            └── R__seed_users_demo_university.sql
 ```
 
 `db/migration` містить схему й довідкові дані та виконується в кожному середовищі. `db/seed/local` містить демонстраційні облікові записи й додається до `spring.flyway.locations` лише профілями `local` і `docker`; виробничий профіль його не бачить. `db/seed/demo` містить вигадані облікові записи `@demo.example` для розгорнутої демонстрації: він виконується, лише якщо його вказано в `FLYWAY_LOCATIONS`, і нічого не вставляє, доки не задано `DEMO_PASSWORD_HASH` (ADR-021, [DEMO_DEPLOYMENT](../../deployment/DEMO_DEPLOYMENT.md)). Повторювані скрипти виконуються в алфавітному порядку опису, тож початкові дані, що залежать від інших, називають так, щоб вони сортувалися після них.
