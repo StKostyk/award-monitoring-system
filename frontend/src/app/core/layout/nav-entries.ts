@@ -11,6 +11,7 @@ import {
   canReadOwnAnalytics,
   canReadUnitAnalytics,
   canReview,
+  canSettleCategories,
   roleHome,
 } from '../auth/permissions';
 
@@ -51,6 +52,13 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   entry('reviews', '/reviews', 'reviews.title', 'clipboard-check', canReview),
   entry('users', '/admin/users', 'admin.users.title', 'users', canReadDirectory),
   entry('import', '/admin/import', 'admin.import.title', 'upload', canManagePeople),
+  entry(
+    'category-proposals',
+    '/admin/category-proposals',
+    'admin.proposals.title',
+    'lightbulb',
+    canSettleCategories,
+  ),
   entry('delegations', '/delegations', 'delegations.title', 'arrow-left-right', canDelegate),
   entry('compliance', '/compliance', 'compliance.title', 'shield-check', canReadCompliance),
 ];

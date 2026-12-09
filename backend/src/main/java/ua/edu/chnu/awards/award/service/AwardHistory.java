@@ -102,6 +102,17 @@ public class AwardHistory {
         documents.checkDocuments(award);
     }
 
+    /**
+     * Records that an administrator settled the category proposed for an award, inside the caller's transaction.
+     *
+     * @param award   the award, flushed so that its version number is current
+     * @param comment what the proposal became
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void proposalSettled(Award award, String comment) {
+        record(award, VersionAction.CORRECTED, comment);
+    }
+
     private void record(Award award, VersionAction action) {
         record(award, action, null);
     }

@@ -242,6 +242,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.16 | New award page: document beside the form, ready-to-submit panel without a document | 5 | ✅ Done | SCRUM-252 | [#693](https://github.com/StKostyk/award-monitoring-system/issues/693) |
 | 9.2.17 | Spacing between widgets and between buttons in panels | 1 | ✅ Done | SCRUM-253 | [#694](https://github.com/StKostyk/award-monitoring-system/issues/694) |
 | 9.2.18 | Searchable unit and category filters | 5 | 👀 In review (13) | SCRUM-254 | [#695](https://github.com/StKostyk/award-monitoring-system/issues/695) |
+| 9.2.19 | Suggest a category when none fits | 5 | 👀 In review (13) | SCRUM-255 | [#696](https://github.com/StKostyk/award-monitoring-system/issues/696) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |

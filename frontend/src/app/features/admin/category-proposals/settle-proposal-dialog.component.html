@@ -1,0 +1,67 @@
+<h2 mat-dialog-title>{{ 'admin.proposals.settle.title' | transloco: { name: group.name } }}</h2>
+<mat-dialog-content>
+  <form class="settle" [formGroup]="form" (ngSubmit)="save()" id="settle-proposal-form" novalidate>
+    <mat-radio-group
+      class="settle__modes"
+      formControlName="mode"
+      [attr.aria-label]="'admin.proposals.settle.mode' | transloco"
+    >
+      <mat-radio-button value="ADD" data-testid="settle-mode-add">{{
+        'admin.proposals.settle.add' | transloco
+      }}</mat-radio-button>
+      <mat-radio-button value="MAP" data-testid="settle-mode-map">{{
+        'admin.proposals.settle.map' | transloco
+      }}</mat-radio-button>
+    </mat-radio-group>
+    @if (mode() === 'ADD') {
+      <p class="settle__hint">
+        {{
+          'admin.proposals.settle.addHint'
+            | transloco: { level: 'categories.levels.' + group.level | transloco }
+        }}
+      </p>
+      <mat-form-field>
+        <mat-label>{{ 'admin.proposals.settle.newName' | transloco }}</mat-label>
+        <input matInput formControlName="newName" [maxlength]="limit" data-testid="settle-name" />
+        @if (form.controls.newName.invalid) {
+          <mat-error>{{ 'admin.proposals.settle.nameRequired' | transloco }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'admin.proposals.settle.newNameUk' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="newNameUk"
+          [maxlength]="limit"
+          data-testid="settle-name-uk"
+        />
+      </mat-form-field>
+    } @else {
+      <app-category-typeahead
+        [control]="category"
+        [categories]="categories()"
+        label="admin.proposals.settle.category"
+        testId="settle-category"
+      />
+    }
+    @if (problem(); as key) {
+      <p class="settle__problem" role="alert" data-testid="settle-problem">
+        {{ key | transloco }}
+      </p>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close data-testid="settle-cancel">
+    {{ 'admin.proposals.settle.cancel' | transloco }}
+  </button>
+  <button
+    mat-flat-button
+    type="submit"
+    form="settle-proposal-form"
+    [disabled]="saving()"
+    data-testid="settle-save"
+  >
+    {{ 'admin.proposals.settle.save' | transloco }}
+  </button>
+</mat-dialog-actions>

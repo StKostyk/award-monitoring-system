@@ -20,6 +20,7 @@ import org.springframework.data.repository.query.Param;
 
 import ua.edu.chnu.awards.award.entity.Award;
 import ua.edu.chnu.awards.award.entity.AwardStatus;
+import ua.edu.chnu.awards.award.entity.RecognitionLevel;
 
 /**
  * Access to {@link Award} rows.
@@ -144,6 +145,36 @@ public interface AwardRepository extends JpaRepository<Award, Long>, JpaSpecific
      * @return true when at least one award is in another status
      */
     boolean existsByOwnerIdAndStatusNot(Long ownerId, AwardStatus status);
+
+    /**
+     * Awards waiting with a proposed category, with their category.
+     *
+     * @return the awards, oldest first
+     */
+    @Query("select a from Award a join fetch a.category where a.proposedCategory is not null"
+        + " order by a.createdAt, a.id")
+    List<Award> findWithProposedCategory();
+
+    /**
+     * Ids of the awards waiting with one proposed category at one level.
+     *
+     * @param name  the proposed name, compared without case and surrounding spaces
+     * @param level the level of their current category
+     * @return the ids in ascending order
+     */
+    @Query("select a.id from Award a join a.category c where lower(a.proposedCategory) = lower(trim(:name))"
+        + " and c.level = :level order by a.id")
+    List<Long> findIdsByProposal(@Param("name") String name, @Param("level") RecognitionLevel level);
+
+    /**
+     * Awards locked for update, in id order so that two callers never wait on each other.
+     *
+     * @param ids the awards
+     * @return the awards found, ascending by id
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Award a where a.id in :ids order by a.id")
+    List<Award> findAllForUpdate(@Param("ids") Collection<Long> ids);
 
     /**
      * The award count of one owner.

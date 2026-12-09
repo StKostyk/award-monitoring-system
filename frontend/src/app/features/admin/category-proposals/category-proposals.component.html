@@ -1,0 +1,41 @@
+<app-page-header
+  [heading]="'admin.proposals.title' | transloco"
+  [context]="loading() ? null : ('admin.proposals.count' | transloco: { count: groups().length })"
+/>
+
+<p class="proposals__intro">{{ 'admin.proposals.intro' | transloco }}</p>
+
+@if (failed()) {
+  <div class="proposals__failed" role="alert">
+    <span>{{ 'admin.proposals.failed' | transloco }}</span>
+    <button mat-button type="button" (click)="load()" data-testid="proposals-retry">
+      {{ 'admin.proposals.retry' | transloco }}
+    </button>
+  </div>
+} @else if (!loading() && !groups().length) {
+  <app-empty-state icon="lightbulb" [text]="'admin.proposals.empty' | transloco" />
+} @else {
+  <ul class="proposals" data-testid="proposals">
+    @for (group of groups(); track group.name + group.level) {
+      <li class="proposals__item" data-testid="proposal">
+        <div class="proposals__main">
+          <span class="proposals__name" data-testid="proposal-name">{{ group.name }}</span>
+          <span class="proposals__meta">
+            <span class="app-lv" [class]="'app-lv--' + group.level">{{
+              'categories.levels.' + group.level | transloco
+            }}</span>
+            <span data-testid="proposal-awards">{{
+              'admin.proposals.awards' | transloco: { count: group.awards }
+            }}</span>
+          </span>
+          @for (note of group.notes; track note) {
+            <q class="proposals__note">{{ note }}</q>
+          }
+        </div>
+        <button mat-flat-button type="button" (click)="settle(group)" data-testid="proposal-settle">
+          {{ 'admin.proposals.settleAction' | transloco }}
+        </button>
+      </li>
+    }
+  </ul>
+}

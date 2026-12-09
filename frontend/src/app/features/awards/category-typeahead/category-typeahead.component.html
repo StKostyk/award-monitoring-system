@@ -46,6 +46,14 @@
     @for (category of others(); track category.id) {
       <ng-container *ngTemplateOutlet="row; context: { $implicit: category }" />
     }
+    @if (proposable()) {
+      <mat-option
+        class="category-typeahead__propose"
+        [value]="proposeValue"
+        data-testid="category-option-propose"
+        >{{ 'categories.propose.option' | transloco }}</mat-option
+      >
+    }
   </mat-autocomplete>
   @if (error(); as key) {
     <mat-error>{{ key | transloco }}</mat-error>

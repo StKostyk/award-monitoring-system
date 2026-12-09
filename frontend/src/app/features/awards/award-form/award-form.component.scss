@@ -313,6 +313,36 @@
   overflow-wrap: anywhere;
 }
 
+.award-form__proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium, 12px);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.award-form__proposal-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.award-form__proposal-text span {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__proposal-actions {
+  display: flex;
+  gap: 4px;
+}
+
 .award-form__reading p,
 .award-form__reading-summary {
   margin: 0 0 8px;

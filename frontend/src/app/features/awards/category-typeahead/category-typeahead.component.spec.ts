@@ -41,6 +41,8 @@ const SUGGESTED: CategorySuggestion = { ...NATIONAL, score: 3, reasons: ['HISTOR
     label="awards.fields.category"
     [noneLabel]="noneLabel()"
     [error]="error()"
+    [proposable]="proposable()"
+    (propose)="proposed.push($event)"
   />`,
 })
 class HostComponent {
@@ -49,6 +51,8 @@ class HostComponent {
   readonly suggestions = signal<CategorySuggestion[]>([]);
   readonly noneLabel = signal<string | null>('awards.form.noCategory');
   readonly error = signal<string | null>(null);
+  readonly proposable = signal(false);
+  readonly proposed: string[] = [];
 }
 
 describe('CategoryTypeaheadComponent', () => {
@@ -111,6 +115,39 @@ describe('CategoryTypeaheadComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it('ac1_the_list_ends_with_the_new_category_option_only_where_it_is_offered', async () => {
+    await openPanel();
+    expect(optionIds()).not.toContain('category-option-propose');
+    leave();
+
+    host.proposable.set(true);
+    fixture.detectChanges();
+    await openPanel();
+    typeQuery('нема такої');
+    await fixture.whenStable();
+
+    expect(optionIds()).toEqual(['category-option-propose']);
+    expect(
+      document.querySelector('[data-testid="category-option-propose"]')?.textContent,
+    ).toContain('categories.propose.option');
+  });
+
+  it('ac1_choosing_the_new_category_option_hands_over_the_typed_text_and_keeps_the_category', async () => {
+    host.proposable.set(true);
+    host.control.setValue(FACULTY.id);
+    fixture.detectChanges();
+    await openPanel();
+    typeQuery('  Обласна премія ');
+    await fixture.whenStable();
+
+    document.querySelector<HTMLElement>('[data-testid="category-option-propose"]')?.click();
+    await settle();
+
+    expect(host.proposed).toEqual(['Обласна премія']);
+    expect(host.control.value).toBe(FACULTY.id);
+    expect(input().value).toBe('Подяка декана');
+  });
 
   it('ac4_typing_filters_the_categories_by_name_in_either_language', async () => {
     await openPanel();

@@ -20,3 +20,9 @@
 .category-typeahead__level {
   flex: none;
 }
+
+.category-typeahead__propose {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+}
