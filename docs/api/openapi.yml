@@ -6619,7 +6619,10 @@ components:
         least 4; the mean, drift and least-squares models are compared by rolling-origin one-step mean absolute
         error and the best is extended by one year; the 90 % interval is the union of the forecast +- 1.645 x
         max(RMSE of those errors, sqrt(forecast)) and the least-squares prediction interval (Student t, n - 2
-        degrees of freedom), clamped at 0. Otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1, 5.3.4)
+        degrees of freedom). When the period includes the running year `year`, `estimate` and `lower` are never below
+        the awards approved in it so far and `upper` never below that count + 1.645 x its square root (otherwise both
+        are clamped at 0); `model` and `slope` describe the model before that floor. Otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1, 5.3.4,
+        9.2.15)
       properties:
         status:
           type: string
@@ -6636,16 +6639,16 @@ components:
           description: The year after `basis.to`
         estimate:
           type: [integer, 'null']
-          description: The forecast for `year`, rounded, never below 0
+          description: The forecast for `year`, rounded, never below the count approved in `year` so far when the period includes it, else never below 0
         model:
           type: [string, 'null']
           enum: [MEAN, DRIFT, LINEAR, null]
         lower:
           type: [integer, 'null']
-          description: Lower end of the 90 % interval, rounded, never below 0
+          description: Lower end of the 90 % interval, rounded, never below the count approved in `year` so far when the period includes it, else never below 0
         upper:
           type: [integer, 'null']
-          description: Upper end of the 90 % interval, rounded
+          description: Upper end of the 90 % interval, rounded, never below that count + 1.645 x its square root
 
     ComplianceSummary:
       type: object

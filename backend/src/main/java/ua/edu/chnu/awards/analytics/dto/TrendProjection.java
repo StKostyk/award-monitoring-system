@@ -12,10 +12,12 @@ import ua.edu.chnu.awards.award.dto.YearRange;
  * @param basis    the complete years; null with too few
  * @param slope    awards per year of the chosen model, one decimal (0 for the mean); null with too few
  * @param year     the year after the basis; null with too few
- * @param estimate the forecast, rounded, never below 0; null with too few
+ * @param estimate the forecast, rounded, never below the count approved in a running year so far (else 0); null
+ *                 with too few
  * @param model    the chosen model; null with too few
- * @param lower    the lower end of the 90 % interval, rounded, never below 0; null with too few
- * @param upper    the upper end of the 90 % interval, rounded; null with too few
+ * @param lower    the lower end of the 90 % interval, rounded, never below that count; null with too few
+ * @param upper    the upper end of the 90 % interval, rounded, never below that count plus 1.645 times its square
+ *                 root; null with too few
  */
 public record TrendProjection(Status status, YearRange basis, BigDecimal slope, Integer year, Long estimate,
                               Model model, Long lower, Long upper) {

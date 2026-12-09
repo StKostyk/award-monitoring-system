@@ -77,6 +77,41 @@ class ProjectionHelperTest {
     }
 
     @Test
+    void ac9_2_15_1_theEstimateIsNeverBelowTheCountSoFar() {
+        TrendProjection projection = ProjectionHelper.of(years(2022, 40, 30, 20, 10, 3), CURRENT_YEAR);
+
+        assertThat(projection.estimate()).isEqualTo(3L);
+        assertThat(projection.lower()).isEqualTo(3L);
+        assertThat(projection.upper()).isEqualTo(6L);
+    }
+
+    @Test
+    void ac9_2_15_2_theIntervalIsNeverBelowTheCountSoFar() {
+        TrendProjection projection = ProjectionHelper.of(years(2022, 20, 30, 10, 25, 5), CURRENT_YEAR);
+
+        assertThat(projection.estimate()).isEqualTo(21L);
+        assertThat(projection.lower()).isEqualTo(5L);
+        assertThat(projection.upper()).isEqualTo(68L);
+    }
+
+    @Test
+    void ac9_2_15_3_aForecastAboveTheCountSoFarIsUnchanged() {
+        TrendProjection projection = ProjectionHelper.of(years(2022, 10, 12, 14, 16, 4), CURRENT_YEAR);
+
+        assertThat(projection.estimate()).isEqualTo(18L);
+        assertThat(projection.lower()).isEqualTo(11L);
+        assertThat(projection.upper()).isEqualTo(25L);
+    }
+
+    @Test
+    void ac9_2_15_3_aPeriodEndingBeforeTheForecastYearHasNoFloor() {
+        TrendProjection projection = ProjectionHelper.of(years(2020, 40, 30, 20, 10), CURRENT_YEAR);
+
+        assertThat(projection.year()).isEqualTo(2024);
+        assertThat(projection.estimate()).isZero();
+    }
+
+    @Test
     void ac4_aLineWinsWhenItForecastsBetterThanTheDrift() {
         TrendProjection projection = ProjectionHelper.of(years(2020, 10, 20, 18, 30, 34, 40), CURRENT_YEAR);
 
