@@ -606,6 +606,11 @@ service running, a scanned certificate PDF.
     low-confidence fields in gold; in the form the read fields are outlined blue, low-confidence ones gold with
     "Прочитано з низькою впевненістю: перевірте". At 360 px the page sits above the form and the recipient
     choice is a vertical segmented control; dark theme and English read the same.
+28. `http://localhost/analytics/university` as `rector` and `http://localhost/analytics` as `dean.fmi` at 360, 800,
+    1280 and 1600 px. Expected: a 16 px gap between all panes in both columns and below the period line. Then
+    `http://localhost/admin/users/<id>` as `admin` for an active user with a confirmed membership: "Призначити
+    роль" and "Змінити кафедру" keep an 8 px gap side by side and stacked at 360 px; "До списку користувачів"
+    stands clear of the profile card below 960 px. On `http://localhost/reviews` the filters stand 16 px above "Черга".
 
 ### Detours
 
