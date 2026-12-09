@@ -20,7 +20,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Observable, filter, forkJoin, map, startWith, switchMap, tap } from 'rxjs';
@@ -34,6 +33,7 @@ import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-
 import { reviewerOf } from '../../reviews/review-problems';
 import { ReviewItem, ReviewsService, UserRef } from '../../reviews/reviews.service';
 import { AwardDocumentsComponent } from '../award-documents/award-documents.component';
+import { CategoryTypeaheadComponent } from '../category-typeahead/category-typeahead.component';
 import {
   DESCRIPTION_LIMIT,
   ORGANIZATION_LIMIT,
@@ -55,7 +55,6 @@ import {
   CategoryRef,
   CorrectableField,
   MAX_AGE_YEARS,
-  categoryName,
   flattenCategories,
 } from '../awards.service';
 import { confirmAction } from '../confirm-dialog/confirm-dialog.component';
@@ -96,6 +95,7 @@ type Values = Pick<AwardForm, CorrectableField>;
 @Component({
   selector: 'app-award-correction',
   imports: [
+    CategoryTypeaheadComponent,
     ReactiveFormsModule,
     MatFormField,
     MatLabel,
@@ -106,8 +106,6 @@ type Values = Pick<AwardForm, CorrectableField>;
     MatDatepickerInput,
     MatDatepickerToggle,
     MatSuffix,
-    MatSelect,
-    MatOption,
     MatAnchor,
     MatButton,
     MatProgressBar,
@@ -188,6 +186,11 @@ export class AwardCorrectionComponent implements OnInit, LeavesUnsavedChanges {
     return category && !this.categories().some((item) => item.category.id === category.id)
       ? category
       : null;
+  });
+  readonly categoryChoices = computed(() => {
+    const retired = this.retiredCategory();
+    const current = this.categories().map((item) => item.category);
+    return retired ? [retired, ...current] : current;
   });
   readonly recipient = computed(() => {
     const award = this.award();
@@ -279,10 +282,6 @@ export class AwardCorrectionComponent implements OnInit, LeavesUnsavedChanges {
     const blankReason =
       field === 'reason' && !errors?.['server'] && (errors?.['required'] || errors?.['pattern']);
     return blankReason ? 'awards.correction.reasonRequired' : fieldErrorKey(errors);
-  }
-
-  optionName(category: CategoryRef): string {
-    return categoryName(category, this.language.current());
   }
 
   private load(): void {

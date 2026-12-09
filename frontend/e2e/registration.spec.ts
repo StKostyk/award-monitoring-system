@@ -19,7 +19,8 @@ test.describe('registration', () => {
     await page.getByTestId('password').fill(password);
     await page.getByTestId('first-name').fill('Олена');
     await page.getByTestId('last-name').fill('Нова');
-    await page.getByRole('combobox', { name: 'Кафедра' }).click();
+    await page.getByRole('combobox', { name: 'Кафедра' }).fill('алгебр');
+    await expect(page.locator('.unit-picker__match').first()).toHaveText('алгебр');
     await page.getByRole('option', { name: 'Кафедра алгебри та інформатики' }).click();
     await page.getByTestId('register-submit').click();
     await expect(page.getByTestId('privacy-notice-required')).toBeVisible();

@@ -29,15 +29,16 @@ import { RoleAssignment, RoleType } from '../../../core/auth/user-profile';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { OrganizationSummary } from '../../../core/organizations/organizations.service';
 import { organizationTypesFor } from '../role-organizations';
-import { organizationName } from '../../../shared/organization-name';
 import { AdminUsersActions } from '../store/admin-users.actions';
 import { UserSummary, UsersService } from '../users.service';
 import { kyivToday } from '../../../shared/date-format';
 import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-intl';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 
 @Component({
   selector: 'app-assign-role-dialog',
   imports: [
+    UnitPickerComponent,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,
@@ -100,10 +101,6 @@ export class AssignRoleDialogComponent {
     forkJoin(organizationTypesFor(role).map((type) => this.api.organizations(type))).subscribe(
       (lists) => this.organizations.set(lists.flat()),
     );
-  }
-
-  name(organization: { name: string; nameUk: string | null }): string {
-    return organizationName(organization, this.language.current());
   }
 
   /** An Employee role in a department other than the user's own adds a role and does not move them. */

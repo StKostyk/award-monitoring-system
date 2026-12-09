@@ -13,15 +13,14 @@ import {
 } from '@angular/material/dialog';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { fieldProblems, knownProblem, problemType } from '../../../core/api/problem';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { organizationName } from '../../../shared/organization-name';
 import { UnitRef } from '../../awards/awards.service';
 import { PeopleService, Person, PersonForm } from '../people.service';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 
 const NAME_LENGTH = 100;
 
@@ -36,6 +35,7 @@ export interface PersonDialogData {
 @Component({
   selector: 'app-person-dialog',
   imports: [
+    UnitPickerComponent,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,
@@ -46,8 +46,6 @@ export interface PersonDialogData {
     MatHint,
     MatError,
     MatInput,
-    MatSelect,
-    MatOption,
     MatButton,
     RouterLink,
     TranslocoPipe,
@@ -140,10 +138,6 @@ export class PersonDialogComponent {
       next: (person) => this.ref.close(person),
       error: (err: unknown) => this.refused(err),
     });
-  }
-
-  name(unit: UnitRef): string {
-    return organizationName(unit, this.language.current());
   }
 
   private refused(err: unknown): void {

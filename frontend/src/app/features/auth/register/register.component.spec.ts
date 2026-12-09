@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -11,6 +12,7 @@ import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { OrganizationSummary } from '../../../core/organizations/organizations.service';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 import { RegisterComponent } from './register.component';
 
 const noticeUrl = `${environment.apiUrl}/public/privacy-notice`;
@@ -51,7 +53,7 @@ describe('RegisterComponent', () => {
   let fixture: ComponentFixture<RegisterComponent>;
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
-  let lang = 'uk';
+  const lang = 'uk';
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -85,14 +87,16 @@ describe('RegisterComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('ac27 ac28 groups departments by faculty in the active language', () => {
-    lang = 'uk';
-    const groups = fixture.componentInstance.groups();
+  it('ac27 ac28 lists departments under their faculty in the active language', () => {
+    const picker = fixture.debugElement.query(By.directive(UnitPickerComponent))
+      .componentInstance as UnitPickerComponent;
 
-    expect(groups.map((g) => g.faculty)).toEqual(['Інститут біології', 'Факультет математики']);
-    expect(fixture.componentInstance.name(departments[0])).toBe('Кафедра алгебри');
-    lang = 'en';
-    expect(fixture.componentInstance.name(departments[0])).toBe('Department of Algebra');
+    expect(picker.rows().map((row) => [row.label, row.selectable])).toEqual([
+      ['Інститут біології', false],
+      ['Кафедра біохімії', true],
+      ['Факультет математики', false],
+      ['Кафедра алгебри', true],
+    ]);
   });
 
   it('ac28 validates the institutional address and password length before calling the server', () => {

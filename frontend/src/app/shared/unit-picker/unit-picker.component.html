@@ -1,0 +1,60 @@
+<mat-form-field
+  class="unit-picker"
+  [appearance]="appearance()"
+  [subscriptSizing]="subscriptSizing()"
+>
+  <mat-label>{{ label() | transloco }}</mat-label>
+  <input
+    matInput
+    type="text"
+    autocomplete="off"
+    [formControl]="query"
+    [matAutocomplete]="options"
+    [errorStateMatcher]="errors"
+    (focus)="entered()"
+    (blur)="left()"
+    (input)="typed()"
+    [attr.data-testid]="testId()"
+  />
+  <mat-autocomplete
+    #options="matAutocomplete"
+    class="unit-picker__panel"
+    [displayWith]="display"
+    (optionSelected)="picked($event.option.value)"
+    (closed)="closed()"
+  >
+    @if (noneLabel(); as none) {
+      @if (!text().trim()) {
+        <mat-option [value]="null" data-testid="unit-option-none">{{
+          none | transloco
+        }}</mat-option>
+      }
+    }
+    @for (row of shown(); track row.key) {
+      <mat-option
+        [value]="row"
+        [disabled]="!row.selectable"
+        class="unit-picker__option"
+        [class.unit-picker__option--heading]="!row.selectable"
+        [style.--unit-depth]="row.depth"
+        [attr.data-testid]="row.selectable ? 'unit-option-' + row.id : null"
+      >
+        @for (segment of segments(row); track $index) {
+          <span [class.unit-picker__match]="segment.match">{{ segment.text }}</span>
+        }
+      </mat-option>
+    } @empty {
+      @if (text().trim()) {
+        <mat-option disabled data-testid="unit-option-empty">{{
+          'unitPicker.noMatches' | transloco
+        }}</mat-option>
+      }
+    }
+  </mat-autocomplete>
+  @if (hint(); as key) {
+    <mat-hint>{{ key | transloco }}</mat-hint>
+  }
+  @if (error(); as key) {
+    <mat-error>{{ key | transloco }}</mat-error>
+  }
+</mat-form-field>

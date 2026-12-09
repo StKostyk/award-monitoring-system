@@ -5,18 +5,17 @@ import { MatCard, MatCardContent, MatCardHeader, MatCardTitle } from '@angular/m
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { MatOptgroup, MatOption, MatSelect } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { fieldProblems, problemType } from '../../../core/api/problem';
-import { LanguageService } from '../../../core/i18n/language.service';
 import { nameValidator } from '../../../shared/name-rules';
 import { PASSWORD_VALIDATORS } from '../password-rules';
 import { OrganizationSummary } from '../../../core/organizations/organizations.service';
 import { ConsentsService } from '../../privacy/consents.service';
 import { RegistrationService } from '../registration.service';
 import { AuthLayoutComponent } from '../auth-layout/auth-layout.component';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 
 export const INSTITUTIONAL_DOMAIN = 'chnu.edu.ua';
 export const INSTITUTIONAL_EMAIL = new RegExp(
@@ -24,14 +23,10 @@ export const INSTITUTIONAL_EMAIL = new RegExp(
   'i',
 );
 
-export interface DepartmentGroup {
-  faculty: string;
-  departments: OrganizationSummary[];
-}
-
 @Component({
   selector: 'app-register',
   imports: [
+    UnitPickerComponent,
     AuthLayoutComponent,
     ReactiveFormsModule,
     MatCard,
@@ -42,9 +37,6 @@ export interface DepartmentGroup {
     MatLabel,
     MatError,
     MatInput,
-    MatSelect,
-    MatOptgroup,
-    MatOption,
     MatCheckbox,
     MatButton,
     RouterLink,
@@ -57,7 +49,6 @@ export class RegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(RegistrationService);
   private readonly router = inject(Router);
-  private readonly language = inject(LanguageService);
   private readonly consents = inject(ConsentsService);
 
   readonly form = this.fb.nonNullable.group({
@@ -69,22 +60,14 @@ export class RegisterComponent implements OnInit {
     privacyNotice: [false, Validators.requiredTrue],
   });
 
-  readonly groups = signal<DepartmentGroup[]>([]);
+  readonly departments = signal<OrganizationSummary[]>([]);
   readonly error = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly noticeVersion = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.api
-      .departments()
-      .subscribe((departments) => this.groups.set(this.groupByFaculty(departments)));
+    this.api.departments().subscribe((departments) => this.departments.set(departments));
     this.loadNotice();
-  }
-
-  name(organization: { name: string; nameUk: string | null }): string {
-    return this.language.current() === 'uk' && organization.nameUk
-      ? organization.nameUk
-      : organization.name;
   }
 
   submit(): void {
@@ -126,17 +109,6 @@ export class RegisterComponent implements OnInit {
           this.error.set(`register.errors.${problemType(err)}`);
         },
       });
-  }
-
-  groupByFaculty(departments: OrganizationSummary[]): DepartmentGroup[] {
-    const groups = new Map<string, DepartmentGroup>();
-    for (const department of departments) {
-      const faculty = department.parent ? this.name(department.parent) : '';
-      const group = groups.get(faculty) ?? { faculty, departments: [] };
-      group.departments.push(department);
-      groups.set(faculty, group);
-    }
-    return [...groups.values()].sort((a, b) => a.faculty.localeCompare(b.faculty));
   }
 
   private loadNotice(): void {

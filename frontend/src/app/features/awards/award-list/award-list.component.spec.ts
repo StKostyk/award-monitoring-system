@@ -387,6 +387,27 @@ describe('AwardListComponent', () => {
     );
   });
 
+  it('ac3_the_category_typeahead_filters_the_list_and_follows_the_filters', async () => {
+    await create();
+    const control = fixture.componentInstance['categoryFilter'];
+    expect(
+      fixture.nativeElement.querySelector('input[data-testid="filter-category"]'),
+    ).not.toBeNull();
+
+    control.setValue(7);
+    fixture.detectChanges();
+
+    expect(store.dispatch).toHaveBeenLastCalledWith(
+      AwardsActions.filtersChanged({ filters: { ...NO_FILTERS, category: 7 } }),
+    );
+    const calls = vi.mocked(store.dispatch).mock.calls.length;
+    fixture.componentInstance.clearFilters();
+    fixture.detectChanges();
+
+    expect(control.value).toBeNull();
+    expect(vi.mocked(store.dispatch).mock.calls.length).toBe(calls + 1);
+  });
+
   it('ac1_10_a_search_reloads_the_list_with_the_other_filters', async () => {
     await create();
     store.dispatch(AwardsActions.filtersChanged({ filters: { ...NO_FILTERS, status: 'DRAFT' } }));

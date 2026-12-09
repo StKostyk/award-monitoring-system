@@ -611,6 +611,13 @@ service running, a scanned certificate PDF.
     `http://localhost/admin/users/<id>` as `admin` for an active user with a confirmed membership: "Призначити
     роль" and "Змінити кафедру" keep an 8 px gap side by side and stacked at 360 px; "До списку користувачів"
     stands clear of the profile card below 960 px. On `http://localhost/reviews` the filters stand 16 px above "Черга".
+29. `http://localhost/public/achievements` without sign-in: click "Підрозділ" and type `фіз`. Expected: faculties
+    with their departments indented below, the typed letters underlined in bold, and a faculty kept when only one of
+    its departments matches; Escape closes the list, picking a department filters the list, erasing the text and
+    leaving the field shows every unit again. The same picker on `http://localhost/reviews` (rector), in "Додати
+    колегу без облікового запису" and "Змінити кафедру" (admin, `http://localhost/admin/users`) and on
+    `http://localhost/register` (faculty headings that cannot be picked). On `http://localhost/awards` (employee) the category filter is a typeahead like
+    the new award form; type `подяка` and pick one; "Скинути фільтри" empties the field. Repeat once in English.
 
 ### Detours
 

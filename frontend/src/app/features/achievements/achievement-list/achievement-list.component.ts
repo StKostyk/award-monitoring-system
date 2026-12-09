@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatPaginator, MatPaginatorIntl, PageEvent } from '@angular/material/paginator';
@@ -42,6 +43,7 @@ import { organizationName } from '../../../shared/organization-name';
 import { pluralForm } from '../../../shared/plural';
 import { SearchFieldComponent } from '../../../shared/search-field/search-field.component';
 import { TranslatedPaginatorIntl } from '../../../shared/translated-paginator-intl';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 import { MAX_AGE_YEARS, Page, RECOGNITION_LEVELS } from '../../awards/awards.service';
 import { AchievementCardComponent } from '../achievement-card/achievement-card.component';
 import {
@@ -74,6 +76,7 @@ const UNIT_ID = /^\d{1,9}$/;
   imports: [
     AchievementCardComponent,
     EmptyStateComponent,
+    FormsModule,
     MatButton,
     MatFormField,
     MatLabel,
@@ -88,6 +91,7 @@ const UNIT_ID = /^\d{1,9}$/;
     SearchFieldComponent,
     TranslocoPipe,
     UnitHeaderComponent,
+    UnitPickerComponent,
     YearGroupComponent,
   ],
   providers: [{ provide: MatPaginatorIntl, useClass: TranslatedPaginatorIntl }],
@@ -120,6 +124,7 @@ export class AchievementListComponent implements OnInit {
   readonly loading = signal(false);
   readonly problem = signal<ReadProblem | null>(null);
   readonly units = signal<UnitOption[]>([]);
+  readonly unitChoices = computed(() => this.units().map((option) => option.unit));
   /** The unit of a unit page, which the unit filter cannot change. */
   readonly fixedUnit = signal<number | null>(null);
   private readonly candidates = signal<Achievement[]>([]);
@@ -212,10 +217,6 @@ export class AchievementListComponent implements OnInit {
   /** The plural form of a count, for the count keys. */
   plural(count: number): Intl.LDMLPluralRule {
     return pluralForm(count, this.language.current());
-  }
-
-  unitName(option: UnitOption): string {
-    return organizationName(option.unit, this.language.current());
   }
 
   private watchHighlight(): void {
