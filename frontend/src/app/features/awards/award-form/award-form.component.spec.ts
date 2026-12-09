@@ -2544,6 +2544,20 @@ describe('AwardFormComponent', () => {
       expect(focused()).toBe('award-organization');
     });
 
+    it('ac12_3_a_submit_without_a_category_focuses_it_with_the_list_closed', async () => {
+      await open(null);
+      type('titleUk', 'Грамота');
+      component.step.set(3);
+      await settle();
+
+      component.submit();
+      await settle();
+
+      expect(component.step()).toBe(1);
+      expect(focused()).toBe('award-category');
+      expect(document.querySelector('[data-testid^="category-option-"]')).toBeNull();
+    });
+
     it('ac12_4_the_value_and_dirty_state_survive_moving_between_steps', async () => {
       await open(null);
       type('titleUk', 'Грамота');

@@ -13,6 +13,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -231,6 +232,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   private readonly people = inject(PeopleService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly category = viewChild(CategoryTypeaheadComponent);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly documents = inject(DocumentsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -1315,7 +1317,13 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   }
 
   private focusLater(target: () => HTMLElement | null): void {
-    afterNextRender(() => target()?.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        target()?.focus();
+        this.category()?.closeList();
+      },
+      { injector: this.injector },
+    );
   }
 
   private goPending(evenIfPristine: boolean): void {

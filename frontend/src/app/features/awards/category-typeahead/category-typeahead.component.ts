@@ -166,6 +166,11 @@ export class CategoryTypeaheadComponent {
     control.markAsTouched();
   }
 
+  /** Closes the list, so that a focus moved here by the form does not cover the buttons below. */
+  closeList(): void {
+    this.trigger()?.closePanel();
+  }
+
   /** Marks the field as being typed in, so that arriving categories do not replace the text. */
   entered(): void {
     this.focused = true;
