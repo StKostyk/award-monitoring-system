@@ -75,6 +75,10 @@
   padding-top: 16px;
 }
 
+.admin__back {
+  margin-bottom: 16px;
+}
+
 @media (max-width: 959.98px) {
   .admin__close {
     display: none;
@@ -173,6 +177,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.admin__actions--card {
+  margin-top: 12px;
 }
 
 .admin__membership {

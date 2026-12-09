@@ -22,7 +22,8 @@ export type SplitMode = 'stack' | 'detail';
 /**
  * A page of a side column (at most 380 px, a list or summaries) beside a main column, both scrolling with the page
  * unless the side column is sticky.
- * The caller projects them with the splitSide and splitMain attributes. Below 960 px the columns stack with the side
+ * The caller projects them with the splitSide and splitMain attributes; a projected column with the split__stack class
+ * stacks its panes with the shared gap. Below 960 px the columns stack with the side
  * column first; in the detail mode an open detail takes the whole width instead and the list comes back when it
  * closes.
  */
@@ -52,6 +53,14 @@ export type SplitMode = 'stack' | 'detail';
     .split__main {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      min-width: 0;
+    }
+
+    :host ::ng-deep .split__stack {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
       gap: 16px;
       min-width: 0;
     }

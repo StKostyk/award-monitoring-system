@@ -239,7 +239,8 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.13 | Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 2 | ✅ Done | SCRUM-203 | [#563](https://github.com/StKostyk/award-monitoring-system/issues/563) |
 | 9.2.14 | Demo seed: university-wide sample data for the demo server | 3 | ✅ Done | SCRUM-250 | [#687](https://github.com/StKostyk/award-monitoring-system/issues/687) |
 | 9.2.15 | Forecast for the running year never below the count so far | 1 | ✅ Done | SCRUM-251 | [#691](https://github.com/StKostyk/award-monitoring-system/issues/691) |
-| 9.2.16 | New award page: document beside the form, ready-to-submit panel without a document | 5 | 👀 In review (13) | SCRUM-252 | [#693](https://github.com/StKostyk/award-monitoring-system/issues/693) |
+| 9.2.16 | New award page: document beside the form, ready-to-submit panel without a document | 5 | ✅ Done | SCRUM-252 | [#693](https://github.com/StKostyk/award-monitoring-system/issues/693) |
+| 9.2.17 | Spacing between widgets and between buttons in panels | 1 | 👀 In review (13) | SCRUM-253 | [#694](https://github.com/StKostyk/award-monitoring-system/issues/694) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |

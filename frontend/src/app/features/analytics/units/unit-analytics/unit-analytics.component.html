@@ -40,7 +40,7 @@
       [attr.aria-busy]="updating()"
       data-testid="unit-analytics-body"
     >
-      <div splitSide>
+      <div splitSide class="split__stack">
         @if (analytics(); as data) {
           <app-pane
             icon="layout-dashboard"
@@ -63,7 +63,7 @@
         }
       </div>
 
-      <div splitMain>
+      <div splitMain class="split__stack">
         <div class="units__period">
           <app-period-select
             [period]="period()"

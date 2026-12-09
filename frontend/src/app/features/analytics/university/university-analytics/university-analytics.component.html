@@ -19,7 +19,7 @@
   </section>
 } @else {
   <app-split mode="stack" stickySide data-testid="university-analytics-body">
-    <div splitSide>
+    <div splitSide class="split__stack">
       @if (analytics(); as data) {
         <app-pane
           icon="layout-dashboard"
@@ -42,7 +42,7 @@
       }
     </div>
 
-    <div splitMain>
+    <div splitMain class="split__stack">
       <div class="university__period">
         <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
         @if (loading()) {

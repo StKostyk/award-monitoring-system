@@ -179,36 +179,43 @@
             } @else {
               <p data-testid="no-current-roles">{{ 'admin.detail.noRoles' | transloco }}</p>
             }
-            @if (canAssign && user.status !== 'UNCLAIMED') {
-              <button
-                mat-flat-button
-                type="button"
-                (click)="assign(user)"
-                data-testid="assign-role-open"
-              >
-                {{ 'admin.detail.assign' | transloco }}
-              </button>
-            }
-            @if (canAssign && user.status === 'ACTIVE' && user.membershipConfirmed) {
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="confirmingId() === user.id"
-                (click)="moveDepartment(user)"
-                data-testid="move-department-open"
-              >
-                {{ 'admin.detail.move' | transloco }}
-              </button>
-            }
-            @if (canManagePeople && user.status === 'ACTIVE' && user.roles.length > 0) {
-              <button
-                mat-stroked-button
-                type="button"
-                (click)="linkPerson(user)"
-                data-testid="person-link-open"
-              >
-                {{ 'admin.users.linkPerson' | transloco }}
-              </button>
+            @if (
+              (canAssign && user.status !== 'UNCLAIMED') ||
+              (canManagePeople && user.status === 'ACTIVE' && user.roles.length > 0)
+            ) {
+              <div class="admin__actions admin__actions--card">
+                @if (canAssign) {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    (click)="assign(user)"
+                    data-testid="assign-role-open"
+                  >
+                    {{ 'admin.detail.assign' | transloco }}
+                  </button>
+                }
+                @if (canAssign && user.status === 'ACTIVE' && user.membershipConfirmed) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="confirmingId() === user.id"
+                    (click)="moveDepartment(user)"
+                    data-testid="move-department-open"
+                  >
+                    {{ 'admin.detail.move' | transloco }}
+                  </button>
+                }
+                @if (canManagePeople && user.status === 'ACTIVE' && user.roles.length > 0) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="linkPerson(user)"
+                    data-testid="person-link-open"
+                  >
+                    {{ 'admin.users.linkPerson' | transloco }}
+                  </button>
+                }
+              </div>
             }
           </mat-card-content>
         </mat-card>
