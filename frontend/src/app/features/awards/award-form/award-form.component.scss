@@ -1,6 +1,12 @@
 :host {
+  --award-form-filled: var(--app-filled);
+  --award-form-filled-soft: var(--app-filled-soft);
+  --award-form-check: var(--app-gold);
+  --award-form-check-soft: var(--app-gold-pale);
+  --award-form-check-text: var(--app-gold-text);
+
   display: block;
-  max-width: 640px;
+  max-width: 1200px;
 }
 
 .award-form__title {
@@ -9,9 +15,238 @@
 }
 
 .award-form {
+  display: grid;
+  grid-template-columns: minmax(0, 640px);
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.award-form__fields {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+.award-form__hidden {
+  display: none;
+}
+
+.award-form__document,
+.award-form__ready {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--app-pane-border, var(--mat-sys-outline-variant));
+  border-radius: 12px;
+  background: var(--app-pane, var(--mat-sys-surface-container-low));
+}
+
+.award-form__document app-document-thumbnail {
+  max-height: 40vh;
+  overflow: hidden;
+}
+
+@media (min-width: 960px) {
+  .award-form--document {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .award-form--ready {
+    grid-template-columns: minmax(0, 640px) minmax(280px, 340px);
+  }
+
+  .award-form__document,
+  .award-form__ready {
+    position: sticky;
+    top: 16px;
+  }
+
+  .award-form__document app-document-thumbnail {
+    max-height: none;
+  }
+}
+
+.award-form__pane-title {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.award-form__read {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.award-form__read-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 2px solid var(--award-form-filled);
+  border-radius: 8px;
+  background: var(--award-form-filled-soft);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.award-form__read-field--check {
+  border-color: var(--award-form-check);
+  background: var(--award-form-check-soft);
+}
+
+.award-form__read-label {
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__field--filled ::ng-deep .mat-mdc-text-field-wrapper {
+  box-shadow: inset 0 0 0 2px var(--award-form-filled);
+  border-radius: 4px;
+}
+
+.award-form__field--check ::ng-deep .mat-mdc-text-field-wrapper {
+  box-shadow: inset 0 0 0 2px var(--award-form-check);
+}
+
+.award-form__languages {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  margin: 8px 0 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--mat-sys-surface-container-high);
+}
+
+.award-form__language {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 1px;
+  }
+}
+
+.award-form__language--active {
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  box-shadow: var(--mat-sys-level1);
+}
+
+.award-form__language-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary);
+}
+
+.award-form__segments.mat-button-toggle-vertical {
+  width: 100%;
+}
+
+.award-form__ready-count {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.award-form__check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--mat-sys-body-medium);
+  color: var(--award-form-check-text);
+}
+
+.award-form__check-item--done {
+  color: var(--app-ok, var(--mat-sys-primary));
+}
+
+.award-form__check-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.award-form__preview-title {
+  margin: 4px 0 0;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  background: var(--mat-sys-surface);
+  overflow-wrap: anywhere;
+}
+
+.award-form__card-title {
+  font: var(--mat-sys-title-small);
+}
+
+.award-form__card-line {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.award-form__ready-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.award-form__ready-actions button {
+  flex: 1 1 120px;
 }
 
 .award-form__field {
@@ -88,12 +323,16 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.award-form__mark:not(.award-form__mark--check) {
+  color: var(--award-form-filled);
+}
+
 .award-form__mark--check {
   align-self: flex-start;
   padding: 2px 8px;
-  border-left: 4px solid var(--mat-sys-tertiary);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  border-left: 4px solid var(--award-form-check);
+  background: var(--award-form-check-soft);
+  color: var(--award-form-check-text);
 }
 
 .award-form__inline {

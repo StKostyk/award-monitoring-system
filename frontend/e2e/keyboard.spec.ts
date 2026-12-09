@@ -207,7 +207,7 @@ async function enterAndSubmit(page: Page, email: string): Promise<void> {
   await tabTo(page, 'award-title-uk');
   await page.keyboard.type(`Грамота з клавіатури ${uniqueToken()}`);
   await tabTo(page, 'award-category');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('category-option-13')).toBeAttached();
   const activeOption = () =>
     page.evaluate(

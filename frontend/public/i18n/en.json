@@ -386,11 +386,12 @@
       "ocr": {
         "reading": "Reading the document…",
         "failed": "The document could not be read. Fill in the fields yourself.",
-        "recognised": "Recognised · {{percent}} %",
-        "probability": "Probability of correct recognition · {{percent}} %",
-        "check": "Check",
+        "recognised": "confidence {{percent}} %",
+        "probability": "probability of a correct reading {{percent}} %",
+        "check": "Read with low confidence: please check",
         "summary": "Filled from the document: {{filled}}. To check: {{check}}.",
-        "announced": "Fields filled from the document: {{count}}"
+        "announced": "Fields filled from the document: {{count}}",
+        "filled": "Filled from the document"
       },
       "editTitle": "Award draft",
       "noCategory": "Not chosen",
@@ -413,6 +414,31 @@
         },
         "next": "Next",
         "back": "Back"
+      },
+      "languages": {
+        "title": "Language of the title",
+        "description": "Language of the description",
+        "uk": "Українська",
+        "en": "English",
+        "filled": "(filled in)"
+      },
+      "document": {
+        "title": "Document",
+        "read": "Read from the document"
+      },
+      "ready": {
+        "title": "Ready to submit?",
+        "progress": "{{done}} of {{total}} required fields",
+        "preview": "How it will look",
+        "untitled": "Untitled award",
+        "noDate": "date not set",
+        "items": {
+          "recipient": "Recipient faculty, department or colleague",
+          "title": "Title in at least one language",
+          "category": "Category",
+          "awardingOrganization": "Awarded by",
+          "awardDate": "Award date"
+        }
       }
     },
     "documents": {
@@ -1539,7 +1565,9 @@
     },
     "batch": {
       "selectAll": "Select all on this page",
-      "notes": { "checkChanged": "The document check changed meanwhile" },
+      "notes": {
+        "checkChanged": "The document check changed meanwhile"
+      },
       "selectRow": "Select “{{title}}”",
       "selected": "Selected: {{count}}",
       "approve": "Approve ({{count}})",

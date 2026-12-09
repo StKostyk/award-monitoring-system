@@ -126,7 +126,7 @@ test.describe('people without an account', () => {
     await expect(page).toHaveURL(/\/awards\/new\?person=\d+$/);
     await expect(page.getByTestId('upload-step')).toHaveCount(0);
     await expect(page.getByTestId('award-recipient-colleague')).toHaveClass(
-      /mat-mdc-radio-checked/,
+      /mat-button-toggle-checked/,
     );
     await expect(page.getByTestId('award-recipient-colleague-search')).toHaveValue(
       `${lastName} Petro`,

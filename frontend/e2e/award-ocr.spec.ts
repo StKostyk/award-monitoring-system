@@ -109,7 +109,9 @@ test.describe('suggestions from the certificate (3.2.4)', () => {
     await expect(page.getByTestId('award-reading-busy')).toHaveText('Розпізнаємо документ…');
     await expect(page.getByTestId('award-title-uk')).toHaveValue('Почесна грамота');
     await expect(page.getByTestId('award-reading-busy')).toHaveCount(0);
-    await expect(page.getByTestId('reading-mark-titleUk')).toHaveText('Розпізнано · 91 %');
+    await expect(page.getByTestId('reading-mark-titleUk')).toHaveText(
+      'Заповнено з документа · впевненість 91 %',
+    );
     await expect(page.getByTestId('award-reading-summary')).toContainText('полів: 3');
     await expect(page.getByTestId('award-reading-summary')).toContainText('Перевірте: 1');
     await expect(page.getByTestId('award-reading-announcement')).toHaveText(
@@ -120,7 +122,9 @@ test.describe('suggestions from the certificate (3.2.4)', () => {
     await expect(page.getByTestId('award-organization')).toHaveValue(
       'Чернівецький національний університет',
     );
-    await expect(page.getByTestId('reading-mark-awardDate')).toContainText('Перевірте');
+    await expect(page.getByTestId('reading-mark-awardDate')).toContainText(
+      'Прочитано з низькою впевненістю: перевірте',
+    );
     expect(await seriousViolations(page)).toEqual([]);
 
     await page.getByTestId('award-organization').fill('ЧНУ');
@@ -154,6 +158,7 @@ test.describe('suggestions from the certificate (3.2.4)', () => {
     await expect(page.getByTestId('reading-mark-titleUk')).toBeVisible();
 
     await page.getByTestId('award-title-uk').fill('');
+    await page.getByTestId('award-title-tab-en').click();
     await page.getByTestId('award-title').fill('Letter of thanks');
     await page.getByTestId('award-save').click();
     await expect(page.getByTestId('award-form-message')).toBeVisible();
@@ -189,5 +194,85 @@ test.describe('suggestions from the certificate (3.2.4)', () => {
         await toStep(page, 1);
       }
     }
+  });
+});
+
+test.describe('new award layout (9.2.16)', () => {
+  const READ = {
+    status: 'COMPLETED' as const,
+    pollsBefore: 0,
+    fields: { titleUk: sure('Почесна грамота'), awardDate: unsure('2025-05-14') },
+  };
+
+  test('ac1 the document sits left of the form with the read fields outlined', async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await stubReading(page, READ);
+    await uploadCertificate(browser, page);
+
+    const pane = page.getByTestId('award-document-pane');
+    await expect(pane).toBeVisible();
+    await expect(page.getByTestId('award-ready')).toHaveCount(0);
+    await expect(page.getByTestId('award-read-titleUk')).toContainText('Почесна грамота');
+    await expect(page.getByTestId('award-read-awardDate')).toHaveClass(/read-field--check/);
+    const field = page.locator('mat-form-field', { has: page.getByTestId('award-title-uk') });
+    await expect(field).toHaveClass(/award-form__field--filled/);
+    const paneBox = (await pane.boundingBox())!;
+    const formBox = (await page.locator('.award-form__fields').boundingBox())!;
+    expect(paneBox.x + paneBox.width).toBeLessThanOrEqual(formBox.x);
+
+    await page.getByTestId('award-read-awardDate').click();
+    await expect(page.getByTestId('award-date')).toBeFocused();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('ac2 ac3 without a document the ready panel follows what is entered', async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const email = await freshEmployee(browser, 'ready');
+    await signIn(page, email, FRESH_PASSWORD);
+    await page.goto('/awards/new');
+    await page.getByTestId('upload-skip').click();
+
+    const ready = page.getByTestId('award-ready');
+    await expect(ready).toBeVisible();
+    await expect(page.getByTestId('award-ready-count')).toHaveText('0 з 4 обов’язкових полів');
+    const readyBox = (await ready.boundingBox())!;
+    const formBox = (await page.locator('.award-form__fields').boundingBox())!;
+    expect(formBox.x + formBox.width).toBeLessThanOrEqual(readyBox.x);
+
+    await page.getByTestId('award-title-tab-en').click();
+    await expect(page.getByTestId('award-title-uk')).toBeHidden();
+    await page.getByTestId('award-title').fill(`Letter of thanks ${uniqueToken()}`);
+    await expect(page.getByTestId('award-ready-count')).toHaveText('1 з 4 обов’язкових полів');
+    await expect(page.getByTestId('award-ready-card')).toContainText('Letter of thanks');
+
+    await page.getByTestId('award-ready-go-awardingOrganization').click();
+    await expect(page.getByTestId('award-organization')).toBeFocused();
+    await page.getByTestId('award-category').click();
+    await page.getByTestId('award-category').fill('міністерства');
+    await expect(page.getByTestId('category-option-13')).toContainText('Національний');
+    await page.getByTestId('category-option-13').click();
+    await expect(page.getByTestId('award-category')).toHaveValue('Відзнака міністерства');
+    await expect(page.getByTestId('award-ready-count')).toHaveText('2 з 4 обов’язкових полів');
+    await expect(ready.getByTestId('award-submit')).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('ac6 a phone stacks the document above the form', async ({ page, browser }) => {
+    await page.setViewportSize(PHONE);
+    await stubReading(page, READ);
+    await uploadCertificate(browser, page);
+
+    const pane = page.getByTestId('award-document-pane');
+    await expect(pane).toBeVisible();
+    const paneBox = (await pane.boundingBox())!;
+    const formBox = (await page.locator('.award-form__fields').boundingBox())!;
+    expect(paneBox.y + paneBox.height).toBeLessThanOrEqual(formBox.y);
+    expect(paneBox.width).toBeLessThanOrEqual(PHONE.width);
   });
 });

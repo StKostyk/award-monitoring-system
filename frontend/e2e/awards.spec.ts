@@ -255,6 +255,7 @@ test.describe('award drafts and submission on a phone', () => {
     await page.getByTestId('upload-skip').click();
     const chips = page.locator('[data-testid^="category-suggestion-"]');
 
+    await page.getByTestId('award-title-tab-en').click();
     await page.getByTestId('award-title').fill('Best paper award');
     await toStep(page, 2);
     await page
@@ -264,13 +265,14 @@ test.describe('award drafts and submission on a phone', () => {
     await expect(chips.first()).toContainText('Міжнародний');
     expect(await chips.count()).toBeLessThanOrEqual(3);
     await chips.first().click();
-    await expect(page.getByTestId('award-category')).toContainText(
+    await expect(page.getByTestId('award-category')).toHaveValue(
       'Найкраща стаття міжнародної конференції',
     );
     await expect(chips).toHaveCount(0);
 
     await page.getByTestId('award-title').fill('');
     await chooseCategory(page, 13);
+    await page.getByTestId('award-title-tab-uk').click();
     await page.getByTestId('award-title-uk').fill('Подяка');
     await toStep(page, 2);
     const suggested = page.waitForResponse((response) =>
@@ -279,7 +281,7 @@ test.describe('award drafts and submission on a phone', () => {
     await page.getByTestId('award-organization').fill('Факультет математики та інформатики ЧНУ');
     await suggested;
     await toStep(page, 1);
-    await expect(page.getByTestId('award-category')).toContainText('Відзнака міністерства');
+    await expect(page.getByTestId('award-category')).toHaveValue('Відзнака міністерства');
     await expect(chips).toHaveCount(0);
 
     await page.getByTestId('award-category').click();
@@ -298,6 +300,7 @@ test.describe('award drafts and submission on a phone', () => {
     const failed = page.waitForResponse((response) =>
       response.url().includes('/award-categories/suggestions'),
     );
+    await page.getByTestId('award-title-tab-en').click();
     await page.getByTestId('award-title').fill('Best paper award');
     await failed;
 

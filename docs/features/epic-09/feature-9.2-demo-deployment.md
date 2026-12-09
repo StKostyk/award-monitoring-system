@@ -595,6 +595,18 @@ Preconditions for 9.2.11: Compose stack from the branch (`docker compose up -d -
     `$env:X=''` removes the variable, so Compose falls back to the default). Restart without the variable at the
     end. (AC-11.1 to AC-11.3)
 
+Preconditions for 9.2.16: Compose stack from the branch (`docker compose up -d --build frontend`), the OCR
+service running, a scanned certificate PDF.
+
+26. `http://localhost/awards/new` at 1280 px as `employee.fmi`, "Заповнити без документа". Expected: the form on
+    the left, "Готово до подання?" on the right with "0 з 4"; each missing line focuses its field; typing a title
+    on the English tab marks that tab with a dot and raises the count; "міністерства" in "Категорія" lists the
+    matches with their level; the card preview follows the fields; Submit and Save draft sit in the panel.
+27. Upload the certificate instead. Expected: its first page on the left with "Прочитано з документа" below it,
+    low-confidence fields in gold; in the form the read fields are outlined blue, low-confidence ones gold with
+    "Прочитано з низькою впевненістю: перевірте". At 360 px the page sits above the form and the recipient
+    choice is a vertical segmented control; dark theme and English read the same.
+
 ### Detours
 
 - **Backup run killed mid-way** (`$P restart backup` during step 4). Expected: no manifest for that time; the next
