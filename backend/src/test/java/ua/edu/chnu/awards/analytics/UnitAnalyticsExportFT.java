@@ -114,6 +114,12 @@ class UnitAnalyticsExportFT extends AbstractFunctionalTest {
     }
 
     @Test
+    void ac3_1_aBlankLanguageFallsBackToUkrainian() {
+        as(tokenOf(DEAN)).queryParam("format", "csv").queryParam("lang", "")
+            .get(UNITS + "/" + FACULTY_ID + "/export").then().statusCode(HttpStatus.OK.value());
+    }
+
+    @Test
     void ac3_1_accessFollowsTheUnitAnalytics() {
         String path = UNITS + "/" + FACULTY_ID + "/export";
         int before = exports(secretaryId);
@@ -158,7 +164,18 @@ class UnitAnalyticsExportFT extends AbstractFunctionalTest {
             deanId);
         assertThat(row).containsEntry("entity_type", "ANALYTICS").containsEntry("entity_id", FACULTY_ID);
         assertThat((String) row.get("details")).contains("\"format\": \"csv\"", "\"language\": \"en\"",
-            "\"from\": " + (CURRENT_YEAR - 4), "\"to\": " + CURRENT_YEAR, "\"peopleNamed\": 0");
+            "\"from\": " + (CURRENT_YEAR - 4), "\"to\": " + CURRENT_YEAR, "\"peopleNamed\": 0",
+            "\"compareFrom\": " + (CURRENT_YEAR - 9), "\"compareTo\": " + (CURRENT_YEAR - 5));
+    }
+
+    @Test
+    void ac9_2_25_theExportUsesAndAuditsTheChosenComparison() {
+        as(tokenOf(DEAN)).queryParam("format", "csv").queryParam("compareFrom", CURRENT_YEAR - 7)
+            .queryParam("compareTo", CURRENT_YEAR - 6).get(UNITS + "/" + FACULTY_ID + "/export").then()
+            .statusCode(HttpStatus.OK.value());
+        String details = jdbc.queryForObject("select new_values::text from audit_logs where action_type = "
+            + "'ANALYTICS_EXPORTED' and user_id = ? order by log_id desc limit 1", String.class, deanId);
+        assertThat(details).contains("\"compareFrom\": " + (CURRENT_YEAR - 7), "\"compareTo\": " + (CURRENT_YEAR - 6));
     }
 
     @Test

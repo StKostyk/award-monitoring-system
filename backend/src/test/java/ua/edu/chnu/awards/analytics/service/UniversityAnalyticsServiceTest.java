@@ -39,6 +39,7 @@ import org.springframework.http.HttpStatus;
 
 import ua.edu.chnu.awards.analytics.config.AnalyticsProperties;
 import ua.edu.chnu.awards.analytics.dto.MonthCount;
+import ua.edu.chnu.awards.analytics.dto.PeriodRequest;
 import ua.edu.chnu.awards.analytics.dto.TrendProjection;
 import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
 import ua.edu.chnu.awards.analytics.dto.UnitFigures;
@@ -74,6 +75,21 @@ class UniversityAnalyticsServiceTest {
             Duration.ofDays(2));
         service = new UniversityAnalyticsService(tree, lookup, aggregates, new UnitComparison(tree, lookup),
             new HighlightRules(properties), new TrendRules(), CLOCK);
+    }
+
+    @Test
+    void ac9_2_25_aChosenComparisonIsReadAndReturnedInsteadOfThePreviousPeriod() {
+        when(aggregates.of(anyLong(), any(), any())).thenReturn(empty());
+        YearRange compared = new YearRange(2019, 2019);
+
+        UniversityAnalytics analytics = service.of(new PeriodRequest(null, null, 2019, 2019));
+
+        assertThat(analytics.period()).isEqualTo(PERIOD);
+        assertThat(analytics.previousPeriod()).isEqualTo(compared);
+        verify(aggregates).of(UNIVERSITY, compared, PERIOD);
+        assertThatThrownBy(() -> service.of(new PeriodRequest(null, null, 2021, 2023)))
+            .isInstanceOfSatisfying(ApiProblemException.class,
+                problem -> assertThat(problem.getProperties()).containsEntry("parameter", "compareFrom"));
     }
 
     @Test

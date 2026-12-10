@@ -2130,7 +2130,13 @@
       "now": "This year",
       "allYears": "All years",
       "thisYear": "This year",
-      "wholePeriod": "Whole period"
+      "wholePeriod": "Whole period",
+      "compare": {
+        "label": "Compared with",
+        "to": "Through",
+        "previousYears": "Previous period ({{years}})",
+        "perYear": "Periods of different lengths: changes compare awards per year."
+      }
     },
     "widgets": {
       "KPI": "Summary",

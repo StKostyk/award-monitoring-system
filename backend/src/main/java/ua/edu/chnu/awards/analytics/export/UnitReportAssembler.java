@@ -20,7 +20,6 @@ import ua.edu.chnu.awards.analytics.dto.SourceSummary;
 import ua.edu.chnu.awards.analytics.dto.UnitAnalytics;
 import ua.edu.chnu.awards.analytics.dto.UnitTotals;
 import ua.edu.chnu.awards.analytics.dto.UnitYearCount;
-import ua.edu.chnu.awards.award.dto.YearRange;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,8 +49,9 @@ public class UnitReportAssembler {
         String unit = language.name(analytics.unit().name(), analytics.unit().nameUk());
         List<UnitReport.Field> header = new ArrayList<>(List.of(
             labels.field("unit", unit),
-            labels.field("period", years(analytics.period())),
-            labels.field("previousPeriod", years(analytics.previousPeriod())),
+            labels.field("period", BoardFormatHelper.years(analytics.period())),
+            labels.field("previousPeriod", BoardFormatHelper.compared(labels, analytics.period(),
+                analytics.previousPeriod())),
             labels.field("producedAt", PRODUCED_AT.format(producedAt)),
             labels.field("producedBy", producedBy)));
         if (analytics.partialYear()) {
@@ -114,9 +114,5 @@ public class UnitReportAssembler {
             rows.add(UnitReport.Row.count("others", labels.text("sources.others"), summary.otherCount()));
         }
         return rows;
-    }
-
-    private static String years(YearRange range) {
-        return range.from() == range.to() ? String.valueOf(range.from()) : range.from() + "–" + range.to();
     }
 }

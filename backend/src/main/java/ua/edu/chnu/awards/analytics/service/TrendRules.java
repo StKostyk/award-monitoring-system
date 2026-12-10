@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import ua.edu.chnu.awards.analytics.dto.AnalyticsTrends;
 import ua.edu.chnu.awards.analytics.dto.CategoryTrend;
-import ua.edu.chnu.awards.analytics.dto.Figure;
 import ua.edu.chnu.awards.analytics.dto.SourceTrend;
 import ua.edu.chnu.awards.analytics.dto.UnitFigures;
 import ua.edu.chnu.awards.award.dto.SourceSpelling;
@@ -36,29 +35,29 @@ public class TrendRules {
      * @param figures  the aggregates
      * @param period   the calendar years
      * @param previous the previous period
-     * @param share    the period's share of the time of both periods (see {@link PeriodHelper#currentShare})
+     * @param share    the period's share of the time of both periods (see {@link PeriodHelper#share})
      * @return up to 5 rising and 5 falling categories and awarding organisations
      */
     public AnalyticsTrends of(UnitFigures figures, YearRange period, YearRange previous, double share) {
         List<CategoryTrend> categories = UnitFiguresHelper.byCategory(figures, period, previous).stream()
             .map(comparison -> CategoryTrend.of(comparison.category(),
-                Figure.of(comparison.count(), comparison.previous())))
+                UnitFiguresHelper.compared(comparison.count(), comparison.previous(), period, previous)))
             .toList();
         return new AnalyticsTrends(
             directions(categories, new Counts<>(CategoryTrend::current, CategoryTrend::previous,
                 CategoryTrend::delta, trend -> trend.category().name()), share),
-            directions(sources(figures), new Counts<>(SourceTrend::current, SourceTrend::previous,
+            directions(sources(figures, period, previous), new Counts<>(SourceTrend::current, SourceTrend::previous,
                 SourceTrend::delta, SourceTrend::name), share));
     }
 
-    private static List<SourceTrend> sources(UnitFigures figures) {
+    private static List<SourceTrend> sources(UnitFigures figures, YearRange period, YearRange previous) {
         Map<String, long[]> counts = new HashMap<>();
         Map<String, Map<String, Long>> spellings = new HashMap<>();
         add(figures.sources(), 0, counts, spellings);
         add(figures.previousSources(), 1, counts, spellings);
         return counts.entrySet().stream()
             .map(entry -> SourceTrend.of(spelling(spellings.get(entry.getKey())),
-                Figure.of(entry.getValue()[0], entry.getValue()[1])))
+                UnitFiguresHelper.compared(entry.getValue()[0], entry.getValue()[1], period, previous)))
             .toList();
     }
 

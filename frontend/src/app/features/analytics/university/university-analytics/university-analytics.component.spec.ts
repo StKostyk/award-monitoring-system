@@ -103,7 +103,7 @@ describe('UniversityAnalyticsComponent', () => {
     expect(navigate).toHaveBeenCalledWith(
       [],
       expect.objectContaining({
-        queryParams: { from: 2024, to: null },
+        queryParams: { from: 2024, to: null, compareFrom: null, compareTo: null },
       }),
     );
   });
@@ -164,7 +164,9 @@ describe('UniversityAnalyticsComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(
       [],
-      expect.objectContaining({ queryParams: { from: year, to: year } }),
+      expect.objectContaining({
+        queryParams: { from: year, to: year, compareFrom: null, compareTo: null },
+      }),
     );
     const header = fixture.nativeElement.querySelector('app-page-header') as HTMLElement;
     expect(header.querySelector('app-board-report-button')).not.toBeNull();

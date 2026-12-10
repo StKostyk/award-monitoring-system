@@ -1,0 +1,36 @@
+<div class="compare" role="group" [attr.aria-label]="'analytics.period.compare.label' | transloco">
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>{{ 'analytics.period.compare.label' | transloco }}</mat-label>
+    <mat-select
+      [value]="chosen() ? compared().from : null"
+      (selectionChange)="pickFirst($event.value)"
+      data-testid="compare-from"
+    >
+      <mat-option [value]="null">
+        {{ 'analytics.period.compare.previousYears' | transloco: { years: defaultYears() } }}
+      </mat-option>
+      @for (year of years(); track year) {
+        <mat-option [value]="year">{{ year }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  @if (chosen()) {
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>{{ 'analytics.period.compare.to' | transloco }}</mat-label>
+      <mat-select
+        [value]="compared().to"
+        (selectionChange)="pickLast($event.value)"
+        data-testid="compare-to"
+      >
+        @for (year of lastYears(); track year) {
+          <mat-option [value]="year">{{ year }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</div>
+@if (perYear()) {
+  <p class="compare__note" data-testid="compare-per-year">
+    {{ 'analytics.period.compare.perYear' | transloco }}
+  </p>
+}
