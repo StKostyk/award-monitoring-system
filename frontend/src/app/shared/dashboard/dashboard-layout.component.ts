@@ -174,7 +174,7 @@ export class DashboardLayoutComponent {
 
   private draftLayout(): DashboardLayout | null {
     const kept = (this.stored()?.hidden ?? []).filter((id) => !this.isAvailable(id));
-    const hidden = [...this.draftHidden(), ...kept];
+    const hidden = [...new Set([...this.draftHidden(), ...kept])];
     const order = this.withUnavailable(this.draftOrder());
     const unchanged = order.every((id, index) => id === this.available()[index]);
     return unchanged && hidden.length === 0 ? null : { order, hidden };
@@ -185,7 +185,11 @@ export class DashboardLayoutComponent {
     const order = [...draft];
     const stored = this.stored()?.order ?? [];
     stored.forEach((id, index) => {
-      if (!this.isAvailable(id) && DASHBOARD_WIDGETS[this.dashboard()].includes(id)) {
+      if (
+        !this.isAvailable(id) &&
+        !order.includes(id) &&
+        DASHBOARD_WIDGETS[this.dashboard()].includes(id)
+      ) {
         const before = stored
           .slice(0, index)
           .reverse()

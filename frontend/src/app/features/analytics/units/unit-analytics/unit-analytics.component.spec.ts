@@ -282,6 +282,21 @@ describe('UnitAnalyticsComponent', () => {
     expect(element('page-context')!.closest('app-split')).toBeNull();
   });
 
+  it('ac9_2_27_keeps_the_unit_list_in_the_side_column_while_loading_and_after_a_failure', async () => {
+    await setUp();
+    store.dispatch(UnitAnalyticsActions.unitsLoaded({ units: [FACULTY, ALGEBRA] }));
+    fixture.detectChanges();
+
+    const side = () => (fixture.nativeElement as HTMLElement).querySelector('.split__side');
+    expect(side()!.querySelector('[data-testid="section-units"]')).not.toBeNull();
+
+    store.dispatch(UnitAnalyticsActions.analyticsLoadFailed({ problem: 'network' }));
+    fixture.detectChanges();
+
+    expect(side()!.querySelector('[data-testid="section-units"]')).not.toBeNull();
+    expect(element('unit-analytics-error')!.closest('.split__main')).not.toBeNull();
+  });
+
   it('ac2_3_ac6_1_shows_the_faculty_sections_in_order_with_the_comparison', async () => {
     await setUp();
     load();
