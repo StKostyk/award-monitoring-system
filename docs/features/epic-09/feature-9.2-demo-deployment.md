@@ -635,6 +635,13 @@ service running, a scanned certificate PDF.
     the row opens the award in a new tab; Tab to a row (a focus ring frames the whole row), Enter opens it.
     `http://localhost/reviews` (faculty secretary): a click anywhere on a row opens the award in the right pane;
     ticking a row's checkbox only ticks it and leaves the pane as it was.
+32. `http://localhost/reviews` (faculty secretary with a queue), 1280 px: open a request. Expected: the card shows
+    "Затвердити" and "Інші дії"; the menu holds return, hand over, pass to the next level (when there is one) and
+    reject; A and R still approve and return. Tick two rows: the bar shows "Затвердити (2)", "Інші дії" (return,
+    reject, pass on) and "Зняти вибір". Open the award (`/awards/<id>`): the title and state chip sit in the shared
+    page header (same size and place as on My awards); the review panel shows "Затвердити", "Повернути на
+    доопрацювання" and "Інші дії" (reject, pass on, correct, claim or hand over and release). A colleague's request
+    shows only "Взяти на себе" when the reviewer may take it over.
 
 ### Detours
 

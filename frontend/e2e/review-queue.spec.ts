@@ -208,7 +208,9 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await expect(page.getByTestId('queue-open')).toHaveText(title);
     await expect(page.getByTestId('queue-level')).toHaveText('Секретар факультету');
     await expect(page.getByTestId('award-status-panel')).toBeVisible();
+    await page.getByTestId('queue-more').click();
     await expect(page.getByTestId('queue-escalate')).toBeVisible();
+    await page.keyboard.press('Escape');
     const rows = await page.getByTestId('review-rows').boundingBox();
     const pane = await page.getByTestId('review-queue').boundingBox();
     expect(pane?.x ?? 0).toBeGreaterThan((rows?.x ?? 0) + (rows?.width ?? 0));
@@ -216,6 +218,7 @@ test.describe('review queue with checklist, shortcuts and undo', () => {
     await expect(page.getByTestId('queue-open')).toHaveText(title);
     expect(await seriousViolations(page)).toEqual([]);
 
+    await page.getByTestId('queue-more').click();
     await page.getByTestId('queue-hand-over').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');

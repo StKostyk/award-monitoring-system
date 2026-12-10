@@ -118,10 +118,12 @@ test.describe('reviewer queue', () => {
     await expect(one.getByTestId('review-panel-reviewer')).toHaveText('Ще ніхто не взяв у роботу');
 
     await openAward(two, id);
+    await one.getByTestId('review-more').click();
     await one.getByTestId('review-claim').click();
     await expect(one.getByTestId('review-panel-reviewer')).toHaveText('Ірина Перша');
     expect(await seriousViolations(one)).toEqual([]);
 
+    await two.getByTestId('review-more').click();
     await two.getByTestId('review-claim').click();
     await expect(two.getByTestId('review-panel-notice')).toHaveText(
       'Нагороду вже взяв у роботу Ірина Перша',
@@ -129,6 +131,7 @@ test.describe('reviewer queue', () => {
     await expect(two.getByTestId('review-panel-reviewer')).toHaveText('Ірина Перша');
     await expect(two.getByTestId('review-take-over')).toHaveCount(0);
 
+    await one.getByTestId('review-more').click();
     await one.getByTestId('review-hand-over').click();
     await one.getByRole('radio', { name: SECOND_NAME }).check();
     await one.getByTestId('hand-over-confirm').click();
@@ -158,6 +161,7 @@ test.describe('reviewer queue', () => {
     const id = await submittedBy(browser, owner, title);
     const one = await signedInAs(browser, first, FRESH_PASSWORD);
     await openAward(one, id);
+    await one.getByTestId('review-more').click();
     await one.getByTestId('review-claim').click();
     await expect(one.getByTestId('review-panel-reviewer')).toHaveText('Ірина Перша');
 
@@ -171,7 +175,9 @@ test.describe('reviewer queue', () => {
     await expect(two.getByRole('dialog')).toContainText('Ірина Перша');
     await two.getByTestId('confirm-accept').click();
     await expect(two.getByTestId('review-panel-reviewer')).toHaveText(SECOND_NAME);
+    await two.getByTestId('review-more').click();
     await expect(two.getByTestId('review-escalate')).toBeVisible();
+    await two.keyboard.press('Escape');
 
     const head = await signedInAs(browser, dean, FRESH_PASSWORD);
     await openAward(head, id);
@@ -179,6 +185,8 @@ test.describe('reviewer queue', () => {
     await head.getByTestId('confirm-accept').click();
     await expect(head.getByTestId('review-panel-reviewer')).toHaveText('Ірина Деканова');
     await expect(head.getByTestId('review-approve')).toBeVisible();
+    await head.getByTestId('review-more').click();
+    await expect(head.getByTestId('review-correct')).toBeVisible();
     await expect(head.getByTestId('review-escalate')).toHaveCount(0);
   });
 
@@ -204,10 +212,12 @@ test.describe('reviewer queue', () => {
     await expect(page.getByTestId('queue-open')).toHaveText(title);
     await page.getByTestId('queue-open').click();
     await expect(page.getByTestId('review-panel')).toContainText('Nobody has claimed it yet');
+    await page.getByTestId('review-more').click();
     await page.getByTestId('review-claim').click();
     await expect(page.getByTestId('review-panel-notice')).toHaveText(
       'You are now reviewing this award.',
     );
+    await page.getByTestId('review-more').click();
     await page.getByTestId('review-release').click();
     await expect(page.getByTestId('review-panel-notice')).toHaveText(
       'The award is back in the queue.',
@@ -238,6 +248,38 @@ test.describe('reviewer queue', () => {
     await page.mouse.click(box!.x + 2, box!.y + box!.height / 2);
     await expect(page.getByTestId('queue-selected')).toHaveAttribute('data-award', id);
     await expect(row.getByRole('checkbox')).toBeChecked();
+    await page.context().close();
+  });
+
+  test('9_2_21 ac1 ac2 ac3 one main action on Reviews, approve and return on the award', async ({
+    browser,
+  }) => {
+    const title = `Грамота з меню дій ${uniqueToken()}`;
+    const id = await submittedBy(browser, owner, title);
+    const page = await signedInAs(browser, first, FRESH_PASSWORD);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    await page.goto(`/reviews?request=${id}`);
+    await expect(page.getByTestId('queue-open')).toHaveText(title);
+    await expect(page.locator('.queue__actions > button')).toHaveCount(2);
+    await page.getByTestId('queue-more').click();
+    await expect(page.getByRole('menuitem')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+
+    await openAward(page, id);
+    const header = page.locator('app-page-header');
+    await expect(header.getByTestId('page-heading')).toHaveText(title);
+    await expect(header.getByTestId('award-detail-status')).toBeVisible();
+    await expect(page.getByTestId('review-decisions').locator(':scope > button')).toHaveText([
+      'Затвердити',
+      'Повернути на доопрацювання',
+      'Інші дії',
+    ]);
+    await page.getByTestId('review-more').click();
+    await expect(page.getByTestId('review-reject')).toBeVisible();
+    await expect(page.getByTestId('review-correct')).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(await seriousViolations(page)).toEqual([]);
     await page.context().close();
   });
 
@@ -435,6 +477,7 @@ test.describe('reviewer queue', () => {
     const page = await signedInAs(browser, first, FRESH_PASSWORD);
     await openAward(page, national);
 
+    await page.getByTestId('review-more').click();
     await page.getByTestId('review-escalate').click();
     await expect(page.getByRole('dialog').getByTestId('decision-title')).toHaveText(
       'Передати декану',
@@ -488,10 +531,14 @@ test.describe('reviewer queue', () => {
     await rows[2].getByRole('checkbox').check();
     await expect(page.getByTestId('batch-selected')).toHaveText('Selected: 3');
     await expect(page.getByTestId('batch-approve')).toHaveText('Approve (3)');
+    await page.getByTestId('batch-more').click();
     await expect(page.getByTestId('batch-escalate')).toHaveText('Pass to the dean');
+    await page.keyboard.press('Escape');
     expect(await seriousViolations(page)).toEqual([]);
 
-    await page.getByTestId('batch-return').focus();
+    await page.getByTestId('batch-more').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('batch-return')).toBeFocused();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('decision-count')).toHaveText('Awards: 3');

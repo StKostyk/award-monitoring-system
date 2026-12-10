@@ -52,6 +52,7 @@ test.describe('award correction by a reviewer', () => {
     const secretary = await signedIn(browser, SEED.secretary);
 
     await secretary.goto(`/awards/${id}`);
+    await secretary.getByTestId('review-more').click();
     await secretary.getByTestId('review-correct').click();
     await expect(secretary).toHaveURL(new RegExp(`/awards/${id}/correct$`));
     await expect(secretary.getByTestId('award-title-uk')).toHaveValue(title);
@@ -126,6 +127,7 @@ test.describe('award correction by a reviewer', () => {
     const id = await submittedBy(browser, owner, `Грамота з датою ${uniqueToken()}`, before);
     const secretary = await signedIn(browser, SEED.secretary);
     await secretary.goto(`/awards/${id}`);
+    await secretary.getByTestId('review-more').click();
     await secretary.getByTestId('review-correct').click();
     await expect(secretary).toHaveURL(new RegExp(`/awards/${id}/correct$`));
 

@@ -133,8 +133,9 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6v | 9.2.16 New award page: document beside the form, ready-to-submit panel without a document | 9.2 | 5 | SCRUM-252 | #693 | no | Done |
 | 6w | 9.2.17 Spacing between widgets and between buttons in panels | 9.2 | 1 | SCRUM-253 | #694 | no | Done |
 | 6x | 9.2.18 Searchable unit and category filters | 9.2 | 5 | SCRUM-254 | #695 | no | Done |
-| 6y | 9.2.19 Suggest a category when none fits | 9.2 | 5 | SCRUM-255 | #696 | no | In review |
-| 6z | 9.2.20 Open an award by clicking its whole row | 9.2 | 2 | SCRUM-256 | #697 | no | In review |
+| 6y | 9.2.19 Suggest a category when none fits | 9.2 | 5 | SCRUM-255 | #696 | no | Done |
+| 6z | 9.2.20 Open an award by clicking its whole row | 9.2 | 2 | SCRUM-256 | #697 | no | Done |
+| 6za | 9.2.21 Fewer buttons on Reviews and the reviewed award | 9.2 | 3 | SCRUM-257 | #698 | no | In review |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.
