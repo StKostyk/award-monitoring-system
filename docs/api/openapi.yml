@@ -6238,9 +6238,10 @@ components:
         A dashboard widget (9.4.1; `FACT` and `LATEST` on `MY_AWARDS` since 9.5.2). Sets per dashboard, in default
         order: `MY_AWARDS` = `KPI`, `FACT`, `TREND`, `LEVEL_STAIRS`, `IN_PROGRESS`, `LATEST`, `BY_CATEGORY`, `RANK`,
         `VISIBILITY`; `HALL_OF_FAME` = `KPI`, `TREND`, `RACE`, `RECORDS`, `FACT`, `TOP`, `LEVEL_MAP`;
-        `COMMAND_CENTRE` = `TODAY`, `QUEUE`, `UNITS`, `TOP`
+        `COMMAND_CENTRE` = `TODAY`, `QUEUE`, `UNITS`, `TOP`; `UNIT_ANALYTICS` (9.2.24) = `TOTALS`, `TREND`, `TOP`,
+        `HIGHLIGHTS`, `COMPARISON`, `BY_CATEGORY`, `BY_LEVEL`, `BY_SOURCE`
       enum: [KPI, TREND, RACE, RECORDS, FACT, TOP, LEVEL_MAP, LEVEL_STAIRS, IN_PROGRESS, BY_CATEGORY, RANK, VISIBILITY,
-             TODAY, QUEUE, UNITS, LATEST]
+             TODAY, QUEUE, UNITS, LATEST, TOTALS, HIGHLIGHTS, COMPARISON, BY_LEVEL, BY_SOURCE]
 
     OnboardingStepKey:
       type: string
@@ -6324,6 +6325,10 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/DashboardLayout'
                 - type: 'null'
+            UNIT_ANALYTICS:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
 
     ColorScheme:
       type: string
@@ -6340,6 +6345,8 @@ components:
         HALL_OF_FAME:
           $ref: '#/components/schemas/DashboardLayout'
         COMMAND_CENTRE:
+          $ref: '#/components/schemas/DashboardLayout'
+        UNIT_ANALYTICS:
           $ref: '#/components/schemas/DashboardLayout'
 
     DashboardLayout:

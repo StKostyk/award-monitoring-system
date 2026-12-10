@@ -19,5 +19,10 @@ public enum DashboardWidget {
     TODAY,
     QUEUE,
     UNITS,
-    LATEST
+    LATEST,
+    TOTALS,
+    HIGHLIGHTS,
+    COMPARISON,
+    BY_LEVEL,
+    BY_SOURCE
 }

@@ -13,6 +13,8 @@ import { Store, provideState, provideStore } from '@ngrx/store';
 import { BehaviorSubject } from 'rxjs';
 import { vi } from 'vitest';
 
+import { PreferencesActions } from '../../../../core/preferences/store/preferences.actions';
+import { preferencesFeature } from '../../../../core/preferences/store/preferences.feature';
 import { chartStub } from '../../../../shared/charts/chart.testing';
 import { currentKyivYear } from '../../../../shared/date-format';
 import { reduceMotion } from '../../../../shared/effects/effects.testing';
@@ -50,6 +52,7 @@ describe('UnitAnalyticsComponent', () => {
         provideHttpClientTesting(),
         provideStore({}),
         provideState(unitAnalyticsFeature),
+        provideState(preferencesFeature),
         stub.provider,
         languageStub(language).provider,
         authStub(['analytics:read:department']),
@@ -215,6 +218,33 @@ describe('UnitAnalyticsComponent', () => {
       'vs 2021–2023',
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('not over');
+  });
+
+  it('ac9_2_24_arranges_the_sections_as_widgets_the_person_can_hide_and_reorder', async () => {
+    await setUp();
+    load();
+    store.dispatch(
+      PreferencesActions.loaded({
+        preferences: {
+          colorScheme: 'SYSTEM',
+          layouts: { UNIT_ANALYTICS: { order: ['HIGHLIGHTS', 'TREND'], hidden: ['BY_SOURCE'] } },
+        },
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(sections()).toEqual([
+      'totals',
+      'units',
+      'highlights',
+      'trend',
+      'top-performers',
+      'comparison',
+      'by-category',
+      'by-level',
+    ]);
+    expect(element('widget-TOTALS')).not.toBeNull();
+    expect(element('dashboard-customise')).not.toBeNull();
   });
 
   it('ac4_1_keeps_the_unit_rail_sticky_beside_the_widgets', async () => {

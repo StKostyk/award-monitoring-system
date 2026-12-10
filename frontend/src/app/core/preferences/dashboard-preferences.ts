@@ -2,7 +2,7 @@ import { ColorScheme } from '../brand/color-scheme.service';
 
 export type StoredColorScheme = 'SYSTEM' | 'LIGHT' | 'DARK';
 
-export type DashboardId = 'MY_AWARDS' | 'HALL_OF_FAME' | 'COMMAND_CENTRE';
+export type DashboardId = 'MY_AWARDS' | 'HALL_OF_FAME' | 'COMMAND_CENTRE' | 'UNIT_ANALYTICS';
 
 /** The widget order and the hidden widgets of one dashboard. */
 export interface DashboardLayout {
@@ -41,10 +41,23 @@ export const DASHBOARD_WIDGETS: Readonly<Record<DashboardId, readonly string[]>>
   ],
   HALL_OF_FAME: ['KPI', 'TREND', 'RACE', 'RECORDS', 'FACT', 'TOP', 'LEVEL_MAP'],
   COMMAND_CENTRE: ['TODAY', 'QUEUE', 'UNITS', 'TOP'],
+  UNIT_ANALYTICS: [
+    'TOTALS',
+    'TREND',
+    'TOP',
+    'HIGHLIGHTS',
+    'COMPARISON',
+    'BY_CATEGORY',
+    'BY_LEVEL',
+    'BY_SOURCE',
+  ],
 };
 
 /** The widgets of the personal dashboard's side column; the others fill its main column. */
 export const MY_AWARDS_SIDE: readonly string[] = ['KPI', 'FACT'];
+
+/** The widgets of the unit analytics side column, above the unit list; the others fill its main column. */
+export const UNIT_ANALYTICS_SIDE: readonly string[] = ['TOTALS'];
 
 /**
  * The widgets in display order: the stored order first, then the widgets it misses in their default order.

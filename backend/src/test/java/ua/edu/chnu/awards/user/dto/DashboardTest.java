@@ -19,4 +19,13 @@ class DashboardTest {
         assertThat(Dashboard.COMMAND_CENTRE.holds(DashboardWidget.LATEST.name())).isFalse();
         assertThat(Dashboard.MY_AWARDS.holds(DashboardWidget.QUEUE.name())).isFalse();
     }
+
+    @Test
+    void ac9_2_24_unitAnalyticsHoldsItsSectionsInTheirPageOrder() {
+        assertThat(Dashboard.UNIT_ANALYTICS.widgets()).containsExactly(DashboardWidget.TOTALS, DashboardWidget.TREND,
+            DashboardWidget.TOP, DashboardWidget.HIGHLIGHTS, DashboardWidget.COMPARISON, DashboardWidget.BY_CATEGORY,
+            DashboardWidget.BY_LEVEL, DashboardWidget.BY_SOURCE);
+        assertThat(Dashboard.UNIT_ANALYTICS.holds(DashboardWidget.QUEUE.name())).isFalse();
+        assertThat(Dashboard.MY_AWARDS.holds(DashboardWidget.HIGHLIGHTS.name())).isFalse();
+    }
 }

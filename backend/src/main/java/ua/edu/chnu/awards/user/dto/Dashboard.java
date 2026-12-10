@@ -1,7 +1,11 @@
 package ua.edu.chnu.awards.user.dto;
 
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.BY_CATEGORY;
+import static ua.edu.chnu.awards.user.dto.DashboardWidget.BY_LEVEL;
+import static ua.edu.chnu.awards.user.dto.DashboardWidget.BY_SOURCE;
+import static ua.edu.chnu.awards.user.dto.DashboardWidget.COMPARISON;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.FACT;
+import static ua.edu.chnu.awards.user.dto.DashboardWidget.HIGHLIGHTS;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.IN_PROGRESS;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.KPI;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.LATEST;
@@ -13,6 +17,7 @@ import static ua.edu.chnu.awards.user.dto.DashboardWidget.RANK;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.RECORDS;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.TODAY;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.TOP;
+import static ua.edu.chnu.awards.user.dto.DashboardWidget.TOTALS;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.TREND;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.UNITS;
 import static ua.edu.chnu.awards.user.dto.DashboardWidget.VISIBILITY;
@@ -27,7 +32,8 @@ import java.util.stream.Collectors;
 public enum Dashboard {
     MY_AWARDS(List.of(KPI, FACT, TREND, LEVEL_STAIRS, IN_PROGRESS, LATEST, BY_CATEGORY, RANK, VISIBILITY)),
     HALL_OF_FAME(List.of(KPI, TREND, RACE, RECORDS, FACT, TOP, LEVEL_MAP)),
-    COMMAND_CENTRE(List.of(TODAY, QUEUE, UNITS, TOP));
+    COMMAND_CENTRE(List.of(TODAY, QUEUE, UNITS, TOP)),
+    UNIT_ANALYTICS(List.of(TOTALS, TREND, TOP, HIGHLIGHTS, COMPARISON, BY_CATEGORY, BY_LEVEL, BY_SOURCE));
 
     private final List<DashboardWidget> widgets;
     private final Set<String> names;
