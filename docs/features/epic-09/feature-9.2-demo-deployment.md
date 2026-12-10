@@ -651,6 +651,11 @@ service running, a scanned certificate PDF.
     widget stops at about 28 rem and scrolls inside (mouse wheel, or Tab to it and arrow keys); the newest award comes
     first ("сьогодні" flag at the start of the road, the oldest year at its end); "Усі нагороди →" under the widget
     opens `/awards`, also when the list is not cut short.
+35. `http://localhost/analytics/units/9` (dean.fmi), 1280 px: "Налаштувати" above the widgets; move "Що вирізняється"
+    to the top, hide "За організаціями, що нагородили", press "Готово". Expected: the page shows the new order without
+    that widget; after a reload (and on another browser with the same account) the order holds; a department
+    (`/analytics/units/<department>`) has no "Порівняння кафедр" in the list; "Скинути" restores the default order.
+    The unit list stays in the side column under "Підсумок" and is not part of the list.
 
 ### Detours
 

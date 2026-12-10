@@ -12,6 +12,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  booleanAttribute,
   computed,
   contentChildren,
   inject,
@@ -71,6 +72,8 @@ export class DashboardLayoutComponent {
   readonly labels = input.required<string>();
   /** The widgets of the side column; without it the widgets share one grid. */
   readonly side = input<readonly string[] | null>(null);
+  /** Keeps the side column in view while the main column scrolls. */
+  readonly stickySide = input(false, { transform: booleanAttribute });
 
   protected readonly status = this.store.selectSignal(preferencesFeature.selectStatus);
   protected readonly saveProblem = this.store.selectSignal(preferencesFeature.selectSaveProblem);

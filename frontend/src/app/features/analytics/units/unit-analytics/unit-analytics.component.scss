@@ -1,36 +1,23 @@
+.units__body {
+  display: grid;
+  gap: 16px;
+}
+
 .units__period {
   display: grid;
   gap: 8px;
 }
 
-.units__pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-
-  @media (min-width: 1280px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-[data-testid='section-totals'],
-[splitMain] > app-pane,
-.units__pair {
+app-pane {
   transition: opacity 150ms ease-out;
 }
 
-.units--updating {
-  [data-testid='section-totals'],
-  [splitMain] > app-pane,
-  .units__pair {
-    opacity: 0.55;
-  }
+.units--updating app-pane:not([data-testid='section-units']) {
+  opacity: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-testid='section-totals'],
-  [splitMain] > app-pane,
-  .units__pair {
+  app-pane {
     transition: none;
   }
 }

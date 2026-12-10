@@ -2312,6 +2312,16 @@
       "perHundred": "Awards per 100 members",
       "members": "Members: {{count}}"
     },
+    "widgets": {
+      "TOTALS": "Summary",
+      "TREND": "Awards by year",
+      "TOP": "Top performers",
+      "HIGHLIGHTS": "Highlights",
+      "COMPARISON": "Department comparison",
+      "BY_CATEGORY": "By category",
+      "BY_LEVEL": "By level",
+      "BY_SOURCE": "By awarding organisation"
+    },
     "sections": {
       "totals": "Summary",
       "trend": "Awards by year",

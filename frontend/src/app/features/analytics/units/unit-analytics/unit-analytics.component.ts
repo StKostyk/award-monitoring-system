@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,9 +9,11 @@ import { Store } from '@ngrx/store';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import { LanguageService } from '../../../../core/i18n/language.service';
+import { UNIT_ANALYTICS_SIDE } from '../../../../core/preferences/dashboard-preferences';
+import { DashboardLayoutComponent } from '../../../../shared/dashboard/dashboard-layout.component';
+import { DashboardWidgetDirective } from '../../../../shared/dashboard/dashboard-widget.directive';
 import { PageHeaderComponent } from '../../../../shared/layout/page-header.component';
 import { PaneComponent } from '../../../../shared/layout/pane.component';
-import { SplitComponent } from '../../../../shared/layout/split.component';
 import { organizationName } from '../../../../shared/organization-name';
 import { StatusPageComponent } from '../../../../shared/status-page/status-page.component';
 import { RECOGNITION_LEVELS, categoryName } from '../../../awards/awards.service';
@@ -41,11 +44,14 @@ import { UnitTrendChartComponent } from '../unit-trend-chart/unit-trend-chart.co
   imports: [
     AnalyticsRailComponent,
     ComparisonBarsComponent,
+    DashboardLayoutComponent,
+    DashboardWidgetDirective,
     DeltaTilesComponent,
     ExportMenuComponent,
     HighlightsComponent,
     MatButton,
     MatProgressBar,
+    NgTemplateOutlet,
     PageHeaderComponent,
     PaneComponent,
     PeriodChipsComponent,
@@ -55,7 +61,6 @@ import { UnitTrendChartComponent } from '../unit-trend-chart/unit-trend-chart.co
     StatusPageComponent,
     TopPerformersComponent,
     TranslocoPipe,
-    SplitComponent,
     UnitComparisonComponent,
     UnitTrendChartComponent,
   ],
@@ -70,6 +75,9 @@ export class UnitAnalyticsComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
   private readonly service = inject(UnitAnalyticsService);
+
+  /** The widgets of the side column, above the unit list. */
+  protected readonly side = UNIT_ANALYTICS_SIDE;
 
   readonly units = this.store.selectSignal(unitAnalyticsFeature.selectUnits);
   readonly unitId = this.store.selectSignal(unitAnalyticsFeature.selectUnitId);
