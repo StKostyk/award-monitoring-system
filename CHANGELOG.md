@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Unit and university analytics, their exports and the board report compare the period with any chosen years, with per-year rates when the lengths differ (9.2.25)
 - Unit analytics uses the shared widget layout: its sections can be hidden, shown and reordered, saved per person.
 - A category can be suggested when none fits; an administrator adds it or maps it to an existing one, and the award follows (9.2.19)
 - Demo seed with 120 fictional employees in twelve faculties and about 600 approved awards, so the university analytics, highlights and board report have data on the demo server

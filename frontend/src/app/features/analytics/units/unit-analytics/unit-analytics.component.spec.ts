@@ -186,6 +186,31 @@ describe('UnitAnalyticsComponent', () => {
     expect(element('unit-analytics-error')).toBeNull();
   });
 
+  it('ac9_2_25_a_chosen_comparison_goes_to_the_address_the_request_and_the_export', async () => {
+    await setUp();
+    queryParams.next(convertToParamMap({ compareFrom: '2019', compareTo: '2019' }));
+    expect(dispatch).toHaveBeenCalledWith(
+      UnitAnalyticsActions.unitSelected({
+        unitId: 9,
+        period: { from: null, to: null, compareFrom: 2019, compareTo: 2019 },
+        keepFigures: true,
+      }),
+    );
+    load({ ...facultyAnalytics(), previousPeriod: { from: 2019, to: 2019 } });
+
+    expect(element('compare-to')).not.toBeNull();
+    expect(element('compare-per-year')).not.toBeNull();
+    element('compare-from')!.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+    fixture.detectChanges();
+    [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container mat-option')]
+      .find((option) => option.textContent!.trim().startsWith('Previous period'))!
+      .click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { from: null, to: null, compareFrom: null, compareTo: null },
+    });
+  });
+
   it('ac6_2_period_chips_set_the_current_year_or_the_whole_period', async () => {
     await setUp();
     load();
@@ -194,7 +219,7 @@ describe('UnitAnalyticsComponent', () => {
     element('period-chip-year')!.click();
     expect(navigate).toHaveBeenCalledWith([], {
       relativeTo: TestBed.inject(ActivatedRoute),
-      queryParams: { from: year, to: year },
+      queryParams: { from: year, to: year, compareFrom: null, compareTo: null },
     });
 
     element('period-chip-all')!.click();

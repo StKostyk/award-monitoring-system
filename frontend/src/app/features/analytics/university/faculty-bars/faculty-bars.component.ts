@@ -4,6 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { organizationName } from '../../../../shared/organization-name';
+import { periodQuery } from '../../analytics-period';
 import { AnalyticsPeriod } from '../../analytics.service';
 import { UnitComparisonRow } from '../../units/unit-analytics.service';
 
@@ -197,7 +198,7 @@ export class FacultyBarsComponent {
   /** The years of the previous period, for the key. */
   readonly previous = input.required<YearSpan>();
 
-  protected readonly query = computed(() => ({ from: this.period().from, to: this.period().to }));
+  protected readonly query = computed(() => periodQuery(this.period()));
   protected readonly ticked = computed(() =>
     this.rows().some((row) => !row.facultyLevel && row.approved.previous > 0),
   );

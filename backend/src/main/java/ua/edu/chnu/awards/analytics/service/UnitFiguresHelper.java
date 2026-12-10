@@ -55,11 +55,25 @@ final class UnitFiguresHelper {
         long approved = approved(figures, EVERY, period);
         long members = members(figures, EVERY);
         List<UnitAwardCount> current = within(figures, EVERY, period);
-        return new UnitTotals(Figure.of(approved, approved(figures, EVERY, previous)),
+        return new UnitTotals(compared(approved, approved(figures, EVERY, previous), period, previous),
             Figure.of(awardedPeople(figures, EVERY, true), awardedPeople(figures, EVERY, false)),
             current.stream().filter(count -> !count.unitAward()).mapToLong(UnitAwardCount::count).sum(),
             current.stream().filter(UnitAwardCount::unitAward).mapToLong(UnitAwardCount::count).sum(),
             verified(figures, EVERY, period), members, perHundred(approved, members));
+    }
+
+    /**
+     * The award counts of the period and the compared years; the percent compares per-year rates when the lengths
+     * differ.
+     *
+     * @param current  count in the period
+     * @param previous count in the compared years
+     * @param period   the calendar years
+     * @param compare  the compared years
+     * @return the figure
+     */
+    static Figure compared(long current, long previous, YearRange period, YearRange compare) {
+        return Figure.of(current, previous, years(period), years(compare));
     }
 
     /**
@@ -261,5 +275,9 @@ final class UnitFiguresHelper {
             return 0;
         }
         return year >= previous.from() && year <= previous.to() ? 1 : -1;
+    }
+
+    private static int years(YearRange range) {
+        return range.to() - range.from() + 1;
     }
 }

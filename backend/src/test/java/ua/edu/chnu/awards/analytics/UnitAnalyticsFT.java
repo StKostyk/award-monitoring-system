@@ -196,6 +196,26 @@ class UnitAnalyticsFT extends AbstractFunctionalTest {
     }
 
     @Test
+    void ac9_2_25_aChosenYearIsComparedAndNamedInTheAnswer() {
+        String dean = tokenOf(DEAN);
+        String path = UNITS + "/" + FACULTY_ID;
+        as(dean).queryParam("from", CURRENT_YEAR).queryParam("to", CURRENT_YEAR)
+            .queryParam("compareFrom", CURRENT_YEAR - 1).queryParam("compareTo", CURRENT_YEAR - 1).get(path).then()
+            .statusCode(HttpStatus.OK.value())
+            .body("previousPeriod.from", equalTo(CURRENT_YEAR - 1)).body("previousPeriod.to", equalTo(CURRENT_YEAR - 1))
+            .body("totals.approved.current", equalTo(1)).body("totals.approved.previous", equalTo(1));
+        as(dean).queryParam("compareFrom", CURRENT_YEAR - 6).queryParam("compareTo", CURRENT_YEAR - 6).get(path).then()
+            .statusCode(HttpStatus.OK.value())
+            .body("previousPeriod.from", equalTo(CURRENT_YEAR - 6)).body("totals.approved.previous", equalTo(0));
+        as(dean).queryParam("compareFrom", CURRENT_YEAR - 1).get(path).then()
+            .statusCode(HttpStatus.BAD_REQUEST.value()).body("parameter", equalTo("compareTo"));
+        as(dean).queryParam("compareFrom", CURRENT_YEAR - 2).queryParam("compareTo", CURRENT_YEAR).get(path).then()
+            .statusCode(HttpStatus.BAD_REQUEST.value()).body("parameter", equalTo("compareFrom"));
+        as(dean).queryParam("compareFrom", "abc").queryParam("compareTo", CURRENT_YEAR - 6).get(path).then()
+            .statusCode(HttpStatus.BAD_REQUEST.value()).body("parameter", equalTo("compareFrom"));
+    }
+
+    @Test
     void ac1_7_aWithdrawnConsentRemovesThePersonAtTheNextRequest() {
         String named = tokenOf(NAMED);
         String dean = tokenOf(DEAN);

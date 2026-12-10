@@ -370,6 +370,12 @@ lists the faculties with their departments indented, and the address keeps the u
   ending at the last year. The figures are compared with the previous period of the same length, which ends the
   year before the start; the line under the selectors names it. While the last year is the current one, the page
   says the year is not over yet.
+- **Compared with**: «Порівняно з» under the period replaces the previous period with any year outside the period;
+  a second field «По» then extends it to several years on the same side (earlier or later, never overlapping the
+  period). When the two spans differ in length, the change percent, the growth and decline highlights and the
+  category trends compare awards per year, and a note under the fields says so; the counts stay as they are.
+  The choice stays in the address, goes into the exports and the board report («Порівняно з» in the header, with
+  the same note), and is cleared when the period changes. The first option returns to the previous period.
 - **Tiles**: approved awards and awarded people with their change (arrow, signed count and percent, «нове» when the
   previous period had none), unit awards, verified awards and awards per 100 members.
 - **Per 100 members**: counted awards per 100 active accounts of the unit. Members are counted where they work now,

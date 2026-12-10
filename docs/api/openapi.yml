@@ -3993,6 +3993,8 @@ paths:
         - $ref: '#/components/parameters/AnalysableUnitId'
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
       responses:
         '200':
           description: The analytics
@@ -4035,6 +4037,8 @@ paths:
         - $ref: '#/components/parameters/AnalysableUnitId'
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
         - name: format
           in: query
           required: true
@@ -4155,6 +4159,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
       responses:
         '200':
           description: The analytics
@@ -4212,6 +4218,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
         - name: lang
           in: query
           schema:
@@ -4412,6 +4420,28 @@ components:
       name: to
       in: query
       description: Last calendar year of the period; not before `from`
+      schema:
+        type: integer
+        minimum: 1950
+        maximum: 2100
+
+    AnalyticsCompareFrom:
+      name: compareFrom
+      in: query
+      description: >
+        First calendar year the period is compared with, sent together with `compareTo`; without both the period is
+        compared with the previous period of the same length. The compared years may be shorter or longer than the
+        period and may lie before or after it, but must not overlap it; a half pair, a reversed pair or an overlap
+        answers 400 `invalid-parameter` naming `compareFrom` (or `compareTo` when only that one is missing) (9.2.25).
+      schema:
+        type: integer
+        minimum: 1950
+        maximum: 2100
+
+    AnalyticsCompareTo:
+      name: compareTo
+      in: query
+      description: Last calendar year the period is compared with, sent together with `compareFrom`
       schema:
         type: integer
         minimum: 1950
@@ -6433,7 +6463,7 @@ components:
 
     Figure:
       type: object
-      description: A count in the period and in the previous period of the same length
+      description: A count in the period and in the compared years (by default the previous period of the same length)
       required: [current, previous, delta]
       properties:
         current:
@@ -6442,9 +6472,14 @@ components:
           type: integer
         delta:
           type: integer
+          description: >
+            `current` minus `previous`; when the compared years differ in length from the period, minus `previous`
+            scaled to the period's length
         deltaPercent:
           type: [number, 'null']
-          description: Null when `previous` is 0
+          description: >
+            Change in percent of `previous`; when the compared years differ in length from the period, the change
+            of the per-year rate. Null when `previous` is 0
 
     UnitTotals:
       type: object
@@ -6452,7 +6487,9 @@ components:
         approved:
           $ref: '#/components/schemas/Figure'
         awardedPeople:
-          $ref: '#/components/schemas/Figure'
+          allOf:
+            - $ref: '#/components/schemas/Figure'
+          description: Distinct people in each range, compared as counts even when the lengths differ
         personal:
           type: integer
         unitAwards:
@@ -6577,6 +6614,9 @@ components:
           $ref: '#/components/schemas/YearPeriod'
         previousPeriod:
           $ref: '#/components/schemas/YearPeriod'
+          description: >
+            The compared years: the previous period of the same length, or `compareFrom`..`compareTo` when sent;
+            every `previous` count and the growth and decline tests use these years
         partialYear:
           type: boolean
           description: The period ends in the current year
@@ -6668,6 +6708,9 @@ components:
           $ref: '#/components/schemas/YearPeriod'
         previousPeriod:
           $ref: '#/components/schemas/YearPeriod'
+          description: >
+            The compared years: the previous period of the same length, or `compareFrom`..`compareTo` when sent;
+            every `previous` count and the growth and decline tests use these years
         partialYear:
           type: boolean
         generatedAt:
@@ -6784,9 +6827,14 @@ components:
           type: integer
         delta:
           type: integer
+          description: >
+            `current` minus `previous`; when the compared years differ in length from the period, minus `previous`
+            scaled to the period's length
         deltaPercent:
           type: [number, 'null']
-          description: Null when `previous` is 0
+          description: >
+            Change in percent of `previous`; when the compared years differ in length from the period, the change
+            of the per-year rate. Null when `previous` is 0
 
     SourceTrend:
       type: object
@@ -6800,9 +6848,14 @@ components:
           type: integer
         delta:
           type: integer
+          description: >
+            `current` minus `previous`; when the compared years differ in length from the period, minus `previous`
+            scaled to the period's length
         deltaPercent:
           type: [number, 'null']
-          description: Null when `previous` is 0
+          description: >
+            Change in percent of `previous`; when the compared years differ in length from the period, the change
+            of the per-year rate. Null when `previous` is 0
 
     TrendProjection:
       type: object

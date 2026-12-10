@@ -97,6 +97,19 @@ describe('FacultyBarsComponent', () => {
     expect(bars()[1].querySelector('a')).toBeNull();
   });
 
+  it('ac9_2_25_keeps_the_chosen_compared_years_in_the_faculty_link', () => {
+    render(universityAnalytics().units, {
+      from: 2021,
+      to: 2025,
+      compareFrom: 2015,
+      compareTo: 2016,
+    });
+
+    expect(bars()[0].querySelector('a')!.getAttribute('href')).toBe(
+      '/analytics/units/9?from=2021&to=2025&compareFrom=2015&compareTo=2016',
+    );
+  });
+
   it('ac6_3_says_so_when_no_faculty_has_approved_awards', () => {
     render([]);
 

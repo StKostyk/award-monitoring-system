@@ -41,6 +41,14 @@
     >
       <div class="units__period">
         <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
+        @if (analytics(); as data) {
+          <app-compare-select
+            [period]="data.period"
+            [compared]="comparedYears() ?? data.previousPeriod"
+            [chosen]="compareChosen()"
+            (compare)="compare($event)"
+          />
+        }
         @if (loading()) {
           <mat-progress-bar
             mode="indeterminate"

@@ -27,12 +27,12 @@ class UnitReportAssemblerTest {
             .containsExactly(
                 tuple("unit", "Unit", "Faculty of Mathematics and Informatics"),
                 tuple("period", "Period", "2022–2026"),
-                tuple("previousPeriod", "Previous period", "2017–2021"),
+                tuple("previousPeriod", "Compared with", "2017–2021"),
                 tuple("producedAt", "Produced at", "2026-10-23 14:05"),
                 tuple("producedBy", "Produced by", PRODUCER),
                 tuple("partialYear", "Incomplete year", "2026 is not over yet, so its figures are still growing."));
         assertThat(report.note()).contains("agreed to be named", "does not change files already produced");
-        assertThat(report.columns()).containsExactly("Key", "Item", "Year", "This period", "Previous period");
+        assertThat(report.columns()).containsExactly("Key", "Item", "Year", "This period", "Compared with");
     }
 
     @Test

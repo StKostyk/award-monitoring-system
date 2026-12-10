@@ -1240,7 +1240,7 @@ public class SessionManagementService {
 | `PRIVILEGE_ESCALATION` | Critical | User ID, From Role, To Role | Always |
 | Row changes (`INSERT`/`UPDATE`/`DELETE`, table triggers) | Info | Actor = access token subject bound per read-write transaction (`app.current_user_id`), correlation id, old and new values; readable per award by `audit:read` (`GET /awards/{id}/audit-trail`, CSV export `…/audit-trail/export` audited as `AUDIT_EXPORT`, Feature 2.2) | No |
 | `UNIT_REMINDED` | Info | Sender, department, recipient ID and year (`POST /analytics/units/{id}/reminders`, 9.4.5); the newest row within `app.reminders.unit-interval` refuses the next reminder | No |
-| `ANALYTICS_EXPORTED` | Info | User ID, unit, format, period, language, number of people named (`GET /analytics/units/{id}/export`, 5.2.3); for the own CV export the format, language and award count (`GET /users/me/awards/cv`, 9.4.4) | No |
+| `ANALYTICS_EXPORTED` | Info | User ID, unit, format, period and compared years, language, number of people named (`GET /analytics/units/{id}/export`, 5.2.3); for the own CV export the format, language and award count (`GET /users/me/awards/cv`, 9.4.4) | No |
 
 ### 7.2 Audit Implementation
 
