@@ -71,6 +71,8 @@ run() {
   date +%s > "$STATE/last-success"
   echo "backup: $stamp written ($users users, $awards awards, $objects objects)"
   prune
+  flock -u 9
+  predeploy.sh prune
 }
 
 case "${1:-}" in

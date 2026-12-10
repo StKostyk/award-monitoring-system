@@ -21,8 +21,7 @@ mkdir -p "$STATE"
 exec 9> "$STATE/lock"
 flock -n 9 || fail "a backup is running: wait for it to finish"
 
-sessions=$(psql -tAq -c "select count(*) from pg_stat_activity where datname = current_database() \
-  and pid <> pg_backend_pid() and application_name like 'PostgreSQL JDBC%'")
+sessions=$(app_sessions)
 [ "$sessions" -eq 0 ] || fail "app is running ($sessions database sessions): stop it first"
 
 start_work
@@ -42,10 +41,7 @@ for index in 0 1; do
 done
 echo "restore: hashes and key checked"
 
-{
-  echo "drop schema public cascade; create schema public;"
-  age -d -i "$KEY" "$WORK/$db" | pg_restore --no-owner -f -
-} | psql -q -v ON_ERROR_STOP=1 --single-transaction -o /dev/null \
+age -d -i "$KEY" "$WORK/$db" | pg_restore --no-owner -f - | replay \
   || fail "database restore failed; the database is unchanged"
 rm -f "$WORK/$db"
 

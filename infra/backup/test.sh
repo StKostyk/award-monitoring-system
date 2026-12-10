@@ -199,4 +199,62 @@ out=$(in_backup "$TARGET_DB" "$KEY" "restore.sh $T" 2>&1) && no "AC-2.5 changed 
 echo "$out" | grep -q "does not match the manifest" || no "AC-2.5 changed file message: $out"
 ok "AC-2.5 a changed file is refused before anything is written"
 
+# 9.2.26: pre-deploy dumps on the state volume, the schema guard and the restore of a rollback
+pre() {
+  in_backup "$TARGET_DB" "" "predeploy.sh $1" -v "$STATE_VOLUME:/var/lib/backup" -e BACKUP_PREDEPLOY_KEEP=2
+}
+[ "$(pre schema)" = 0 ] || no "9.2.26 schema of a database without migrations"
+sql -d "$TARGET_DB" -c "create table flyway_schema_history (version text, success boolean)" \
+  -c "insert into flyway_schema_history values (null, true), ('67', true), ('68', true), ('69', false)" >/dev/null
+[ "$(pre schema)" = 68 ] || no "9.2.26 schema of the applied migrations"
+ok "9.2.26 the schema is the highest successful migration, 0 without the Flyway table"
+
+pre dump >/dev/null || no "9.2.26 dump"
+OLDER=$(pre "pick 68") || no "9.2.26 pick"
+echo "$OLDER" | grep -qx 'predeploy-[0-9T]*-v68\.dump' || no "9.2.26 picked $OLDER"
+sql -d "$TARGET_DB" -c "insert into flyway_schema_history values ('70', true)" \
+  -c "insert into awards values (13, 1)" >/dev/null
+sleep 1
+pre dump >/dev/null || no "9.2.26 second dump"
+[ "$(pre "pick 69")" = "$OLDER" ] || no "9.2.26 pick below the newest dump"
+out=$(pre "pick 67" 2>&1) && no "9.2.26 pick without a dump that old"
+echo "$out" | grep -q "no pre-deploy dump with schema v67" || no "9.2.26 pick message: $out"
+ok "9.2.26 a dump records its schema; pick names the newest dump within a schema and refuses when none is"
+
+out=$(pre "restore ../lock" 2>&1) && no "9.2.26 path as dump accepted"
+echo "$out" | grep -q "usage: predeploy.sh restore" || no "9.2.26 path as dump message: $out"
+out=$(pre "restore $OLDER" 2>&1) || no "9.2.26 restore: $out"
+[ "$(sql -d "$TARGET_DB" -c 'select count(*) from awards')" -eq 3 ] || no "9.2.26 award of the newer release kept"
+[ "$(pre schema)" = 68 ] || no "9.2.26 schema after the restore"
+[ "$(echo "$out" | grep -c "due@chnu.edu.ua")" -eq 2 ] || no "9.2.26 pending erasures not listed: $out"
+ok "9.2.26 a restore brings back the rows and the schema of the dump, lists pending erasures, refuses a path"
+
+in_volume() {
+  docker run --rm -v "$STATE_VOLUME:/var/lib/backup" "$IMAGE" sh -c "$1"
+}
+NEWER=$(in_volume 'ls /var/lib/backup/predeploy' | grep -- '-v70\.dump$')
+sleep 1
+pre dump >/dev/null || no "9.2.26 third dump"
+sleep 1
+pre dump >/dev/null || no "9.2.26 fourth dump"
+left=$(in_volume 'ls /var/lib/backup/predeploy')
+[ "$(echo "$left" | grep -c '\.dump$')" -eq 3 ] || no "9.2.26 kept dumps: $left"
+echo "$left" | grep -q "$OLDER" && no "9.2.26 an older dump of a kept schema was kept"
+echo "$left" | grep -q "$NEWER" || no "9.2.26 the only dump of v70 was removed"
+ok "9.2.26 a dump keeps the newest BACKUP_PREDEPLOY_KEEP and the newest of every other schema"
+
+OLD=$(docker run --rm "$IMAGE" sh -c 'date -d "@$(( $(date +%s) - 15 * 86400 ))" +%Y%m%dT%H%M%S')
+in_volume "touch /var/lib/backup/predeploy/predeploy-$OLD-v1.dump /var/lib/backup/predeploy/x.dump.part"
+in_backup "$TARGET_DB" "" "predeploy.sh prune" -v "$STATE_VOLUME:/var/lib/backup" -e BACKUP_PREDEPLOY_KEEP=10 \
+  >/dev/null || no "9.2.26 prune"
+left=$(in_volume 'ls /var/lib/backup/predeploy')
+echo "$left" | grep -q -e "$OLD" -e '\.part$' && no "9.2.26 expired dump or part file kept: $left"
+[ "$(echo "$left" | grep -c '\.dump$')" -eq 3 ] || no "9.2.26 prune removed a recent dump: $left"
+ok "9.2.26 prune removes dumps older than BACKUP_KEEP_DAYS and leftover part files, not recent dumps"
+
+in_volume "touch /var/lib/backup/predeploy/predeploy-$OLD-v1.dump"
+in_backup "$SOURCE_DB" "" 'backup.sh now >/dev/null' -v "$STATE_VOLUME:/var/lib/backup" || no "9.2.26 nightly run"
+in_volume 'ls /var/lib/backup/predeploy' | grep -q "$OLD" && no "9.2.26 nightly run kept the expired dump"
+ok "9.2.26 the nightly backup expires pre-deploy dumps too"
+
 echo "backup test: $passed passed"

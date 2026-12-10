@@ -196,7 +196,9 @@ Carried from AC-3.7 of Feature 8.1, restricted to the two pages of F-2.
   and that `docker compose ps` shows no service `unhealthy` or `exited` (except `minio-init`); otherwise it fails
   and prints the last 50 log lines of the unhealthy services.
 - **AC-3.3** (Rollback) Given `workflow_dispatch` with the input `image_tag` (an earlier `main-<sha>`), then
-  `deploy-demo` deploys that tag without a build; the `deploy_environment` input is removed.
+  `deploy-demo` deploys that tag without a build; the `deploy_environment` input is removed. Every deploy first
+  dumps the database on the server (9.2.26); a tag whose migrations end below the applied schema is refused unless
+  `restore_database` is set, which restores the newest pre-deploy dump within that schema before the start.
 - **AC-3.4** (Log rotation) Given the production override, then every service logs through `json-file` with
   `max-size: 10m` and `max-file: 5` (one YAML anchor), so the container logs stay under about 50 MB a service.
 - **AC-3.5** (Memory limits) Given `docker stats` over the manual scenario of DEMO_DEPLOYMENT on the rehearsal
@@ -530,7 +532,13 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
 11. Merge a docs-only change to `main`. Expected: `deploy-demo` green, its smoke step prints the issuer
     `https://<ip>.sslip.io`. (AC-3.1, AC-3.2, AC-4.2)
 12. Dispatch the workflow with `image_tag` of the previous deploy. Expected: green; `docker inspect award-backend`
-    shows that tag; dispatch again with the latest tag. (AC-3.3)
+    shows that tag; dispatch again with the latest tag. (AC-3.3) Rollback across a migration (9.2.26): after a
+    deploy that added a migration, dispatch the tag before it without `restore_database`. Expected: the job fails
+    before stopping anything, naming the applied and the release schema and the pre-deploy dump it would restore;
+    `sudo dc run --rm -T --no-deps backup ls /var/lib/backup/predeploy` lists one `predeploy-<T>-v<N>.dump` per
+    deploy, the newest five plus the newest of every older schema. Dispatch again with `restore_database`.
+    Expected: green; `select max(version::int) from flyway_schema_history` equals the release's last `V`; an award created after that dump is gone. Dispatch the
+    latest tag again. Expected: green, the migration applied again.
 13. Run the DEMO_DEPLOYMENT manual verification steps 2 to 10 against `https://<ip>.sslip.io`; step 6 sends the
     reset mail to my own mailbox registered as a `chnu.edu.ua`-domain account or, if none is available, to a demo
     account changed to my address through psql. Expected: every step as written; a valid Let's Encrypt
@@ -883,8 +891,9 @@ instead of "no manifest". Undelivered mail and the lockout notice no longer log 
 §5.2 "Application logs"). The frontend image has a `.dockerignore`: the build context sent the local `node_modules`.
 The demo server gets `/usr/local/bin/dc` for Compose calls (DEMO_DEPLOYMENT §3).
 
-**Open findings** (recorded, no test): a rollback across a migration is not rehearsed (the runbook asks for a
-restore); access tokens issued after a dump stay valid after its restore until they expire; the catch-up and the
+**Open findings** (recorded, no test): a rollback across a migration is not rehearsed on the server (9.2.26 added
+the pre-deploy dump and its restore, checked by `infra/backup/test.sh`; step 12 rehearses it); access tokens
+issued after a dump stay valid after its restore until they expire; the catch-up and the
 nightly erasure rely on the row locks without an IT. Fixed in 9.2.13 (SCRUM-203): the «На доопрацюванні» count is read
 again after every sent decision and batch; a link `?tab=rework&returned=<id>` to an award that has left the tab shows
 a notice; `DocumentSweeper` runs at 04:30 Europe/Kyiv (was 03:30 in the JVM zone, UTC on the server), outside the

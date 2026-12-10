@@ -32,6 +32,19 @@ count() {
   psql -tAq -c "select count(*) from $1"
 }
 
+app_sessions() {
+  psql -tAq -c "select count(*) from pg_stat_activity where datname = current_database() \
+    and pid <> pg_backend_pid() and application_name like 'PostgreSQL JDBC%'"
+}
+
+# replay: drops and recreates the schema public, then runs the SQL script on stdin, all in one transaction
+replay() {
+  {
+    echo "drop schema public cascade; create schema public;"
+    cat
+  } | psql -q -v ON_ERROR_STOP=1 --single-transaction -o /dev/null
+}
+
 object_count() {
   mcli ls --recursive "store/$BUCKET" | wc -l | tr -d ' '
 }
