@@ -248,9 +248,10 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.22 | One page header across pages | 3 | ✅ Done | SCRUM-258 | [#699](https://github.com/StKostyk/award-monitoring-system/issues/699) |
 | 9.2.23 | Timeline widget keeps its height and scrolls | 1 | ✅ Done | SCRUM-259 | [#700](https://github.com/StKostyk/award-monitoring-system/issues/700) |
 | 9.2.24 | Customisable widgets on Unit analytics | 3 | ✅ Done | SCRUM-260 | [#701](https://github.com/StKostyk/award-monitoring-system/issues/701) |
-| 9.2.25 | Compare any two periods or years in analytics | 8 | 👀 In review (13) | SCRUM-261 | [#702](https://github.com/StKostyk/award-monitoring-system/issues/702) |
-| 9.2.26 | Roll the demo back to the previous release | 3 | 👀 In review (13) | SCRUM-262 | [#703](https://github.com/StKostyk/award-monitoring-system/issues/703) |
-| 9.2.27 | Unit analytics: save each widget once and keep the unit list while loading | 1 | 👀 In review (13) | SCRUM-263 | [#713](https://github.com/StKostyk/award-monitoring-system/issues/713) |
+| 9.2.25 | Compare any two periods or years in analytics | 8 | ✅ Done | SCRUM-261 | [#702](https://github.com/StKostyk/award-monitoring-system/issues/702) |
+| 9.2.26 | Roll the demo back to the previous release | 3 | ✅ Done | SCRUM-262 | [#703](https://github.com/StKostyk/award-monitoring-system/issues/703) |
+| 9.2.27 | Unit analytics: save each widget once and keep the unit list while loading | 1 | ✅ Done | SCRUM-263 | [#713](https://github.com/StKostyk/award-monitoring-system/issues/713) |
+| 9.2.28 | Deploy stops after the first pre-deploy step and reports success | 2 | 👀 In review (13) | SCRUM-264 | [#718](https://github.com/StKostyk/award-monitoring-system/issues/718) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |

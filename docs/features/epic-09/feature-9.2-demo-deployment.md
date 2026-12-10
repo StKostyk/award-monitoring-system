@@ -530,7 +530,9 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
 10. `ssh -o PasswordAuthentication=yes ubuntu@<ip>` with no key. Expected: refused (`Permission denied
     (publickey)`). `sudo swapon --show` shows 2 GB. (AC-4.1)
 11. Merge a docs-only change to `main`. Expected: `deploy-demo` green, its smoke step prints the issuer
-    `https://<ip>.sslip.io`. (AC-3.1, AC-3.2, AC-4.2)
+    `https://<ip>.sslip.io`; the deploy step ends with `deployed: <backend image>` and
+    `.\tools\demo-ssh.ps1 'docker inspect award-backend --format {{.Config.Image}}'` shows the `main-<sha>` of that
+    run, and `predeploy/` on the `backup_state` volume holds a dump of that time. (AC-3.1, AC-3.2, AC-4.2, 9.2.28)
 12. Dispatch the workflow with `image_tag` of the previous deploy. Expected: green; `docker inspect award-backend`
     shows that tag; dispatch again with the latest tag. (AC-3.3) Rollback across a migration (9.2.26): after a
     deploy that added a migration, dispatch the tag before it without `restore_database`. Expected: the job fails

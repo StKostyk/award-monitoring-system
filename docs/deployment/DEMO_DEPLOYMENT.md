@@ -234,9 +234,14 @@ The job scans the two `main-<sha>` images it is about to deploy with Trivy and s
 that has a fix (also on a rollback, so an old tag with a known hole is refused). A finding whose fix exists only on a
 newer major line than the one in use is accepted in `.trivyignore` with the affected feature, the reason the
 application is not exposed and an expiry date; after that date the scan fails again. It then copies
-`docker-compose.yaml`, `docker-compose.prod.yml`, `infra/caddy/Caddyfile`, `infra/minio/` and `infra/backup/` to
-`DEMO_DIR`, writes `.env.release` with the image names, then runs `pull`, `build backup`, starts `postgres`, takes
-the pre-deploy dump (section 4) and runs `up -d --wait` with `--env-file .env.prod --env-file .env.release`. Its
+`docker-compose.yaml`, `docker-compose.prod.yml`, `infra/caddy/Caddyfile`, `infra/minio/`, `infra/backup/` and
+`infra/demo/deploy.sh` to `DEMO_DIR`, writes `.env.release` with the image names, then runs `deploy.sh` over SSH
+with no input: `pull`, `build backup`, start `postgres`, the pre-deploy dump (section 4), `up -d --wait` with
+`--env-file .env.prod --env-file .env.release`, and a check that `app`, `frontend` and `ocr` run the images of
+`.env.release` (the job fails otherwise, so a deploy that stopped early cannot pass on the old containers). Every
+`docker compose` call in it reads no stdin; `infra/demo/test.sh` checks that with a stub `docker` and runs in
+`code-quality` on every pipeline run, in the deploy job before anything reaches the server, and in `tools/gate.ps1`
+(also `-StaticOnly`) when `infra/demo/` changes. Its
 smoke test waits up to
 five minutes for `https://<SITE_ADDRESS>/.well-known/openid-configuration` to answer with the issuer
 `https://<SITE_ADDRESS>` and fails when a service other than `minio-init` is unhealthy or exited; a failure prints

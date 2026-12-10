@@ -537,6 +537,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Test the deploy script
+        working-directory: .
+        run: bash infra/demo/test.sh
+
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
         with:
@@ -853,6 +857,9 @@ jobs:
           # The migrations of an earlier tag are read from its commit
           fetch-depth: 0
 
+      - name: Test the deploy script
+        run: bash infra/demo/test.sh
+
       - name: Choose the images
         id: images
         run: |
@@ -958,7 +965,7 @@ jobs:
         run: |
           # shellcheck disable=SC2029 # DEMO_DIR is expanded on the runner on purpose
           tar -czf - docker-compose.yaml docker-compose.prod.yml infra/caddy/Caddyfile infra/minio infra/backup \
-            .env.release | ssh demo "mkdir -p '$DEMO_DIR' && tar -xzf - -C '$DEMO_DIR'"
+            infra/demo/deploy.sh .env.release | ssh demo "mkdir -p '$DEMO_DIR' && tar -xzf - -C '$DEMO_DIR'"
 
       # Every deploy dumps the database first (DEMO_DEPLOYMENT §3); a tag whose migrations end below the applied
       # schema starts only with restore_database, after the newest pre-deploy dump within its schema is restored
@@ -967,34 +974,8 @@ jobs:
           TARGET_SCHEMA: ${{ steps.images.outputs.schema }}
         run: |
           # shellcheck disable=SC2029 # the variables are expanded on the runner on purpose
-          ssh demo "DEMO_DIR='$DEMO_DIR' TARGET_SCHEMA='$TARGET_SCHEMA' RESTORE_DATABASE='$RESTORE_DATABASE' \
-            bash -s" <<'EOF'
-          set -eu
-          cd "$DEMO_DIR"
-          dc="docker compose -f docker-compose.yaml -f docker-compose.prod.yml --env-file .env.prod --env-file .env.release"
-          $dc pull --quiet --ignore-buildable
-          $dc pull --quiet app frontend ocr
-          $dc build --quiet backup
-          $dc up -d --wait --wait-timeout 120 postgres
-          pre="$dc run --rm -T --no-deps backup predeploy.sh"
-          applied=$($pre schema)
-          $pre dump
-          if [ "$applied" -gt "$TARGET_SCHEMA" ]; then
-            dump=$($pre pick "$TARGET_SCHEMA") || {
-              echo "the database is at V$applied, the release ends at V$TARGET_SCHEMA and no pre-deploy dump"
-              echo "is that old: restore a nightly backup (DEMO_DEPLOYMENT §4) and run again"
-              exit 1
-            }
-            if [ "$RESTORE_DATABASE" != true ]; then
-              echo "the database is at V$applied, the release ends at V$TARGET_SCHEMA: run again with"
-              echo "restore_database to restore $dump (every change after it is lost)"
-              exit 1
-            fi
-            $dc stop app backup
-            $pre restore "$dump"
-          fi
-          $dc up -d --wait --wait-timeout 300 --remove-orphans
-          EOF
+          ssh demo "cd '$DEMO_DIR' && TARGET_SCHEMA='$TARGET_SCHEMA' RESTORE_DATABASE='$RESTORE_DATABASE' \
+            bash infra/demo/deploy.sh" < /dev/null
 
       - name: Smoke test
         run: |
