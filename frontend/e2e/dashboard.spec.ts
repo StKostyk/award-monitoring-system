@@ -94,7 +94,8 @@ test.describe('personal dashboard', () => {
     await expect(timeline.getByTestId('timeline-today')).toBeVisible();
     const years = await timeline.getByTestId('timeline-stop-year').allTextContents();
     expect(years.length).toBeGreaterThan(0);
-    expect([...years].sort()).toEqual(years);
+    expect([...years].sort().reverse()).toEqual(years);
+    await expect(timeline.getByTestId('timeline-all')).toHaveAttribute('href', '/awards');
     const stop = timeline.getByTestId('timeline-stop').first();
     await expect(stop).toHaveAttribute('href', /^\/awards\/\d+$/);
     const href = await stop.getAttribute('href');

@@ -647,6 +647,10 @@ service running, a scanned certificate PDF.
     every title has the same size and place (shared page header); the award, its form, the correction page and a
     department show a breadcrumb (My awards or Reviews / …, faculty / department) whose first step opens the parent
     page; header buttons sit right of the title on a wide screen and wrap below it at 360 px.
+34. `http://localhost/dashboard` (lecturer with many approved awards), 1280 px and 360 px. Expected: the timeline
+    widget stops at about 28 rem and scrolls inside (mouse wheel, or Tab to it and arrow keys); the newest award comes
+    first ("сьогодні" flag at the start of the road, the oldest year at its end); "Усі нагороди →" under the widget
+    opens `/awards`, also when the list is not cut short.
 
 ### Detours
 

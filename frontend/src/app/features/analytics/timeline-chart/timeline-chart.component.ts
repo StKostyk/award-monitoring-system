@@ -52,7 +52,8 @@ interface ShownEntry extends TimelineEntry {
 }
 
 /**
- * Every counted award of the person: a road from the first award to today at 960 px and wider when the pane holds
+ * Every counted award of the person, newest first, in a box of fixed height that scrolls: a road from today back to
+ * the first award at 960 px and wider when the pane holds
  * at least two stops, a feed grouped by year otherwise (the national filter is the feed's and resets on the road);
  * every milestone and row opens the award.
  */
@@ -102,7 +103,7 @@ export class TimelineChartComponent {
 
   protected readonly road = computed(() => {
     const perRow = this.perRow();
-    const stops = [...this.entries()].reverse();
+    const stops = this.entries();
     const rows = Array.from({ length: Math.ceil(stops.length / perRow) }, (_, row) => ({
       row: row + 1,
       back: row % 2 === 1,
@@ -111,7 +112,7 @@ export class TimelineChartComponent {
         column: row % 2 === 1 ? perRow - index : index + 1,
       })),
     }));
-    return { first: stops[0]?.year ?? '', rows };
+    return { oldest: stops.at(-1)?.year ?? '', rows };
   });
 
   protected readonly feed = computed(() => {
@@ -145,7 +146,9 @@ export class TimelineChartComponent {
         return;
       }
       const observer = new ResizeObserver(([entry]) => {
-        const room = entry.contentRect.width - 2 * ROAD_INSET + STOP_GAP;
+        const box = host.nativeElement.querySelector<HTMLElement>('.timeline__scroll');
+        const scrollbar = box ? box.offsetWidth - box.clientWidth : 0;
+        const room = entry.contentRect.width - scrollbar - 2 * ROAD_INSET + STOP_GAP;
         this.fitting.set(Math.floor(room / (STOP_WIDTH + STOP_GAP)));
       });
       observer.observe(host.nativeElement);

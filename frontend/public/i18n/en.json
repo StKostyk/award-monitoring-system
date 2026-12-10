@@ -2207,11 +2207,11 @@
       "description": "Bar chart of approved awards by level: {{list}}."
     },
     "timeline": {
-      "road": "My journey from the first award to today",
-      "roadNewest": "My newest awards up to today",
+      "road": "My awards from today back to the first",
+      "roadNewest": "My newest awards, newest first",
       "none": "No approved awards yet.",
-      "start": "{{year}} · start",
-      "startShown": "from {{year}} · newest",
+      "start": "{{year}} · first award",
+      "startShown": "{{year}} · oldest shown",
       "today": "today",
       "filter": "Award level",
       "all": "All",
