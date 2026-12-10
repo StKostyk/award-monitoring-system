@@ -20,7 +20,8 @@
     any file in build/ml other than the synthetic set, real-summary.md and the aggregate study output (report.md,
     results.json, field-model.json, figures, duplicates.json, duplicates.md) fails the gate.
     When infra/backup/ or docker-compose.prod.yml changed since develop, infra/backup/test.sh runs last (it needs
-    the development postgres and minio containers; output in build/gate-backup.log).
+    the development postgres and minio containers; output in build/gate-backup.log). When infra/demo/ changed,
+    infra/demo/test.sh runs after the static checks, also with -StaticOnly (no containers; build/gate-deploy.log).
     With less than -MinFreeGb of free memory after the static checks the run switches to -Sequential by itself;
     with less than 6 GB free when the frontend tests start, vitest runs with 2 workers
     (frontend/vitest.low-memory.config.ts), since a full worker pool crashes with a Node out-of-memory error;
@@ -345,14 +346,36 @@ $frontendChecks = {
     }
 }
 
+$deploy = 'skipped (no infra/demo changes since develop)'
+$deployOk = $true
+$deployChanged = @(git -C $root diff --name-only develop -- infra/demo) +
+    @(git -C $root status --porcelain -- infra/demo)
+if ($deployChanged | Where-Object { $_ }) {
+    $deployStart = Get-Date
+    Write-Host "$(Get-Date -Format 'HH:mm:ss') deploy script test..." -NoNewline
+    $gitRoot = Split-Path (Get-Command git).Source
+    while ($gitRoot -and -not (Test-Path (Join-Path $gitRoot 'bin\bash.exe'))) { $gitRoot = Split-Path $gitRoot }
+    $deployLog = Join-Path $logDir 'gate-deploy.log'
+    if ($gitRoot) {
+        & (Join-Path $gitRoot 'bin\bash.exe') (Join-Path $root 'infra/demo/test.sh') *> $deployLog
+        $deployOk = $LASTEXITCODE -eq 0
+        $last = Get-Content $deployLog -Tail 1
+    } else {
+        $deployOk = $false
+        $last = 'no bin\bash.exe above git'
+    }
+    $deploy = if ($deployOk) { "PASS ($last)" } else { "FAIL ($last; build/gate-deploy.log)" }
+    Write-Host " $(if ($deployOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $deployStart))"
+}
+
 if ($StaticOnly) {
-    if ($SkipFrontend) { Exit-Gate 0 }
+    if ($SkipFrontend) { if ($deployOk) { Exit-Gate 0 } else { Exit-Gate 1 } }
     $start = Get-Date
     Write-Host "$(Get-Date -Format 'HH:mm:ss') frontend static..." -NoNewline
     $static = & $frontendChecks $root $logDir $true
     Write-Host " $(if ($static.LintOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $start))"
     $static.Lines | ForEach-Object { Write-Host $_ }
-    if ($static.LintOk) { Exit-Gate 0 } else { Exit-Gate 1 }
+    if ($static.LintOk -and $deployOk) { Exit-Gate 0 } else { Exit-Gate 1 }
 }
 
 $backendPaths = @('backend', 'docs/api/openapi.yml')
@@ -520,7 +543,7 @@ if ($backupChanged | Where-Object { $_ }) {
     Write-Host " $(if ($backupOk) { 'PASS' } else { 'FAIL' }) ($(Format-Elapsed $backupStart))"
 }
 
-$passed = $backendOk -and $ocrOk -and $mlOk -and $frontendOk -and $backupOk
+$passed = $backendOk -and $ocrOk -and $mlOk -and $frontendOk -and $backupOk -and $deployOk
 $interruption = if (-not $passed) { Get-InterruptionReason }
 if ($interruption) { $backendStatus = "INVALID ($interruption; run the gate again)" }
 
@@ -538,6 +561,7 @@ OCR:      $ocr
 ML:       $ml
 Frontend: $frontend
 Backup:   $backup
+Deploy:   $deploy
 "@
 Set-Content -Path (Join-Path $logDir 'gate-summary.txt') -Value $summary
 Write-Host $summary
