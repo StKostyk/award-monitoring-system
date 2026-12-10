@@ -667,10 +667,11 @@ service running, a scanned certificate PDF.
     (`/analytics/units/<department>`) has no "Порівняння кафедр" in the list; "Скинути" restores the default order.
     The unit list stays in the side column under "Підсумок" and is not part of the list.
 36. `http://localhost/analytics/units/9` (dean.fmi), period 2022–2026: under the period choose "Порівняно з" = 2019.
-    Expected: the address gains `compareFrom=2019&compareTo=2019`, the tiles say "порівняно з 2019", the note
+    Expected: the address gains `compareFrom=2019&compareTo=2019`, the tiles say "до 2019", the note
     "Періоди різної довжини: зміни порівнюють кількість нагород за рік." appears and the change percent compares
-    the 5-year count / 5 with the 2019 count. Set "По" = 2020: the comparison becomes 2019–2020. Export PDF and CSV:
-    the header field "Порівняно з" reads "2019–2020 (річні показники: періоди різної довжини)" and the audit row has
+    the 5-year count / 5 with the 2019 count (the difference is against the 2019 count × 5; awarded people stay plain
+    counts). Set "По" = 2020: the comparison becomes 2019–2020. Export PDF and CSV: the PDF header field
+    "Порівняно з" (CSV row `previousPeriod`) reads "2019–2020 (річні показники: періоди різної довжини)" and the audit row has
     `compareFrom` 2019, `compareTo` 2020. `GET /api/v1/analytics/units/9?compareFrom=2021&compareTo=2023` answers
     400 `invalid-parameter` naming `compareFrom` (overlap). Changing the period clears the comparison; the first
     option returns to the previous period. Same on `/analytics/university` (rector) and its board report.
@@ -900,3 +901,12 @@ nightly erasure rely on the row locks without an IT. Fixed in 9.2.13 (SCRUM-203)
 again after every sent decision and batch; a link `?tab=rework&returned=<id>` to an award that has left the tab shows
 a notice; `DocumentSweeper` runs at 04:30 Europe/Kyiv (was 03:30 in the JVM zone, UTC on the server), outside the
 clock change, like the other nightly jobs. The refactor sweep's cleanup items are in the tracker's technical notes.
+
+### Run 2026-12-10
+
+Demo server 63.178.55.13, release #720 (main-4d18cc1), steps 11 and 36, from the development machine. Result: 2 pass.
+
+| Step | Result | Evidence |
+|---|---|---|
+| 11 | PASS | Release #717 had stayed on main-7bb1581 although its deploy was green (fixed in 9.2.28, SCRUM-264). Release #720 run 48561999545: deploy test 5 passed in the job, `predeploy-20261210T162132-v67.dump` (634 214 B) written, `deployed: …backend:main-4d18cc1, schema V67 before the deploy`, issuer `https://63.178.55.13.sslip.io`; award-backend/frontend/ocr main-4d18cc1 healthy; V068 and V069 applied; the dump is in `backup_state/predeploy/` |
+| 36 | PASS | dean.fmi, /analytics/units/9, from 2022 + compare 2019: URL `compareFrom=2019&compareTo=2019`, per-year note, awards 37 `+7 (+23 %)` vs 6 (7.4/yr vs 6), people 12 `+6 (+100 %)`; По 2020: 37 `+4 (+14 %)` vs 13. PDF header and CSV `previousPeriod` «2019–2020 (річні показники: періоди різної довжини)»; audit ANALYTICS_EXPORTED csv and pdf with compareFrom 2019, compareTo 2020. API overlap 2021–2023: 400 invalid-parameter `compareFrom`; half pair: 400 `compareTo`. Period change to 2023 clears the comparison (default 2019–2022); the first option drops the compare params. rector, /analytics/university same range: 320 `+20 (+7 %)` vs 120, note shown; board report header «Порівняно з 2019–2020 (річні показники…)», audit board-pdf with the compared years. Step text corrected: the tile caption is «до 2019», the CSV field is `previousPeriod` |

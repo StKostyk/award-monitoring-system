@@ -539,6 +539,10 @@ jobs:
 
       - name: Test the deploy script
         working-directory: .
+        # the deploy job exports RESTORE_DATABASE on a rollback dispatch: the test must ignore both inputs
+        env:
+          RESTORE_DATABASE: 'true'
+          TARGET_SCHEMA: '1'
         run: bash infra/demo/test.sh
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
@@ -942,6 +946,7 @@ jobs:
           exit-code: '1'
 
       - name: Set up SSH with the pinned host key
+        id: ssh
         env:
           DEMO_SSH_KEY: ${{ secrets.DEMO_SSH_KEY }}
           DEMO_KNOWN_HOSTS: ${{ secrets.DEMO_KNOWN_HOSTS }}
@@ -999,7 +1004,7 @@ jobs:
           echo "all services up"
 
       - name: Logs of unhealthy services
-        if: failure()
+        if: failure() && steps.ssh.outcome == 'success'
         run: |
           # shellcheck disable=SC2029 # DEMO_DIR is expanded on the runner on purpose
           ssh demo "DEMO_DIR='$DEMO_DIR' bash -s" <<'EOF'
