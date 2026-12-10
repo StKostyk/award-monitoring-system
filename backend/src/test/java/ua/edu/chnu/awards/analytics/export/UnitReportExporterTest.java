@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+import ua.edu.chnu.awards.analytics.dto.PeriodRequest;
 import ua.edu.chnu.awards.analytics.service.UnitAnalyticsService;
 import ua.edu.chnu.awards.analytics.service.UnitNotFoundException;
 import ua.edu.chnu.awards.audit.entity.AuditAction;
@@ -55,7 +56,7 @@ class UnitReportExporterTest {
 
     @Test
     void ac3_1_theFileIsNamedAfterUnitCodeAndPeriod() {
-        when(analytics.of(FACULTY_ID, 2022, null)).thenReturn(faculty());
+        when(analytics.of(FACULTY_ID, PeriodRequest.of(2022, null))).thenReturn(faculty());
 
         ReportFile file = exporter.export(FACULTY_ID, 2022, null, ReportFormat.CSV, ReportLanguage.EN, DEAN);
 
@@ -67,17 +68,18 @@ class UnitReportExporterTest {
 
     @Test
     void ac3_5_theExportIsAuditedWithFormatPeriodLanguageAndPeopleNamed() {
-        when(analytics.of(FACULTY_ID, null, null)).thenReturn(faculty());
+        when(analytics.of(FACULTY_ID, PeriodRequest.of(null, null))).thenReturn(faculty());
 
         exporter.export(FACULTY_ID, null, null, ReportFormat.XLSX, ReportLanguage.UK, DEAN);
 
         verify(audit).record(AuditAction.ANALYTICS_EXPORTED, AuditEntityConstants.ANALYTICS, DEAN, FACULTY_ID,
-            Map.of("format", "xlsx", "from", 2022, "to", 2026, "language", "uk", "peopleNamed", 5L));
+            Map.of("format", "xlsx", "from", 2022, "to", 2026, "compareFrom", 2017, "compareTo", 2021, "language", "uk",
+                "peopleNamed", 5L));
     }
 
     @Test
     void ac3_5_aRefusedRequestWritesNoAuditRow() {
-        when(analytics.of(anyLong(), any(), any())).thenThrow(new UnitNotFoundException(FACULTY_ID));
+        when(analytics.of(anyLong(), any(PeriodRequest.class))).thenThrow(new UnitNotFoundException(FACULTY_ID));
 
         assertThatThrownBy(() -> exporter.export(FACULTY_ID, null, null, ReportFormat.CSV, ReportLanguage.EN, DEAN))
             .isInstanceOf(UnitNotFoundException.class);
@@ -110,10 +112,22 @@ class UnitReportExporterTest {
 
     @Test
     void ac3_7_aFormatWithoutAWriterIsRefused() {
-        when(analytics.of(FACULTY_ID, null, null)).thenReturn(faculty());
+        when(analytics.of(FACULTY_ID, PeriodRequest.of(null, null))).thenReturn(faculty());
 
         assertThatThrownBy(() -> exporter.export(FACULTY_ID, null, null, ReportFormat.PDF, ReportLanguage.EN, DEAN))
             .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(audit);
+    }
+
+    @Test
+    void ac9_2_25_theExportReadsTheChosenComparisonAndTheAuditNamesIt() {
+        PeriodRequest request = new PeriodRequest(2022, 2026, 2017, 2021);
+        when(analytics.of(FACULTY_ID, request)).thenReturn(faculty());
+
+        exporter.export(FACULTY_ID, request, ReportFormat.CSV, ReportLanguage.EN, DEAN);
+
+        verify(audit).record(AuditAction.ANALYTICS_EXPORTED, AuditEntityConstants.ANALYTICS, DEAN, FACULTY_ID,
+            Map.of("format", "csv", "from", 2022, "to", 2026, "compareFrom", 2017, "compareTo", 2021, "language", "en",
+                "peopleNamed", 5L));
     }
 }

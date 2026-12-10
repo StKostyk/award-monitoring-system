@@ -664,6 +664,14 @@ service running, a scanned certificate PDF.
     that widget; after a reload (and on another browser with the same account) the order holds; a department
     (`/analytics/units/<department>`) has no "Порівняння кафедр" in the list; "Скинути" restores the default order.
     The unit list stays in the side column under "Підсумок" and is not part of the list.
+36. `http://localhost/analytics/units/9` (dean.fmi), period 2022–2026: under the period choose "Порівняно з" = 2019.
+    Expected: the address gains `compareFrom=2019&compareTo=2019`, the tiles say "порівняно з 2019", the note
+    "Періоди різної довжини: зміни порівнюють кількість нагород за рік." appears and the change percent compares
+    the 5-year count / 5 with the 2019 count. Set "По" = 2020: the comparison becomes 2019–2020. Export PDF and CSV:
+    the header field "Порівняно з" reads "2019–2020 (річні показники: періоди різної довжини)" and the audit row has
+    `compareFrom` 2019, `compareTo` 2020. `GET /api/v1/analytics/units/9?compareFrom=2021&compareTo=2023` answers
+    400 `invalid-parameter` naming `compareFrom` (overlap). Changing the period clears the comparison; the first
+    option returns to the previous period. Same on `/analytics/university` (rector) and its board report.
 
 ### Detours
 

@@ -1,7 +1,7 @@
 import { convertToParamMap } from '@angular/router';
 
 import { currentKyivYear } from '../../shared/date-format';
-import { readPeriod } from './analytics-period';
+import { periodQuery, readPeriod } from './analytics-period';
 
 describe('readPeriod', () => {
   const read = (params: Record<string, string>) => readPeriod(convertToParamMap(params), 2026);
@@ -26,6 +26,40 @@ describe('readPeriod', () => {
     expect(read({ from: 'abc' })).toBeNull();
     expect(read({ to: '2020.5' })).toBeNull();
     expect(read({ from: '' })).toBeNull();
+  });
+
+  it('ac9_2_25_reads_both_compared_years_or_neither', () => {
+    expect(read({ compareFrom: '2019', compareTo: '2020' })).toEqual({
+      from: null,
+      to: null,
+      compareFrom: 2019,
+      compareTo: 2020,
+    });
+    expect(read({ from: '2024', compareFrom: '2019', compareTo: '2019' })).toEqual({
+      from: 2024,
+      to: null,
+      compareFrom: 2019,
+      compareTo: 2019,
+    });
+    expect(read({ compareFrom: '2019' })).toBeNull();
+    expect(read({ compareTo: '2019' })).toBeNull();
+    expect(read({ compareFrom: '2021', compareTo: '2019' })).toBeNull();
+    expect(read({ compareFrom: '2019', compareTo: '2027' })).toBeNull();
+  });
+
+  it('ac9_2_25_writes_the_compared_years_only_as_a_pair', () => {
+    expect(periodQuery({ from: 2022, to: null, compareFrom: 2019, compareTo: 2020 })).toEqual({
+      from: 2022,
+      to: null,
+      compareFrom: 2019,
+      compareTo: 2020,
+    });
+    expect(periodQuery({ from: 2022, to: 2026, compareFrom: 2019 })).toEqual({
+      from: 2022,
+      to: 2026,
+      compareFrom: null,
+      compareTo: null,
+    });
   });
 
   it('ac4_1_takes_the_current_year_in_kyiv', () => {

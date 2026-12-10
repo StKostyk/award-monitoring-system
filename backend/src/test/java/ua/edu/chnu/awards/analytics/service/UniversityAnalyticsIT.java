@@ -32,7 +32,7 @@ class UniversityAnalyticsIT extends AbstractIntegrationTest {
     private static final long DEPARTMENT_ID = 20L;
     private static final long MINISTRY = 13L;
     private static final long FACULTY_TEACHING = 31L;
-    private static final String CACHE_KEY = "awardapp:unit-analytics::" + UNIVERSITY_ID + ":2022:2026";
+    private static final String CACHE_KEY = "awardapp:unit-analytics::" + UNIVERSITY_ID + ":2022:2026:2017:2021";
     private static final String INSERT_USER = "insert into users (email_address, first_name, last_name, "
         + "password_hash, account_status, organization_id) values (?, 'Ім''я', 'IT', 'x', 'ACTIVE', ?) "
         + "returning user_id";

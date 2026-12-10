@@ -159,6 +159,24 @@ describe('DashboardLayoutComponent in two columns', () => {
     );
   });
 
+  it('ac2_3_saves_each_widget_once_when_one_leaves_the_page_during_editing', () => {
+    load({ order: ['FACT', 'KPI', 'TREND', 'LATEST', 'RANK'], hidden: ['FACT'] });
+    edit();
+    fixture.componentInstance.facts.set(false);
+    fixture.detectChanges();
+    element('layout-hide-RANK').click();
+    fixture.detectChanges();
+    element('layout-done').click();
+    fixture.detectChanges();
+
+    expect(dispatch).toHaveBeenCalledWith(
+      PreferencesActions.layoutChanged({
+        dashboard: 'MY_AWARDS',
+        layout: { order: ['FACT', 'KPI', 'TREND', 'LATEST', 'RANK'], hidden: ['FACT', 'RANK'] },
+      }),
+    );
+  });
+
   it('ac2_1_tells_how_to_bring_back_the_main_column_when_all_its_widgets_are_hidden', () => {
     load({ order: [], hidden: ['TREND', 'LATEST', 'RANK'] });
 

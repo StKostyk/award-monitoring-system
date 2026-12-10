@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import ua.edu.chnu.awards.analytics.dto.Figure;
 import ua.edu.chnu.awards.analytics.dto.TrendProjection;
 import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
+import ua.edu.chnu.awards.award.dto.YearRange;
 import ua.edu.chnu.awards.organization.dto.OrganizationRef;
 import ua.edu.chnu.awards.organization.entity.OrganizationType;
 
@@ -39,7 +40,7 @@ class BoardReportAssemblerTest {
         BoardReport.Table figures = page(report(university(), compliance(), ReportLanguage.EN), "figures")
             .tables().getFirst();
 
-        assertThat(figures.columns()).containsExactly("Figure", "This period", "Previous period", "Change");
+        assertThat(figures.columns()).containsExactly("Figure", "This period", "Compared with", "Change");
         assertThat(figures.rows().getFirst())
             .isEqualTo(new BoardReport.Row("Approved awards", List.of("120", "100", "+20 (+20.0 %)")));
         assertThat(figures.rows()).contains(new BoardReport.Row("Awarded people", List.of("70", "64", "+6 (+9.4 %)")),
@@ -78,7 +79,7 @@ class BoardReportAssemblerTest {
         BoardReport.Page comparison = page(report(university(), compliance(), ReportLanguage.EN), "comparison");
 
         assertThat(comparison.tables().getFirst().columns()).containsExactly("Faculty or college", "Members",
-            "This period", "Previous period", "Change", "Awards per 100 members", "Estimated per 100 members",
+            "This period", "Compared with", "Change", "Awards per 100 members", "Estimated per 100 members",
             "Verified");
         assertThat(comparison.notes()).singleElement().asString().contains("pulled towards");
     }
@@ -196,5 +197,18 @@ class BoardReportAssemblerTest {
             OrganizationType.FACULTY);
         return new UnitComparisonRow(ref, false, true, 10, Figure.of(2, 1), 2, perHundred, estimated, 0,
             List.of(), null);
+    }
+
+    @Test
+    void ac9_2_25_aComparisonOfAnotherLengthIsNamedWithThePerYearNote() {
+        ReportLabels english = new ReportLabels(messages(), ReportLanguage.EN);
+        ReportLabels ukrainian = new ReportLabels(messages(), ReportLanguage.UK);
+        YearRange period = new YearRange(2022, 2026);
+
+        assertThat(BoardFormatHelper.compared(english, period, new YearRange(2017, 2021))).isEqualTo("2017–2021");
+        assertThat(BoardFormatHelper.compared(english, period, new YearRange(2019, 2019)))
+            .isEqualTo("2019 (per-year rates: the periods differ in length)");
+        assertThat(BoardFormatHelper.compared(ukrainian, period, new YearRange(2015, 2016)))
+            .isEqualTo("2015–2016 (річні показники: періоди різної довжини)");
     }
 }

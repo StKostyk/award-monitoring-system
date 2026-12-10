@@ -47,6 +47,12 @@ final class BoardFormatHelper {
         return range.from() == range.to() ? String.valueOf(range.from()) : range.from() + "–" + range.to();
     }
 
+    static String compared(ReportLabels labels, YearRange period, YearRange compare) {
+        String years = years(compare);
+        return compare.to() - compare.from() == period.to() - period.from() ? years
+            : years + " " + labels.text("comparison.perYear");
+    }
+
     static <T> List<BoardReport.Bar> bars(List<T> items, Function<T, String> label, Function<T, BigDecimal> value) {
         BigDecimal largest = items.stream().map(value).reduce(BigDecimal.ZERO, BigDecimal::max);
         return items.stream().map(item -> new BoardReport.Bar(label.apply(item), decimal(value.apply(item)),

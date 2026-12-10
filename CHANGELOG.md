@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Demo rollback: every deploy dumps the database first; a rollback to a tag older than the applied migrations restores the matching dump with restore_database
+- Unit and university analytics, their exports and the board report compare the period with any chosen years, with per-year rates when the lengths differ (9.2.25)
 - Unit analytics uses the shared widget layout: its sections can be hidden, shown and reordered, saved per person.
 - A category can be suggested when none fits; an administrator adds it or maps it to an existing one, and the award follows (9.2.19)
 - Demo seed with 120 fictional employees in twelve faculties and about 600 approved awards, so the university analytics, highlights and board report have data on the demo server
@@ -208,6 +209,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- A customised Unit analytics layout saves each widget once, and the unit list keeps its side column while a unit loads or fails (9.2.27)
 - Analytics panes, role panel buttons and the review filters keep a gap at every width (9.2.17).
 - University forecast and its 90 % interval for the running year never fall below the awards already approved that year (9.2.15)
 - Document check threshold calibrated on a random audit sample; batch approvals no longer count as reviewer marks (3.4.18)

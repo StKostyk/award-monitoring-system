@@ -15,7 +15,6 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-import ua.edu.chnu.awards.analytics.dto.Figure;
 import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
 import ua.edu.chnu.awards.analytics.dto.UnitFigures;
 import ua.edu.chnu.awards.award.dto.YearRange;
@@ -107,7 +106,7 @@ public class UnitComparison {
         long members = UnitFiguresHelper.members(figures, part);
         return new UnitComparisonRow(new OrganizationRef(unit.getId(), unit.getName(), unit.getNameUk(),
             unit.getCode(), unit.getOrgType()), facultyLevel, unit.isActive(), members,
-            Figure.of(approved, UnitFiguresHelper.approved(figures, part, previous)),
+            UnitFiguresHelper.compared(approved, UnitFiguresHelper.approved(figures, part, previous), period, previous),
             UnitFiguresHelper.awardedPeople(figures, part, true), UnitFiguresHelper.perHundred(approved, members),
             null, UnitFiguresHelper.verified(figures, part, period),
             UnitFiguresHelper.yearSeries(figures, part, period), null);

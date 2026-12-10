@@ -10,6 +10,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ua.edu.chnu.awards.analytics.dto.PeriodRequest;
 import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
 import ua.edu.chnu.awards.analytics.dto.UnitFigures;
 import ua.edu.chnu.awards.analytics.dto.UnitTotals;
@@ -54,16 +55,28 @@ public class UniversityAnalyticsService {
      */
     @Transactional(readOnly = true)
     public UniversityAnalytics of(Integer from, Integer to) {
+        return of(PeriodRequest.of(from, to));
+    }
+
+    /**
+     * The analytics of the university compared with the requested years.
+     *
+     * @param request the period and the compared years
+     * @return the analytics
+     * @throws ApiProblemException 400 {@code invalid-parameter} naming the wrong year
+     */
+    @Transactional(readOnly = true)
+    public UniversityAnalytics of(PeriodRequest request) {
         YearMonth now = YearMonth.now(clock);
         int currentYear = now.getYear();
-        YearRange period = PeriodHelper.resolve(from, to, currentYear);
-        YearRange previous = period.previous();
+        YearRange period = PeriodHelper.resolve(request.from(), request.to(), currentYear);
+        YearRange previous = PeriodHelper.comparison(period, request.compareFrom(), request.compareTo());
         Organization university = university();
         UnitFigures figures = aggregates.of(university.getId(), previous, period);
         UnitTotals totals = UnitFiguresHelper.totals(figures, period, previous);
         List<UnitComparisonRow> rows = comparison.rows(university.getId(), COMPARED, figures, period, previous);
         List<UnitYearCount> byYear = UnitFiguresHelper.byYear(figures, period);
-        double share = PeriodHelper.currentShare(period, LocalDate.now(clock));
+        double share = PeriodHelper.share(period, previous, LocalDate.now(clock));
         return new UniversityAnalytics(new OrganizationRef(university.getId(), university.getName(),
             university.getNameUk(), university.getCode(), university.getOrgType()), period, previous,
             period.to() == currentYear, figures.generatedAt(), totals, byYear,

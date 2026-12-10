@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ua.edu.chnu.awards.analytics.config.ReminderProperties;
 import ua.edu.chnu.awards.analytics.dto.AnalysableUnit;
+import ua.edu.chnu.awards.analytics.dto.PeriodRequest;
 import ua.edu.chnu.awards.analytics.dto.UnitAnalytics;
 import ua.edu.chnu.awards.analytics.dto.UnitComparisonRow;
 import ua.edu.chnu.awards.analytics.dto.UnitFigures;
@@ -24,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * The analytics of a faculty or department: approved awards submitted in its subtree over a period of calendar
- * years, compared with the previous period of the same length.
+ * years, compared with the previous period of the same length or with years the caller chooses.
  */
 @Service
 @RequiredArgsConstructor
@@ -62,7 +63,21 @@ public class UnitAnalyticsService {
      */
     @Transactional(readOnly = true)
     public UnitAnalytics of(long unitId, Integer from, Integer to) {
-        return analytics(scope.require(unitId), from, to);
+        return of(unitId, PeriodRequest.of(from, to));
+    }
+
+    /**
+     * The analytics of one unit as the export reads it, compared with the requested years.
+     *
+     * @param unitId  the unit
+     * @param request the period and the compared years
+     * @return the analytics
+     * @throws UnitNotFoundException when the unit is not analysable for the caller
+     * @throws ApiProblemException   400 {@code invalid-parameter} naming the wrong year
+     */
+    @Transactional(readOnly = true)
+    public UnitAnalytics of(long unitId, PeriodRequest request) {
+        return analytics(scope.require(unitId), request);
     }
 
     /**
@@ -78,7 +93,21 @@ public class UnitAnalyticsService {
      */
     @Transactional(readOnly = true)
     public UnitAnalytics overview(long unitId, Integer from, Integer to) {
-        UnitAnalytics analytics = analytics(scope.requireOverview(unitId), from, to);
+        return overview(unitId, PeriodRequest.of(from, to));
+    }
+
+    /**
+     * The analytics of one unit on screen, compared with the requested years.
+     *
+     * @param unitId  the unit
+     * @param request the period and the compared years
+     * @return the analytics
+     * @throws UnitNotFoundException when the unit is not viewable for the caller
+     * @throws ApiProblemException   400 {@code invalid-parameter} naming the wrong year
+     */
+    @Transactional(readOnly = true)
+    public UnitAnalytics overview(long unitId, PeriodRequest request) {
+        UnitAnalytics analytics = analytics(scope.requireOverview(unitId), request);
         List<Long> departments = analytics.units().stream().filter(row -> !row.facultyLevel())
             .map(row -> row.unit().id()).toList();
         Map<Long, Instant> sent = reminders.lastSent(departments,
@@ -94,12 +123,12 @@ public class UnitAnalyticsService {
             analytics.topPerformers(), analytics.highlights());
     }
 
-    private UnitAnalytics analytics(AnalysableUnit unit, Integer from, Integer to) {
+    private UnitAnalytics analytics(AnalysableUnit unit, PeriodRequest request) {
         long unitId = unit.id();
         YearMonth now = YearMonth.now(clock);
         int currentYear = now.getYear();
-        YearRange period = PeriodHelper.resolve(from, to, currentYear);
-        YearRange previous = period.previous();
+        YearRange period = PeriodHelper.resolve(request.from(), request.to(), currentYear);
+        YearRange previous = PeriodHelper.comparison(period, request.compareFrom(), request.compareTo());
         UnitFigures figures = aggregates.of(unitId, previous, period);
         UnitTotals totals = UnitFiguresHelper.totals(figures, period, previous);
         boolean faculty = unit.type() == OrganizationType.FACULTY;
@@ -109,6 +138,6 @@ public class UnitAnalyticsService {
             UnitFiguresHelper.byCategory(figures, period, previous),
             UnitFiguresHelper.byLevel(figures, period, previous), UnitFiguresHelper.bySource(figures),
             ranking.of(figures, totals.members()), faculty
-                ? highlights.of(rows, totals, PeriodHelper.currentShare(period, LocalDate.now(clock))) : List.of());
+                ? highlights.of(rows, totals, PeriodHelper.share(period, previous, LocalDate.now(clock))) : List.of());
     }
 }

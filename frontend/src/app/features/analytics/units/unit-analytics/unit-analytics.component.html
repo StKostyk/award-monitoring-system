@@ -41,6 +41,14 @@
     >
       <div class="units__period">
         <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
+        @if (analytics(); as data) {
+          <app-compare-select
+            [period]="data.period"
+            [compared]="comparedYears() ?? data.previousPeriod"
+            [chosen]="compareChosen()"
+            (compare)="compare($event)"
+          />
+        }
         @if (loading()) {
           <mat-progress-bar
             mode="indeterminate"
@@ -50,15 +58,20 @@
         }
       </div>
 
-      @if (problem()) {
-        <div class="units__problem" role="alert" data-testid="unit-analytics-error">
-          <p>{{ 'unitAnalytics.failed' | transloco }}</p>
-          <button mat-stroked-button type="button" (click)="retry()">
-            {{ 'analytics.retry' | transloco }}
-          </button>
-        </div>
+      @if (problem() || !analytics()) {
         @if (units().length > 0) {
-          <ng-container [ngTemplateOutlet]="rail" />
+          <app-split stickySide>
+            <div splitSide class="split__stack">
+              <ng-container [ngTemplateOutlet]="rail" />
+            </div>
+            <div splitMain class="split__stack">
+              @if (problem()) {
+                <ng-container [ngTemplateOutlet]="failure" />
+              }
+            </div>
+          </app-split>
+        } @else if (problem()) {
+          <ng-container [ngTemplateOutlet]="failure" />
         }
       } @else if (analytics(); as data) {
         <app-dashboard-layout
@@ -182,6 +195,15 @@
         </app-dashboard-layout>
       }
     </div>
+
+    <ng-template #failure>
+      <div class="units__problem" role="alert" data-testid="unit-analytics-error">
+        <p>{{ 'unitAnalytics.failed' | transloco }}</p>
+        <button mat-stroked-button type="button" (click)="retry()">
+          {{ 'analytics.retry' | transloco }}
+        </button>
+      </div>
+    </ng-template>
 
     <ng-template #rail>
       <app-pane
