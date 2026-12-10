@@ -28,6 +28,7 @@ import { fieldProblems, knownProblem, problemStatus, problemType } from '../../.
 import { AuthService } from '../../../core/auth/auth.service';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { kyivToday, yearsBefore } from '../../../shared/date-format';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-intl';
 import { reviewerOf } from '../../reviews/review-problems';
@@ -95,6 +96,7 @@ type Values = Pick<AwardForm, CorrectableField>;
 @Component({
   selector: 'app-award-correction',
   imports: [
+    PageHeaderComponent,
     CategoryTypeaheadComponent,
     ReactiveFormsModule,
     MatFormField,

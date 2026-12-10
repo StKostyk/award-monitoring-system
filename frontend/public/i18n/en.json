@@ -45,6 +45,7 @@
     "language": "UK",
     "languageLabel": "Перейти на українську",
     "menu": "Menu",
+    "breadcrumb": "Breadcrumb",
     "navigation": "Main navigation",
     "skipLink": "Skip to main content",
     "offlineNotice": "No connection to the server. Pages that need data will open once the connection returns.",
@@ -304,6 +305,7 @@
     },
     "correction": {
       "title": "Correct the award",
+      "award": "The award",
       "intro": "Correct mistakes in the award details. The recipient and documents stay as the owner entered them; the owner gets an e-mail with the changes and the reason.",
       "reason": "Reason for the correction",
       "reasonRequired": "Enter the reason for the correction",

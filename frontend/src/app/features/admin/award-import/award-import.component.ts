@@ -15,6 +15,7 @@ import { LanguageService } from '../../../core/i18n/language.service';
 import { attachmentName, saveFile } from '../../../shared/file-download';
 import { IconComponent } from '../../../shared/icons/icon.component';
 import { KyivDatePipe } from '../../../shared/kyiv-date.pipe';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import {
   RECOGNITION_LEVELS,
@@ -62,6 +63,7 @@ const ORGANIZATION_LENGTH = 255;
 @Component({
   selector: 'app-award-import',
   imports: [
+    PageHeaderComponent,
     FormsModule,
     UnitPickerComponent,
     IconComponent,

@@ -1,6 +1,6 @@
-<div class="import__heading">
-  <h1 class="import__title" id="award-import-title">{{ 'admin.import.title' | transloco }}</h1>
+<app-page-header [heading]="'admin.import.title' | transloco">
   <button
+    pageActions
     mat-stroked-button
     type="button"
     (click)="downloadTemplate()"
@@ -9,7 +9,7 @@
     <app-icon matButtonIcon name="download" />
     {{ 'admin.import.template' | transloco }}
   </button>
-</div>
+</app-page-header>
 
 <p class="import__intro">{{ 'admin.import.intro' | transloco }}</p>
 

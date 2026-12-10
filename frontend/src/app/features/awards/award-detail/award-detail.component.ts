@@ -185,6 +185,14 @@ export class AwardDetailComponent implements OnInit {
     return award.status !== 'DRAFT' || managesAward(award, this.auth.userId());
   }
 
+  /** The page above the award in its breadcrumb: the caller's own list, the review queue for a reviewer, or none. */
+  parent(award: Award): { key: string; link: string } | null {
+    if (managesAward(award, this.auth.userId())) {
+      return { key: 'awards.title', link: '/awards' };
+    }
+    return canReview(this.auth.permissions()) ? { key: 'reviews.title', link: '/reviews' } : null;
+  }
+
   /** A pending award of somebody else, which an approver may be able to review. */
   reviewable(award: Award): boolean {
     return (

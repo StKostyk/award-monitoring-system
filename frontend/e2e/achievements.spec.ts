@@ -240,7 +240,7 @@ test.describe('unit achievement pages and public achievements', () => {
 
     await card(page, published).getByTestId('achievement-unit').click();
     await expect(page).toHaveURL(new RegExp(`/public/units/${unit}/achievements$`));
-    await expect(page.getByTestId('unit-name')).not.toBeEmpty();
+    await expect(page.getByTestId('page-heading')).not.toBeEmpty();
     await expect(card(page, published)).toBeVisible();
     await expect(page.getByTestId('achievements-year').first()).toBeVisible();
     await expect(page.getByTestId('filter-unit')).toHaveCount(0);
@@ -269,7 +269,7 @@ test.describe('unit achievement pages and public achievements', () => {
     await expect(page).toHaveURL(new RegExp(`/units/${unit}/achievements`));
     await expect(card(page, shared)).toBeVisible();
     await expect(card(page, published)).toBeVisible();
-    await expect(page.getByTestId('unit-name')).not.toBeEmpty();
+    await expect(page.getByTestId('page-heading')).not.toBeEmpty();
     await expect(page.getByTestId('achievements-year').first()).toBeVisible();
 
     await page.goto(`/achievements?year=${year}`);
@@ -348,7 +348,7 @@ test.describe('unit achievement pages and public achievements', () => {
 
     await page.goto('/public/units/9/achievements');
     await expect(page.getByTestId('login')).toHaveText(/Sign in/);
-    await expect(page.getByTestId('unit-name')).not.toHaveText(/[а-яіїєґ]/i);
+    await expect(page.getByTestId('page-heading')).not.toHaveText(/[а-яіїєґ]/i);
     await expect(card(page, published).getByTestId('achievement-title')).toHaveText(published);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,

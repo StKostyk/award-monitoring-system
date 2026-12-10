@@ -3,14 +3,8 @@
   margin-bottom: 16px;
 }
 
-.unit-header__faculty {
-  font: var(--mat-sys-label-large);
-  color: var(--mat-sys-primary);
-}
-
-.unit-header__name {
-  margin: 4px 0 0;
-  font: var(--mat-sys-headline-small);
+app-page-header {
+  margin-bottom: 0;
 }
 
 .unit-header__departments ul {

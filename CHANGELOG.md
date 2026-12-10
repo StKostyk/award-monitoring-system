@@ -129,6 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- Every page uses one page header: breadcrumb on detail and form pages, title, subtitle and actions with the same spacing and type, wrapping on a phone.
 - Reviews and the reviewed award show one main action (approve, plus return on the award) and keep the others in a More actions menu; the award page uses the shared page header.
 - A click anywhere on a row of My awards or Reviews opens the award; links keep middle click and keyboard use.
 - Units are picked from one searchable faculty-department tree, and category filters are typeaheads (9.2.18).

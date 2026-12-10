@@ -8,9 +8,21 @@
     <a mat-flat-button routerLink="/awards">{{ 'awards.back' | transloco }}</a>
   </app-status-page>
 } @else {
-  <h1 class="award-form__title">
-    {{ (editing() || loadFailed() ? 'awards.form.editTitle' : 'awards.form.newTitle') | transloco }}
-  </h1>
+  @let formTitle =
+    (editing() || loadFailed() ? 'awards.form.editTitle' : 'awards.form.newTitle') | transloco;
+  @let editedId = current()?.id;
+  <app-page-header
+    [heading]="formTitle"
+    [crumbs]="
+      editedId
+        ? [
+            { label: 'awards.title' | transloco, link: '/awards' },
+            { label: 'awards.correction.award' | transloco, link: ['/awards', editedId] },
+            { label: formTitle },
+          ]
+        : [{ label: 'awards.title' | transloco, link: '/awards' }, { label: formTitle }]
+    "
+  />
 
   @if (stepShown()) {
     <app-award-upload-step (done)="stepDone($event)" />

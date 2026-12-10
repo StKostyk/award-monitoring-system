@@ -82,7 +82,7 @@ describe('UnitHeaderComponent', () => {
   it('ac2_4_a_department_shows_its_name_and_its_faculty_as_a_link', async () => {
     const fixture = await render(64);
 
-    expect(text(fixture, 'unit-name')).toEqual(['Кафедра алгебри']);
+    expect(text(fixture, 'page-heading')).toEqual(['Кафедра алгебри']);
     expect(text(fixture, 'unit-faculty')).toEqual(['Факультет математики']);
     expect(links(fixture, 'unit-faculty')).toEqual(['/units/9/achievements']);
     expect(text(fixture, 'unit-department')).toEqual([]);
@@ -91,7 +91,7 @@ describe('UnitHeaderComponent', () => {
   it('ac2_4_a_faculty_lists_its_departments_as_links_by_name', async () => {
     const fixture = await render(9);
 
-    expect(text(fixture, 'unit-name')).toEqual(['Факультет математики']);
+    expect(text(fixture, 'page-heading')).toEqual(['Факультет математики']);
     expect(text(fixture, 'unit-faculty')).toEqual([]);
     expect(text(fixture, 'unit-department')).toEqual(['Кафедра алгебри', 'Кафедра геометрії']);
     expect(links(fixture, 'unit-department')).toEqual([
@@ -112,20 +112,20 @@ describe('UnitHeaderComponent', () => {
     TestBed.inject(TranslocoService).setActiveLang('en');
     fixture.detectChanges();
 
-    expect(text(fixture, 'unit-name')).toEqual(['Algebra']);
+    expect(text(fixture, 'page-heading')).toEqual(['Algebra']);
     expect(text(fixture, 'unit-faculty')).toEqual(['Faculty of Mathematics']);
   });
 
   it('edge_an_inactive_unit_falls_back_to_the_name_the_awards_carry', async () => {
     const fixture = await render(70, 'signed-in', 'Кафедра історії математики');
 
-    expect(text(fixture, 'unit-name')).toEqual(['Кафедра історії математики']);
+    expect(text(fixture, 'page-heading')).toEqual(['Кафедра історії математики']);
   });
 
   it('edge_without_the_unit_list_the_page_keeps_a_heading', async () => {
     organizations.ofType.mockReturnValue(throwError(() => new Error('offline')));
     const fixture = await render(64);
 
-    expect(text(fixture, 'unit-name')).toEqual(['Досягнення']);
+    expect(text(fixture, 'page-heading')).toEqual(['Досягнення']);
   });
 });

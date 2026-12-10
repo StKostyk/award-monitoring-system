@@ -66,6 +66,7 @@ import { FormCopiesService } from '../../../core/storage/form-copies.service';
 import { kyivToday, yearsBefore } from '../../../shared/date-format';
 import { IconComponent } from '../../../shared/icons/icon.component';
 import { KyivDatePipe } from '../../../shared/kyiv-date.pipe';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import { StatusPageComponent } from '../../../shared/status-page/status-page.component';
 import { coarsePointer, narrowScreen } from '../../../shared/touch';
@@ -190,6 +191,7 @@ const TEXT_FIELDS: Record<
 @Component({
   selector: 'app-award-form',
   imports: [
+    PageHeaderComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
     MatFormField,

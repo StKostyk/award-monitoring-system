@@ -9,11 +9,6 @@
   max-width: 1200px;
 }
 
-.award-form__title {
-  font: var(--mat-sys-headline-small);
-  margin: 0 0 16px;
-}
-
 .award-form {
   display: grid;
   grid-template-columns: minmax(0, 640px);

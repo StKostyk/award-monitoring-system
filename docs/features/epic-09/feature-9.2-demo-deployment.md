@@ -642,6 +642,11 @@ service running, a scanned certificate PDF.
     page header (same size and place as on My awards); the review panel shows "Затвердити", "Повернути на
     доопрацювання" and "Інші дії" (reject, pass on, correct, claim or hand over and release). A colleague's request
     shows only "Взяти на себе" when the reviewer may take it over.
+33. At 1280 px and 360 px, uk and en, open `/awards`, `/awards/new`, `/awards/<id>`, `/reviews`, `/command-centre`
+    (secretary), `/hall-of-fame`, `/admin/import` (administrator) and `/units/<department>/achievements`. Expected:
+    every title has the same size and place (shared page header); the award, its form, the correction page and a
+    department show a breadcrumb (My awards or Reviews / …, faculty / department) whose first step opens the parent
+    page; header buttons sit right of the title on a wide screen and wrap below it at 360 px.
 
 ### Detours
 
