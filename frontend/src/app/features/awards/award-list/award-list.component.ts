@@ -44,6 +44,7 @@ import { EmptyStateComponent } from '../../../shared/empty-state/empty-state.com
 import { StaggerDirective } from '../../../shared/effects/stagger.directive';
 import { IconComponent } from '../../../shared/icons/icon.component';
 import { KyivDatePipe } from '../../../shared/kyiv-date.pipe';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import { SearchFieldComponent } from '../../../shared/search-field/search-field.component';
 import { SkeletonRowsComponent } from '../../../shared/skeleton/skeleton-rows.component';
@@ -75,6 +76,7 @@ const PAGE_SIZES = [10, 20, 50, 100];
 @Component({
   selector: 'app-award-list',
   imports: [
+    PageHeaderComponent,
     CategoryTypeaheadComponent,
     RequestTimingComponent,
     SearchFieldComponent,

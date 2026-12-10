@@ -24,7 +24,12 @@
 
 @if (award(); as award) {
   <article class="award-detail" data-testid="award-detail">
-    <app-page-header [heading]="title(award)" data-testid="award-detail-header">
+    @let up = parent(award);
+    <app-page-header
+      [heading]="title(award)"
+      [crumbs]="up ? [{ label: up.key | transloco, link: up.link }, { label: title(award) }] : []"
+      data-testid="award-detail-header"
+    >
       <div pageChips class="award-detail__chips">
         <span class="app-chip app-chip--filled" data-testid="award-detail-status">{{
           'awards.status.' + award.status | transloco

@@ -22,6 +22,7 @@ import { DashboardLayoutComponent } from '../../shared/dashboard/dashboard-layou
 import { DashboardWidgetDirective } from '../../shared/dashboard/dashboard-widget.directive';
 import { kyivDate } from '../../shared/date-format';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
+import { PageHeaderComponent } from '../../shared/layout/page-header.component';
 import { PaneComponent } from '../../shared/layout/pane.component';
 import { organizationName } from '../../shared/organization-name';
 import { FocusCardsWidgetComponent } from '../../shared/widgets/focus-cards-widget.component';
@@ -64,6 +65,7 @@ const DEFAULT_PERIOD: AnalyticsPeriod = { from: null, to: null };
 @Component({
   selector: 'app-command-centre',
   imports: [
+    PageHeaderComponent,
     DashboardLayoutComponent,
     DashboardWidgetDirective,
     EmptyStateComponent,

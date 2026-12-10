@@ -1,16 +1,5 @@
 <header class="unit-header" data-testid="unit-header">
-  @if (faculty(); as faculty) {
-    <a
-      class="unit-header__faculty"
-      [routerLink]="[base(), faculty.id, 'achievements']"
-      data-testid="unit-faculty"
-    >
-      {{ faculty.name }}
-    </a>
-  }
-  <h1 class="unit-header__name" data-testid="unit-name">
-    {{ name() ?? ('achievements.title' | transloco) }}
-  </h1>
+  <app-page-header [heading]="name() ?? ('achievements.title' | transloco)" [crumbs]="crumbs()" />
   @if (departments().length > 0) {
     <nav
       class="unit-header__departments"

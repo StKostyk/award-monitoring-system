@@ -55,7 +55,7 @@ test.describe('Hall of Fame', () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/hall-of-fame$/);
     await expect(page.getByRole('heading', { name: 'Зала визнання', level: 1 })).toBeVisible();
-    await expect(page.getByTestId('hall-unit')).toContainText('Чернівецький національний');
+    await expect(page.getByTestId('page-subtitle')).toContainText('Чернівецький національний');
     await expect(page.getByTestId('widget-LEVEL_MAP')).toBeVisible();
     await expect.poll(() => shown(page)).toEqual(DEFAULT_ORDER);
     await expect(page.getByTestId('hall-analytics')).toHaveAttribute(
@@ -75,7 +75,9 @@ test.describe('Hall of Fame', () => {
 
     await page.goto('/');
     await expect(page).toHaveURL(/\/hall-of-fame$/);
-    await expect(page.getByTestId('hall-unit')).toHaveText('Факультет математики та інформатики');
+    await expect(page.getByTestId('page-subtitle')).toHaveText(
+      'Факультет математики та інформатики',
+    );
     await expect(page.getByTestId('widget-TOP')).toBeVisible();
     await expect(page.getByTestId('unit-picker')).toHaveCount(0);
     await expect(page.getByTestId('board-report')).toHaveCount(0);
@@ -96,18 +98,22 @@ test.describe('Hall of Fame', () => {
 
     await page.goto('/hall-of-fame');
     await expect(page.getByTestId('unit-picker')).toBeVisible();
-    await expect(page.getByTestId('hall-unit')).toHaveText('Факультет математики та інформатики');
+    await expect(page.getByTestId('page-subtitle')).toHaveText(
+      'Факультет математики та інформатики',
+    );
     await page.getByTestId('unit-picker').click();
     await page.getByTestId(`unit-option-${PHILOLOGY}`).click();
     await expect(page).toHaveURL(new RegExp(`/hall-of-fame\\?unit=${PHILOLOGY}$`));
-    await expect(page.getByTestId('hall-unit')).toHaveText('Філологічний факультет');
+    await expect(page.getByTestId('page-subtitle')).toHaveText('Філологічний факультет');
 
     await page.reload();
-    await expect(page.getByTestId('hall-unit')).toHaveText('Філологічний факультет');
+    await expect(page.getByTestId('page-subtitle')).toHaveText('Філологічний факультет');
     await page.getByTestId('unit-picker').click();
     await page.getByTestId(`unit-option-${FMI}`).click();
     await expect(page).toHaveURL(new RegExp(`/hall-of-fame\\?unit=${FMI}$`));
-    await expect(page.getByTestId('hall-unit')).toHaveText('Факультет математики та інформатики');
+    await expect(page.getByTestId('page-subtitle')).toHaveText(
+      'Факультет математики та інформатики',
+    );
   });
 
   test('ac3_4 a borrowed dean role opens no hall of fame, as delegations carry no analytics', async ({

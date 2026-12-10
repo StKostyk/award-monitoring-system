@@ -1,11 +1,10 @@
-<div class="awards__header">
-  <h1 class="awards__title">{{ 'awards.title' | transloco }}</h1>
+<app-page-header [heading]="'awards.title' | transloco">
   @if (canCreate) {
-    <a mat-flat-button routerLink="/awards/new" data-testid="award-add">{{
+    <a pageActions mat-flat-button routerLink="/awards/new" data-testid="award-add">{{
       'awards.add' | transloco
     }}</a>
   }
-</div>
+</app-page-header>
 
 <div class="awards__filters">
   <app-search-field
