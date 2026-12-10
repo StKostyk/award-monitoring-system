@@ -1,9 +1,4 @@
-<div class="centre__header">
-  @if (unitName()) {
-    <p class="centre__unit" data-testid="centre-unit">{{ unitName() }}</p>
-  }
-  <h1 class="centre__title">{{ 'commandCentre.title' | transloco }}</h1>
-</div>
+<app-page-header [heading]="'commandCentre.title' | transloco" [subtitle]="unitName()" />
 
 @if (loading()) {
   <mat-progress-bar

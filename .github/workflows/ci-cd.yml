@@ -19,6 +19,11 @@ on:
         required: false
         default: ''
         type: string
+      restore_database:
+        description: 'With image_tag: restore a pre-deploy dump when the database is newer than that tag'
+        required: false
+        default: false
+        type: boolean
 
 # A newer push to a working branch cancels its older run; every run of main and develop completes
 concurrency:
@@ -839,16 +844,33 @@ jobs:
       DEMO_DIR: ${{ vars.DEMO_DIR }}
       SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
       IMAGE_TAG_INPUT: ${{ inputs.image_tag }}
+      RESTORE_DATABASE: ${{ inputs.restore_database && 'true' || 'false' }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # The migrations of an earlier tag are read from its commit
+          fetch-depth: 0
 
       - name: Choose the images
         id: images
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then tag="$IMAGE_TAG_INPUT"; else tag="main-${GITHUB_SHA::7}"; fi
           echo "$tag" | grep -Eq '^main-[0-9a-f]{7,40}$' || { echo "image_tag must look like main-<sha>: $tag"; exit 1; }
+          commit="$GITHUB_SHA"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if ! commit=$(git rev-parse --verify --quiet "${tag#main-}^{commit}") \
+              || ! git merge-base --is-ancestor "$commit" HEAD; then
+              echo "no commit ${tag#main-} in the history of main"
+              exit 1
+            fi
+          fi
+          schema=$(git ls-tree --name-only "$commit" backend/src/main/resources/db/migration/ \
+            | sed -n 's|.*/V0*\([0-9][0-9]*\)__.*|\1|p' | sort -n | tail -1)
+          echo "$schema" | grep -Eq '^[0-9]+$' || { echo "no migrations in $commit"; exit 1; }
+          echo "release $tag ($commit), migrations up to V$schema"
+          echo "schema=$schema" >> "$GITHUB_OUTPUT"
           repo=$(echo "${{ env.REGISTRY }}/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           {
             echo "BACKEND_IMAGE=${repo}-backend:${tag}"
@@ -938,16 +960,39 @@ jobs:
           tar -czf - docker-compose.yaml docker-compose.prod.yml infra/caddy/Caddyfile infra/minio infra/backup \
             .env.release | ssh demo "mkdir -p '$DEMO_DIR' && tar -xzf - -C '$DEMO_DIR'"
 
-      - name: Pull and start
+      # Every deploy dumps the database first (DEMO_DEPLOYMENT §3); a tag whose migrations end below the applied
+      # schema starts only with restore_database, after the newest pre-deploy dump within its schema is restored
+      - name: Pull, back up and start
+        env:
+          TARGET_SCHEMA: ${{ steps.images.outputs.schema }}
         run: |
-          # shellcheck disable=SC2029 # DEMO_DIR is expanded on the runner on purpose
-          ssh demo "DEMO_DIR='$DEMO_DIR' bash -s" <<'EOF'
+          # shellcheck disable=SC2029 # the variables are expanded on the runner on purpose
+          ssh demo "DEMO_DIR='$DEMO_DIR' TARGET_SCHEMA='$TARGET_SCHEMA' RESTORE_DATABASE='$RESTORE_DATABASE' \
+            bash -s" <<'EOF'
           set -eu
           cd "$DEMO_DIR"
           dc="docker compose -f docker-compose.yaml -f docker-compose.prod.yml --env-file .env.prod --env-file .env.release"
           $dc pull --quiet --ignore-buildable
           $dc pull --quiet app frontend ocr
           $dc build --quiet backup
+          $dc up -d --wait --wait-timeout 120 postgres
+          pre="$dc run --rm -T --no-deps backup predeploy.sh"
+          applied=$($pre schema)
+          $pre dump
+          if [ "$applied" -gt "$TARGET_SCHEMA" ]; then
+            dump=$($pre pick "$TARGET_SCHEMA") || {
+              echo "the database is at V$applied, the release ends at V$TARGET_SCHEMA and no pre-deploy dump"
+              echo "is that old: restore a nightly backup (DEMO_DEPLOYMENT §4) and run again"
+              exit 1
+            }
+            if [ "$RESTORE_DATABASE" != true ]; then
+              echo "the database is at V$applied, the release ends at V$TARGET_SCHEMA: run again with"
+              echo "restore_database to restore $dump (every change after it is lost)"
+              exit 1
+            fi
+            $dc stop app backup
+            $pre restore "$dump"
+          fi
           $dc up -d --wait --wait-timeout 300 --remove-orphans
           EOF
 

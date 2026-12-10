@@ -41,7 +41,7 @@ public class HighlightRules {
      *
      * @param rows   the comparison rows of the level
      * @param totals the level totals
-     * @param share  the period's share of the time of both periods (see {@link PeriodHelper#currentShare})
+     * @param share  the period's share of the time of both periods (see {@link PeriodHelper#share})
      * @return the highlights
      */
     public List<UnitHighlight> of(List<UnitComparisonRow> rows, UnitTotals totals, double share) {

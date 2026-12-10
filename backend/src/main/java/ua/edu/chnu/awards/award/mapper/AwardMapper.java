@@ -8,6 +8,7 @@ import ua.edu.chnu.awards.award.dto.AwardRecipient;
 import ua.edu.chnu.awards.award.dto.AwardResponse;
 import ua.edu.chnu.awards.award.dto.AwardWarning;
 import ua.edu.chnu.awards.award.dto.CategoryRef;
+import ua.edu.chnu.awards.award.dto.ProposedCategory;
 import ua.edu.chnu.awards.award.dto.RequestSummary;
 import ua.edu.chnu.awards.award.dto.UserRef;
 import ua.edu.chnu.awards.award.entity.Award;
@@ -71,7 +72,12 @@ public class AwardMapper {
             toSummary(award, request, returnComment), List.copyOf(warnings),
             award.isUnitAward() ? null : award.getVisibility(), award.getCreatedAt(), award.getUpdatedAt(),
             award.getVersion(), award.getOwner().isWithoutAccount(), managedOwners.manages(award.getOwner()),
-            award.getSource());
+            award.getSource(), proposed(award));
+    }
+
+    private static ProposedCategory proposed(Award award) {
+        return award.getProposedCategory() == null ? null
+            : new ProposedCategory(award.getProposedCategory(), award.getProposedCategoryNote());
     }
 
     static AwardRecipient recipient(Award award) {

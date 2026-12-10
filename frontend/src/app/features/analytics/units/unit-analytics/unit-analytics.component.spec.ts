@@ -13,6 +13,8 @@ import { Store, provideState, provideStore } from '@ngrx/store';
 import { BehaviorSubject } from 'rxjs';
 import { vi } from 'vitest';
 
+import { PreferencesActions } from '../../../../core/preferences/store/preferences.actions';
+import { preferencesFeature } from '../../../../core/preferences/store/preferences.feature';
 import { chartStub } from '../../../../shared/charts/chart.testing';
 import { currentKyivYear } from '../../../../shared/date-format';
 import { reduceMotion } from '../../../../shared/effects/effects.testing';
@@ -50,6 +52,7 @@ describe('UnitAnalyticsComponent', () => {
         provideHttpClientTesting(),
         provideStore({}),
         provideState(unitAnalyticsFeature),
+        provideState(preferencesFeature),
         stub.provider,
         languageStub(language).provider,
         authStub(['analytics:read:department']),
@@ -183,6 +186,31 @@ describe('UnitAnalyticsComponent', () => {
     expect(element('unit-analytics-error')).toBeNull();
   });
 
+  it('ac9_2_25_a_chosen_comparison_goes_to_the_address_the_request_and_the_export', async () => {
+    await setUp();
+    queryParams.next(convertToParamMap({ compareFrom: '2019', compareTo: '2019' }));
+    expect(dispatch).toHaveBeenCalledWith(
+      UnitAnalyticsActions.unitSelected({
+        unitId: 9,
+        period: { from: null, to: null, compareFrom: 2019, compareTo: 2019 },
+        keepFigures: true,
+      }),
+    );
+    load({ ...facultyAnalytics(), previousPeriod: { from: 2019, to: 2019 } });
+
+    expect(element('compare-to')).not.toBeNull();
+    expect(element('compare-per-year')).not.toBeNull();
+    element('compare-from')!.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+    fixture.detectChanges();
+    [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container mat-option')]
+      .find((option) => option.textContent!.trim().startsWith('Previous period'))!
+      .click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { from: null, to: null, compareFrom: null, compareTo: null },
+    });
+  });
+
   it('ac6_2_period_chips_set_the_current_year_or_the_whole_period', async () => {
     await setUp();
     load();
@@ -191,7 +219,7 @@ describe('UnitAnalyticsComponent', () => {
     element('period-chip-year')!.click();
     expect(navigate).toHaveBeenCalledWith([], {
       relativeTo: TestBed.inject(ActivatedRoute),
-      queryParams: { from: year, to: year },
+      queryParams: { from: year, to: year, compareFrom: null, compareTo: null },
     });
 
     element('period-chip-all')!.click();
@@ -217,6 +245,33 @@ describe('UnitAnalyticsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('not over');
   });
 
+  it('ac9_2_24_arranges_the_sections_as_widgets_the_person_can_hide_and_reorder', async () => {
+    await setUp();
+    load();
+    store.dispatch(
+      PreferencesActions.loaded({
+        preferences: {
+          colorScheme: 'SYSTEM',
+          layouts: { UNIT_ANALYTICS: { order: ['HIGHLIGHTS', 'TREND'], hidden: ['BY_SOURCE'] } },
+        },
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(sections()).toEqual([
+      'totals',
+      'units',
+      'highlights',
+      'trend',
+      'top-performers',
+      'comparison',
+      'by-category',
+      'by-level',
+    ]);
+    expect(element('widget-TOTALS')).not.toBeNull();
+    expect(element('dashboard-customise')).not.toBeNull();
+  });
+
   it('ac4_1_keeps_the_unit_rail_sticky_beside_the_widgets', async () => {
     await setUp();
     load();
@@ -225,6 +280,21 @@ describe('UnitAnalyticsComponent', () => {
     expect(split.classList).toContain('split--sticky');
     expect(split.querySelector('.split__side [data-testid="section-totals"]')).not.toBeNull();
     expect(element('page-context')!.closest('app-split')).toBeNull();
+  });
+
+  it('ac9_2_27_keeps_the_unit_list_in_the_side_column_while_loading_and_after_a_failure', async () => {
+    await setUp();
+    store.dispatch(UnitAnalyticsActions.unitsLoaded({ units: [FACULTY, ALGEBRA] }));
+    fixture.detectChanges();
+
+    const side = () => (fixture.nativeElement as HTMLElement).querySelector('.split__side');
+    expect(side()!.querySelector('[data-testid="section-units"]')).not.toBeNull();
+
+    store.dispatch(UnitAnalyticsActions.analyticsLoadFailed({ problem: 'network' }));
+    fixture.detectChanges();
+
+    expect(side()!.querySelector('[data-testid="section-units"]')).not.toBeNull();
+    expect(element('unit-analytics-error')!.closest('.split__main')).not.toBeNull();
   });
 
   it('ac2_3_ac6_1_shows_the_faculty_sections_in_order_with_the_comparison', async () => {

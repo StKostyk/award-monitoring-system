@@ -196,6 +196,8 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
      * @param description          English description
      * @param descriptionUk        Ukrainian description
      * @param category             the category, null when not chosen
+     * @param proposedCategory     category proposed when none fitted, null when none waits
+     * @param proposedCategoryNote note sent with the proposed category
      * @param awardingOrganization who granted it
      * @param awardDate            when it was granted
      * @param status               workflow status
@@ -208,7 +210,8 @@ public record PersonalDataFile(Metadata exportMetadata, PersonalData personalDat
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record AwardEntry(long awardId, String title, String titleUk, String description, String descriptionUk,
-                             NamedRef category, String awardingOrganization, LocalDate awardDate, AwardStatus status,
+                             NamedRef category, String proposedCategory, String proposedCategoryNote,
+                             String awardingOrganization, LocalDate awardDate, AwardStatus status,
                              AwardVisibility visibility, String externalUrl, NamedRef organization,
                              NamedRef recipientUnit, Instant createdAt, Instant updatedAt) {
     }

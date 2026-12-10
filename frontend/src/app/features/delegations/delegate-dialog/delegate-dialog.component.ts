@@ -27,12 +27,12 @@ import { delegatableOrganizations, delegatableRoles } from '../../../core/auth/p
 import { RoleType } from '../../../core/auth/user-profile';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { organizationTypesFor } from '../../admin/role-organizations';
-import { organizationName } from '../../../shared/organization-name';
 import { UserSummary, UsersService } from '../../admin/users.service';
 import { OrganizationSummary } from '../../../core/organizations/organizations.service';
 import { Delegation, DelegationsService } from '../delegations.service';
 import { kyivToday } from '../../../shared/date-format';
 import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-intl';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 
 const DEBOUNCE = 300;
 const MINIMUM_QUERY = 2;
@@ -42,6 +42,7 @@ const REASON_LIMIT = 500;
 @Component({
   selector: 'app-delegate-dialog',
   imports: [
+    UnitPickerComponent,
     ReactiveFormsModule,
     MatDialogTitle,
     MatDialogContent,
@@ -123,10 +124,6 @@ export class DelegateDialogComponent {
         }
       },
     );
-  }
-
-  name(organization: { name: string; nameUk: string | null }): string {
-    return organizationName(organization, this.language.current());
   }
 
   display(user: UserSummary | string | null): string {

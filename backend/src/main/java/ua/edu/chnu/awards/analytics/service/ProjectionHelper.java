@@ -13,7 +13,10 @@ import ua.edu.chnu.awards.award.dto.YearRange;
  * compared by their one-step errors with a rolling origin, the one with the smallest mean absolute error is
  * extended by one year. The 90 % interval is the union of the forecast plus or minus 1.645 times the larger of the
  * root mean square of those errors and the Poisson standard deviation of the forecast, and of the least-squares
- * prediction interval, which stays valid under a linear trend the model choice missed; clamped at 0.
+ * prediction interval, which stays valid under a linear trend the model choice missed. When the period includes the
+ * running forecast year, the forecast and the lower end are never below the count approved in it so far and the
+ * upper end never below that count plus 1.645 times its square root; otherwise both are clamped at 0. The model and
+ * slope describe the model before that floor.
  */
 final class ProjectionHelper {
 
@@ -69,10 +72,12 @@ final class ProjectionHelper {
         double lineSpread = leastSquaresHalfWidth(totals);
         int first = complete.getFirst().year();
         int last = complete.getLast().year();
+        long soFar = byYear.stream().filter(year -> year.year() == last + 1).mapToLong(UnitYearCount::total)
+            .findFirst().orElse(0);
         return new TrendProjection(TrendProjection.Status.PROJECTED, new YearRange(first, last),
             BigDecimal.valueOf(slope(best, totals, totals.length)).setScale(1, RoundingMode.HALF_UP), last + 1,
-            clamped(point), best, clamped(Math.min(point - spread, line - lineSpread)),
-            clamped(Math.max(point + spread, line + lineSpread)));
+            clamped(point, soFar), best, clamped(Math.min(point - spread, line - lineSpread), soFar),
+            clamped(Math.max(point + spread, line + lineSpread), soFar + INTERVAL_Z * Math.sqrt(soFar)));
     }
 
     /**
@@ -149,7 +154,7 @@ final class ProjectionHelper {
         return sum / years;
     }
 
-    private static long clamped(double value) {
-        return Math.max(0, Math.round(value));
+    private static long clamped(double value, double floor) {
+        return Math.round(Math.max(floor, value));
     }
 }

@@ -22,6 +22,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { canEditOwnAwards, canReview } from '../../../core/auth/permissions';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { KyivDatePipe } from '../../../shared/kyiv-date.pipe';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { PaneComponent } from '../../../shared/layout/pane.component';
 import { organizationName } from '../../../shared/organization-name';
 import { StatusPageComponent } from '../../../shared/status-page/status-page.component';
@@ -66,6 +67,7 @@ import { VisibilitySectionComponent } from './visibility-section.component';
     ReviewPanelComponent,
     VisibilitySectionComponent,
     StatusPageComponent,
+    PageHeaderComponent,
     PaneComponent,
     TranslocoPipe,
     KyivDatePipe,
@@ -181,6 +183,14 @@ export class AwardDetailComponent implements OnInit {
   /** Drafts are private to their owner; everybody else who may open the award sees it from the submission on. */
   showHistory(award: Award): boolean {
     return award.status !== 'DRAFT' || managesAward(award, this.auth.userId());
+  }
+
+  /** The page above the award in its breadcrumb: the caller's own list, the review queue for a reviewer, or none. */
+  parent(award: Award): { key: string; link: string } | null {
+    if (managesAward(award, this.auth.userId())) {
+      return { key: 'awards.title', link: '/awards' };
+    }
+    return canReview(this.auth.permissions()) ? { key: 'reviews.title', link: '/reviews' } : null;
   }
 
   /** A pending award of somebody else, which an approver may be able to review. */

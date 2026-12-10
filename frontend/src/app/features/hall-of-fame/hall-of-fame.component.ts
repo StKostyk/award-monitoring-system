@@ -10,6 +10,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { readsUniversityHallOfFame } from '../../core/auth/permissions';
 import { LanguageService } from '../../core/i18n/language.service';
 import { IconComponent } from '../../shared/icons/icon.component';
+import { PageHeaderComponent } from '../../shared/layout/page-header.component';
 import { organizationName } from '../../shared/organization-name';
 import { currentKyivMonth } from '../../shared/widgets/facts';
 import { TopPerson } from '../../shared/widgets/widget-data';
@@ -30,6 +31,7 @@ const ALL_YEARS: AnalyticsPeriod = { from: null, to: null };
 @Component({
   selector: 'app-hall-of-fame',
   imports: [
+    PageHeaderComponent,
     BoardReportButtonComponent,
     HallOfFameBoardComponent,
     IconComponent,

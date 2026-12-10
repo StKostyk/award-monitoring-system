@@ -8,9 +8,21 @@
     <a mat-flat-button routerLink="/awards">{{ 'awards.back' | transloco }}</a>
   </app-status-page>
 } @else {
-  <h1 class="award-form__title">
-    {{ (editing() || loadFailed() ? 'awards.form.editTitle' : 'awards.form.newTitle') | transloco }}
-  </h1>
+  @let formTitle =
+    (editing() || loadFailed() ? 'awards.form.editTitle' : 'awards.form.newTitle') | transloco;
+  @let editedId = current()?.id;
+  <app-page-header
+    [heading]="formTitle"
+    [crumbs]="
+      editedId
+        ? [
+            { label: 'awards.title' | transloco, link: '/awards' },
+            { label: 'awards.correction.award' | transloco, link: ['/awards', editedId] },
+            { label: formTitle },
+          ]
+        : [{ label: 'awards.title' | transloco, link: '/awards' }, { label: formTitle }]
+    "
+  />
 
   @if (stepShown()) {
     <app-award-upload-step (done)="stepDone($event)" />
@@ -97,368 +109,526 @@
         }
       </p>
     } @else {
-      <form class="award-form" [formGroup]="form" (ngSubmit)="enter()" novalidate>
-        @if (steps) {
-          <h2 class="award-form__step" tabindex="-1" data-testid="award-step">
-            {{ 'awards.form.step.count' | transloco: { n: step(), total: stepCount } }} ·
-            {{ 'awards.form.step.names.' + step() | transloco }}
-          </h2>
-        }
-        @if (shown(1)) {
-          @if (managedOwner(); as owner) {
-            <p class="award-form__owner" data-testid="award-form-owner">
-              {{ 'awards.recipient.label' | transloco }}: {{ owner }}
-              <span class="award-form__unclaimed">{{
-                'awards.recipient.withoutAccount' | transloco
-              }}</span>
-            </p>
-          }
-          @if (recipientShown()) {
-            <div class="award-form__recipient" data-testid="award-recipient">
-              <span class="award-form__recipient-label" id="award-recipient-label">{{
-                'awards.recipient.label' | transloco
-              }}</span>
-              <mat-radio-group formControlName="recipient" aria-labelledby="award-recipient-label">
-                <mat-radio-button value="PERSON" data-testid="award-recipient-person">{{
-                  'awards.recipient.person' | transloco
-                }}</mat-radio-button>
-                <mat-radio-button value="UNIT" data-testid="award-recipient-unit">{{
-                  'awards.recipient.unit' | transloco
-                }}</mat-radio-button>
-                @if (colleagueOffered() || colleagueChosen()) {
-                  <mat-radio-button value="COLLEAGUE" data-testid="award-recipient-colleague">{{
-                    'awards.recipient.colleague' | transloco
-                  }}</mat-radio-button>
-                }
-              </mat-radio-group>
-            </div>
-            @if (colleagueChosen()) {
-              <mat-form-field class="award-form__field">
-                <mat-label>{{ 'awards.recipient.colleagueSearch' | transloco }}</mat-label>
-                <input
-                  matInput
-                  type="text"
-                  formControlName="colleague"
-                  [matAutocomplete]="colleagueOptions"
-                  data-testid="award-recipient-colleague-search"
-                />
-                <mat-autocomplete #colleagueOptions="matAutocomplete" [displayWith]="colleagueName">
-                  @for (person of colleagues(); track person.id) {
-                    <mat-option
-                      [value]="person"
-                      [attr.data-testid]="'colleague-option-' + person.id"
+      <form
+        class="award-form"
+        [class.award-form--document]="preview()"
+        [class.award-form--ready]="panelShown()"
+        [formGroup]="form"
+        (ngSubmit)="enter()"
+        novalidate
+      >
+        @if (preview(); as document) {
+          <aside
+            class="award-form__document"
+            [attr.aria-label]="'awards.form.document.title' | transloco"
+            data-testid="award-document-pane"
+          >
+            @for (shown of [document]; track shown.id) {
+              <app-document-thumbnail
+                [documentId]="shown.id"
+                [fileName]="shown.fileName"
+                [mimeType]="shown.mimeType"
+                size="stage"
+              />
+            }
+            @if (readFields().length) {
+              <h2 class="award-form__pane-title">{{ 'awards.form.document.read' | transloco }}</h2>
+              <ul class="award-form__read" data-testid="award-read-fields">
+                @for (field of readFields(); track field.name) {
+                  <li>
+                    <button
+                      type="button"
+                      class="award-form__read-field"
+                      [class.award-form__read-field--check]="field.mark.needsReview"
+                      (click)="goTo(field.name)"
+                      [attr.data-testid]="'award-read-' + field.name"
                     >
-                      {{ colleagueName(person) }}
-                    </mat-option>
-                  }
-                </mat-autocomplete>
-                <mat-hint>{{ 'awards.recipient.colleagueHint' | transloco }}</mat-hint>
-                @if (errorKey('colleague'); as key) {
-                  <mat-error>{{ key | transloco }}</mat-error>
+                      <span class="award-form__read-label">{{
+                        'awards.fields.' + field.name | transloco
+                      }}</span>
+                      <span class="award-form__read-value">{{
+                        field.name === 'awardDate'
+                          ? (field.mark.value | kyivDate)
+                          : field.mark.value
+                      }}</span>
+                    </button>
+                  </li>
                 }
-              </mat-form-field>
+              </ul>
             }
-            @if (unitChosen()) {
-              <mat-form-field class="award-form__field">
-                <mat-label>{{ 'awards.recipient.unitPicker' | transloco }}</mat-label>
-                <mat-select
-                  formControlName="recipientOrganizationId"
-                  data-testid="award-recipient-picker"
-                >
-                  @for (unit of unitOptions(); track unit.id) {
-                    <mat-option
-                      [value]="unit.id"
-                      [class.award-form__child]="unit.type === 'DEPARTMENT'"
-                      [attr.data-testid]="'recipient-option-' + unit.id"
-                    >
-                      {{ unitName(unit) }}
-                    </mat-option>
-                  }
-                  @if (unavailableUnit(); as id) {
-                    <mat-option [value]="id" disabled data-testid="recipient-option-unavailable">
-                      {{ 'awards.recipient.unavailable' | transloco }}
-                    </mat-option>
-                  }
-                </mat-select>
-                @if (errorKey('recipientOrganizationId'); as key) {
-                  <mat-error>{{ key | transloco }}</mat-error>
-                }
-              </mat-form-field>
-            }
-          }
-
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.titleUk' | transloco }}</mat-label>
-            <input
-              matInput
-              formControlName="titleUk"
-              [maxlength]="limits.title"
-              data-testid="award-title-uk"
-            />
-            @if (errorKey('titleUk'); as key) {
-              <mat-error>{{ key | transloco: { max: limits.title } }}</mat-error>
-            }
-          </mat-form-field>
-          <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'titleUk' }" />
-
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.title' | transloco }}</mat-label>
-            <input
-              matInput
-              formControlName="title"
-              [maxlength]="limits.title"
-              data-testid="award-title"
-            />
-            <mat-hint>{{ 'awards.hints.title' | transloco }}</mat-hint>
-            @if (errorKey('title'); as key) {
-              <mat-error>{{ key | transloco: { max: limits.title } }}</mat-error>
-            }
-          </mat-form-field>
-          @if (form.hasError('titleRequired') && form.controls.title.touched) {
-            <p
-              class="award-form__problem award-form__inline"
-              role="alert"
-              data-testid="award-title-required"
-            >
-              {{ 'awards.errors.titleRequired' | transloco }}
-            </p>
-          }
-          @if (duplicates().length && form.pristine) {
-            <div
-              class="award-form__warning award-form__inline"
-              role="status"
-              data-testid="award-duplicate-warning"
-            >
-              <span>{{ 'awards.warnings.POSSIBLE_DUPLICATE' | transloco }}</span>
-              @for (match of duplicates(); track match.id) {
-                <a
-                  [routerLink]="['/awards', match.id]"
-                  [attr.data-testid]="'award-duplicate-' + match.id"
-                >
-                  {{ matchTitle(match) }}
-                </a>
-              }
-            </div>
-          }
-
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.category' | transloco }}</mat-label>
-            <mat-select formControlName="categoryId" data-testid="award-category">
-              <mat-option [value]="null" data-testid="category-option-none">{{
-                'awards.form.noCategory' | transloco
-              }}</mat-option>
-              @if (retiredCategory(); as retired) {
-                <mat-option [value]="retired.id">{{ optionName(retired) }}</mat-option>
-              }
-              @for (item of categories(); track item.category.id) {
-                <mat-option
-                  [value]="item.category.id"
-                  [class.award-form__child]="item.depth > 0"
-                  [attr.data-testid]="'category-option-' + item.category.id"
-                >
-                  {{ optionName(item.category) }}
-                </mat-option>
-              }
-            </mat-select>
-            @if (errorKey('categoryId'); as key) {
-              <mat-error>{{ key | transloco }}</mat-error>
-            }
-          </mat-form-field>
-          <ng-container [ngTemplateOutlet]="categorySuggestions" />
+          </aside>
         }
-
-        <ng-template #readingMark let-name>
-          @if (markOf(name); as mark) {
-            <p
-              class="award-form__mark award-form__inline"
-              [class.award-form__mark--check]="mark.needsReview"
-              [attr.data-testid]="'reading-mark-' + name"
-            >
-              {{
-                (mark.probability == null
-                  ? 'awards.form.ocr.recognised'
-                  : 'awards.form.ocr.probability'
-                ) | transloco: { percent: percentOf(mark) }
-              }}
-              @if (mark.needsReview) {
-                · <strong>{{ 'awards.form.ocr.check' | transloco }}</strong>
-              }
-            </p>
+        <div class="award-form__fields">
+          @if (steps) {
+            <h2 class="award-form__step" tabindex="-1" data-testid="award-step">
+              {{ 'awards.form.step.count' | transloco: { n: step(), total: stepCount } }} ·
+              {{ 'awards.form.step.names.' + step() | transloco }}
+            </h2>
           }
-        </ng-template>
-
-        <ng-template #categorySuggestions>
-          @if (suggestions().length && !categoryChosen()) {
-            <div
-              class="award-form__suggestions award-form__inline"
-              data-testid="category-suggestions"
-            >
-              <span class="award-form__suggestions-label">{{
-                'categories.suggestions' | transloco
-              }}</span>
-              @for (suggestion of suggestions(); track suggestion.id) {
-                <button
-                  mat-stroked-button
-                  type="button"
-                  class="award-form__suggestion"
-                  (click)="choose(suggestion)"
-                  [attr.data-testid]="'category-suggestion-' + suggestion.id"
+          @if (shown(1)) {
+            @if (managedOwner(); as owner) {
+              <p class="award-form__owner" data-testid="award-form-owner">
+                {{ 'awards.recipient.label' | transloco }}: {{ owner }}
+                <span class="award-form__unclaimed">{{
+                  'awards.recipient.withoutAccount' | transloco
+                }}</span>
+              </p>
+            }
+            @if (recipientShown()) {
+              <div class="award-form__recipient" data-testid="award-recipient">
+                <span class="award-form__recipient-label" id="award-recipient-label">{{
+                  'awards.recipient.label' | transloco
+                }}</span>
+                <mat-button-toggle-group
+                  class="award-form__segments"
+                  formControlName="recipient"
+                  [vertical]="steps"
+                  hideSingleSelectionIndicator
+                  aria-labelledby="award-recipient-label"
                 >
-                  <span class="award-form__suggestion-name">
-                    {{ 'categories.levels.' + suggestion.level | transloco }} ·
-                    {{ optionName(suggestion) }}
-                  </span>
-                  <span class="award-form__suggestion-reasons">
-                    @for (reason of suggestion.reasons; track reason; let last = $last) {
-                      {{ 'categories.reasons.' + reason | transloco }}{{ last ? '' : ', ' }}
+                  <mat-button-toggle value="PERSON" data-testid="award-recipient-person">{{
+                    'awards.recipient.person' | transloco
+                  }}</mat-button-toggle>
+                  <mat-button-toggle value="UNIT" data-testid="award-recipient-unit">{{
+                    'awards.recipient.unit' | transloco
+                  }}</mat-button-toggle>
+                  @if (colleagueOffered() || colleagueChosen()) {
+                    <mat-button-toggle value="COLLEAGUE" data-testid="award-recipient-colleague">{{
+                      'awards.recipient.colleague' | transloco
+                    }}</mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+              </div>
+              @if (colleagueChosen()) {
+                <mat-form-field class="award-form__field">
+                  <mat-label>{{ 'awards.recipient.colleagueSearch' | transloco }}</mat-label>
+                  <input
+                    matInput
+                    type="text"
+                    formControlName="colleague"
+                    [matAutocomplete]="colleagueOptions"
+                    data-testid="award-recipient-colleague-search"
+                  />
+                  <mat-autocomplete
+                    #colleagueOptions="matAutocomplete"
+                    [displayWith]="colleagueName"
+                  >
+                    @for (person of colleagues(); track person.id) {
+                      <mat-option
+                        [value]="person"
+                        [attr.data-testid]="'colleague-option-' + person.id"
+                      >
+                        {{ colleagueName(person) }}
+                      </mat-option>
                     }
-                  </span>
+                  </mat-autocomplete>
+                  <mat-hint>{{ 'awards.recipient.colleagueHint' | transloco }}</mat-hint>
+                  @if (errorKey('colleague'); as key) {
+                    <mat-error>{{ key | transloco }}</mat-error>
+                  }
+                </mat-form-field>
+              }
+              @if (unitChosen()) {
+                <mat-form-field class="award-form__field">
+                  <mat-label>{{ 'awards.recipient.unitPicker' | transloco }}</mat-label>
+                  <mat-select
+                    formControlName="recipientOrganizationId"
+                    data-testid="award-recipient-picker"
+                  >
+                    @for (unit of unitOptions(); track unit.id) {
+                      <mat-option
+                        [value]="unit.id"
+                        [class.award-form__child]="unit.type === 'DEPARTMENT'"
+                        [attr.data-testid]="'recipient-option-' + unit.id"
+                      >
+                        {{ unitName(unit) }}
+                      </mat-option>
+                    }
+                    @if (unavailableUnit(); as id) {
+                      <mat-option [value]="id" disabled data-testid="recipient-option-unavailable">
+                        {{ 'awards.recipient.unavailable' | transloco }}
+                      </mat-option>
+                    }
+                  </mat-select>
+                  @if (errorKey('recipientOrganizationId'); as key) {
+                    <mat-error>{{ key | transloco }}</mat-error>
+                  }
+                </mat-form-field>
+              }
+            }
+
+            <ng-container *ngTemplateOutlet="languageTabs; context: { $implicit: 'title' }" />
+            <mat-form-field
+              class="award-form__field"
+              [class.award-form__hidden]="tab('title') !== 'uk'"
+              [class.award-form__field--filled]="markOf('titleUk')"
+              [class.award-form__field--check]="markOf('titleUk')?.needsReview"
+            >
+              <mat-label>{{ 'awards.fields.titleUk' | transloco }}</mat-label>
+              <input
+                matInput
+                formControlName="titleUk"
+                [maxlength]="limits.title"
+                data-testid="award-title-uk"
+              />
+              <mat-hint>{{ 'awards.hints.title' | transloco }}</mat-hint>
+              @if (errorKey('titleUk'); as key) {
+                <mat-error>{{ key | transloco: { max: limits.title } }}</mat-error>
+              }
+            </mat-form-field>
+            @if (tab('title') === 'uk') {
+              <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'titleUk' }" />
+            }
+
+            <mat-form-field
+              class="award-form__field"
+              [class.award-form__hidden]="tab('title') !== 'en'"
+            >
+              <mat-label>{{ 'awards.fields.title' | transloco }}</mat-label>
+              <input
+                matInput
+                formControlName="title"
+                [maxlength]="limits.title"
+                data-testid="award-title"
+              />
+              <mat-hint>{{ 'awards.hints.title' | transloco }}</mat-hint>
+              @if (errorKey('title'); as key) {
+                <mat-error>{{ key | transloco: { max: limits.title } }}</mat-error>
+              }
+            </mat-form-field>
+            @if (
+              form.hasError('titleRequired') &&
+              (form.controls.titleUk.touched || form.controls.title.touched)
+            ) {
+              <p
+                class="award-form__problem award-form__inline"
+                role="alert"
+                data-testid="award-title-required"
+              >
+                {{ 'awards.errors.titleRequired' | transloco }}
+              </p>
+            }
+            @if (duplicates().length && form.pristine) {
+              <div
+                class="award-form__warning award-form__inline"
+                role="status"
+                data-testid="award-duplicate-warning"
+              >
+                <span>{{ 'awards.warnings.POSSIBLE_DUPLICATE' | transloco }}</span>
+                @for (match of duplicates(); track match.id) {
+                  <a
+                    [routerLink]="['/awards', match.id]"
+                    [attr.data-testid]="'award-duplicate-' + match.id"
+                  >
+                    {{ matchTitle(match) }}
+                  </a>
+                }
+              </div>
+            }
+
+            <app-category-typeahead
+              class="award-form__field"
+              [control]="form.controls.categoryId"
+              [categories]="categoryOptions()"
+              [suggestions]="suggestions()"
+              label="awards.fields.category"
+              noneLabel="awards.form.noCategory"
+              [error]="errorKey('categoryId')"
+              [proposable]="true"
+              (propose)="proposeCategory($event)"
+            />
+            @if (shownProposal(); as proposed) {
+              <div class="award-form__proposal" role="status" data-testid="award-proposal">
+                <div class="award-form__proposal-text">
+                  <strong data-testid="award-proposal-name">{{
+                    'categories.propose.shown' | transloco: { name: proposed.name }
+                  }}</strong>
+                  <span
+                    >{{
+                      'categories.propose.counted'
+                        | transloco: { level: 'categories.levels.' + proposed.level | transloco }
+                    }}{{ proposal() ? ' ' + ('categories.propose.unsaved' | transloco) : '' }}</span
+                  >
+                </div>
+                <div class="award-form__proposal-actions">
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="proposeCategory('')"
+                    data-testid="award-proposal-edit"
+                  >
+                    {{ 'categories.propose.edit' | transloco }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="dropProposal()"
+                    data-testid="award-proposal-drop"
+                  >
+                    {{ 'categories.propose.drop' | transloco }}
+                  </button>
+                </div>
+              </div>
+            }
+            <ng-container [ngTemplateOutlet]="categorySuggestions" />
+          }
+
+          <ng-template #languageTabs let-kind>
+            <div
+              class="award-form__languages"
+              role="group"
+              [attr.aria-label]="'awards.form.languages.' + kind | transloco"
+            >
+              @for (language of languages; track language) {
+                <button
+                  type="button"
+                  class="award-form__language"
+                  [class.award-form__language--active]="tab(kind) === language"
+                  [attr.aria-pressed]="tab(kind) === language"
+                  (click)="setTab(kind, language)"
+                  [attr.data-testid]="'award-' + kind + '-tab-' + language"
+                >
+                  {{ 'awards.form.languages.' + language | transloco }}
+                  @if (filledIn(kind, language)) {
+                    <span class="award-form__language-dot" aria-hidden="true"></span>
+                    <span class="cdk-visually-hidden">{{
+                      'awards.form.languages.filled' | transloco
+                    }}</span>
+                  }
                 </button>
               }
             </div>
-          }
-        </ng-template>
+          </ng-template>
 
-        @if (shown(2)) {
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.awardingOrganization' | transloco }}</mat-label>
-            <input
-              matInput
-              formControlName="awardingOrganization"
-              [maxlength]="limits.organization"
-              data-testid="award-organization"
-            />
-            @if (errorKey('awardingOrganization'); as key) {
-              <mat-error>{{ key | transloco: { max: limits.organization } }}</mat-error>
+          <ng-template #readingMark let-name>
+            @if (markOf(name); as mark) {
+              <p
+                class="award-form__mark award-form__inline"
+                [class.award-form__mark--check]="mark.needsReview"
+                [attr.data-testid]="'reading-mark-' + name"
+              >
+                @if (mark.needsReview) {
+                  <strong>{{ 'awards.form.ocr.check' | transloco }}</strong>
+                } @else {
+                  {{ 'awards.form.ocr.filled' | transloco }}
+                }
+                ·
+                {{
+                  (mark.probability == null
+                    ? 'awards.form.ocr.recognised'
+                    : 'awards.form.ocr.probability'
+                  ) | transloco: { percent: percentOf(mark) }
+                }}
+              </p>
             }
-          </mat-form-field>
-          <ng-container
-            *ngTemplateOutlet="readingMark; context: { $implicit: 'awardingOrganization' }"
-          />
+          </ng-template>
 
-          <mat-form-field class="award-form__field" subscriptSizing="dynamic">
-            <mat-label>{{ 'awards.fields.awardDate' | transloco }}</mat-label>
-            <input
-              matInput
-              [matDatepicker]="awardDatePicker"
-              formControlName="awardDate"
-              [min]="oldest"
-              [max]="today"
-              [placeholder]="'app.datePlaceholder' | transloco"
-              data-testid="award-date"
-            />
-            <mat-datepicker-toggle matIconSuffix [for]="awardDatePicker" />
-            <mat-datepicker #awardDatePicker [touchUi]="touch" />
-            @if (recentDate()) {
-              <mat-hint data-testid="award-recent-date">{{
-                'awards.warnings.RECENT_DATE' | transloco
-              }}</mat-hint>
+          <ng-template #categorySuggestions>
+            @if (suggestions().length && !categoryChosen()) {
+              <div
+                class="award-form__suggestions award-form__inline"
+                data-testid="category-suggestions"
+              >
+                <span class="award-form__suggestions-label">{{
+                  'categories.suggestions' | transloco
+                }}</span>
+                @for (suggestion of suggestions(); track suggestion.id) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="award-form__suggestion"
+                    (click)="choose(suggestion)"
+                    [attr.data-testid]="'category-suggestion-' + suggestion.id"
+                  >
+                    <span class="award-form__suggestion-name">
+                      {{ 'categories.levels.' + suggestion.level | transloco }} ·
+                      {{ optionName(suggestion) }}
+                    </span>
+                    <span class="award-form__suggestion-reasons">
+                      @for (reason of suggestion.reasons; track reason; let last = $last) {
+                        {{ 'categories.reasons.' + reason | transloco }}{{ last ? '' : ', ' }}
+                      }
+                    </span>
+                  </button>
+                }
+              </div>
             }
-            @if (errorKey('awardDate'); as key) {
-              <mat-error>{{ key | transloco }}</mat-error>
-            }
-          </mat-form-field>
-          <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'awardDate' }" />
-          @if (steps) {
-            <ng-container [ngTemplateOutlet]="categorySuggestions" />
-          }
-        }
+          </ng-template>
 
-        @if (shown(3)) {
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.descriptionUk' | transloco }}</mat-label>
-            <textarea
-              matInput
-              rows="3"
-              formControlName="descriptionUk"
-              [maxlength]="limits.description"
-              data-testid="award-description-uk"
-            ></textarea>
-            @if (errorKey('descriptionUk'); as key) {
-              <mat-error>{{ key | transloco: { max: limits.description } }}</mat-error>
-            }
-          </mat-form-field>
-          <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'descriptionUk' }" />
-
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.description' | transloco }}</mat-label>
-            <textarea
-              matInput
-              rows="3"
-              formControlName="description"
-              [maxlength]="limits.description"
-              data-testid="award-description"
-            ></textarea>
-            @if (errorKey('description'); as key) {
-              <mat-error>{{ key | transloco: { max: limits.description } }}</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field class="award-form__field">
-            <mat-label>{{ 'awards.fields.externalUrl' | transloco }}</mat-label>
-            <input
-              matInput
-              type="url"
-              inputmode="url"
-              autocomplete="url"
-              formControlName="externalUrl"
-              [maxlength]="limits.url"
-              data-testid="award-url"
-            />
-            @if (errorKey('externalUrl'); as key) {
-              <mat-error>{{ key | transloco: { max: limits.url } }}</mat-error>
-            }
-          </mat-form-field>
-        }
-
-        <div class="award-form__documents" [hidden]="!shown(stepCount)">
-          @defer (on idle) {
-            <app-award-documents
-              [awardId]="current()?.id ?? null"
-              [uploads]="true"
-              [removable]="true"
-              [prepare]="prepareUpload"
-              [paused]="offline()"
-              [replaceable]="attached()"
-              (countChange)="documentCount.set($event)"
-              (listChange)="documentsListed($event)"
-              (lost)="documentsLost($event)"
-            />
-          } @placeholder {
-            <div class="award-form__documents-placeholder"></div>
-          }
-        </div>
-
-        <div class="award-form__offline" role="status" data-testid="award-offline">
-          @if (offlineNotice(); as notice) {
-            <p data-testid="award-offline-notice">{{ notice | transloco }}</p>
-          }
-          @if (submitRefused()) {
-            <p data-testid="award-offline-submit">{{ 'awards.offline.submit' | transloco }}</p>
-          }
-        </div>
-
-        <div class="award-form__actions">
-          @if (removable()) {
-            <button
-              mat-button
-              type="button"
-              class="award-form__remove"
-              [disabled]="saving() || loading()"
-              (click)="remove()"
-              data-testid="award-remove"
+          @if (shown(2)) {
+            <mat-form-field
+              class="award-form__field"
+              [class.award-form__field--filled]="markOf('awardingOrganization')"
+              [class.award-form__field--check]="markOf('awardingOrganization')?.needsReview"
             >
-              {{ 'awards.remove.action' | transloco }}
-            </button>
+              <mat-label>{{ 'awards.fields.awardingOrganization' | transloco }}</mat-label>
+              <input
+                matInput
+                formControlName="awardingOrganization"
+                [maxlength]="limits.organization"
+                data-testid="award-organization"
+              />
+              @if (errorKey('awardingOrganization'); as key) {
+                <mat-error>{{ key | transloco: { max: limits.organization } }}</mat-error>
+              }
+            </mat-form-field>
+            <ng-container
+              *ngTemplateOutlet="readingMark; context: { $implicit: 'awardingOrganization' }"
+            />
+
+            <mat-form-field
+              class="award-form__field"
+              subscriptSizing="dynamic"
+              [class.award-form__field--filled]="markOf('awardDate')"
+              [class.award-form__field--check]="markOf('awardDate')?.needsReview"
+            >
+              <mat-label>{{ 'awards.fields.awardDate' | transloco }}</mat-label>
+              <input
+                matInput
+                [matDatepicker]="awardDatePicker"
+                formControlName="awardDate"
+                [min]="oldest"
+                [max]="today"
+                [placeholder]="'app.datePlaceholder' | transloco"
+                data-testid="award-date"
+              />
+              <mat-datepicker-toggle matIconSuffix [for]="awardDatePicker" />
+              <mat-datepicker #awardDatePicker [touchUi]="touch" />
+              @if (recentDate()) {
+                <mat-hint data-testid="award-recent-date">{{
+                  'awards.warnings.RECENT_DATE' | transloco
+                }}</mat-hint>
+              }
+              @if (errorKey('awardDate'); as key) {
+                <mat-error>{{ key | transloco }}</mat-error>
+              }
+            </mat-form-field>
+            <ng-container *ngTemplateOutlet="readingMark; context: { $implicit: 'awardDate' }" />
+            @if (steps) {
+              <ng-container [ngTemplateOutlet]="categorySuggestions" />
+            }
           }
-          <a mat-button [routerLink]="cancelLink()" data-testid="award-cancel">
-            {{ 'awards.form.cancel' | transloco }}
-          </a>
-          @if (steps && step() > 1) {
-            <button mat-button type="button" (click)="back()" data-testid="award-back">
-              {{ 'awards.form.step.back' | transloco }}
-            </button>
+
+          @if (shown(3)) {
+            <ng-container *ngTemplateOutlet="languageTabs; context: { $implicit: 'description' }" />
+            <mat-form-field
+              class="award-form__field"
+              [class.award-form__hidden]="tab('description') !== 'uk'"
+              [class.award-form__field--filled]="markOf('descriptionUk')"
+              [class.award-form__field--check]="markOf('descriptionUk')?.needsReview"
+            >
+              <mat-label>{{ 'awards.fields.descriptionUk' | transloco }}</mat-label>
+              <textarea
+                matInput
+                rows="3"
+                formControlName="descriptionUk"
+                [maxlength]="limits.description"
+                data-testid="award-description-uk"
+              ></textarea>
+              @if (errorKey('descriptionUk'); as key) {
+                <mat-error>{{ key | transloco: { max: limits.description } }}</mat-error>
+              }
+            </mat-form-field>
+            @if (tab('description') === 'uk') {
+              <ng-container
+                *ngTemplateOutlet="readingMark; context: { $implicit: 'descriptionUk' }"
+              />
+            }
+
+            <mat-form-field
+              class="award-form__field"
+              [class.award-form__hidden]="tab('description') !== 'en'"
+            >
+              <mat-label>{{ 'awards.fields.description' | transloco }}</mat-label>
+              <textarea
+                matInput
+                rows="3"
+                formControlName="description"
+                [maxlength]="limits.description"
+                data-testid="award-description"
+              ></textarea>
+              @if (errorKey('description'); as key) {
+                <mat-error>{{ key | transloco: { max: limits.description } }}</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field class="award-form__field">
+              <mat-label>{{ 'awards.fields.externalUrl' | transloco }}</mat-label>
+              <input
+                matInput
+                type="url"
+                inputmode="url"
+                autocomplete="url"
+                formControlName="externalUrl"
+                [maxlength]="limits.url"
+                data-testid="award-url"
+              />
+              @if (errorKey('externalUrl'); as key) {
+                <mat-error>{{ key | transloco: { max: limits.url } }}</mat-error>
+              }
+            </mat-form-field>
           }
+
+          <div class="award-form__documents" [hidden]="!shown(stepCount)">
+            @defer (on idle) {
+              <app-award-documents
+                [awardId]="current()?.id ?? null"
+                [uploads]="true"
+                [removable]="true"
+                [prepare]="prepareUpload"
+                [paused]="offline()"
+                [replaceable]="attached()"
+                (countChange)="documentCount.set($event)"
+                (listChange)="documentsListed($event)"
+                (lost)="documentsLost($event)"
+              />
+            } @placeholder {
+              <div class="award-form__documents-placeholder"></div>
+            }
+          </div>
+
+          <div class="award-form__offline" role="status" data-testid="award-offline">
+            @if (offlineNotice(); as notice) {
+              <p data-testid="award-offline-notice">{{ notice | transloco }}</p>
+            }
+            @if (submitRefused()) {
+              <p data-testid="award-offline-submit">{{ 'awards.offline.submit' | transloco }}</p>
+            }
+          </div>
+
+          <div class="award-form__actions">
+            @if (removable()) {
+              <button
+                mat-button
+                type="button"
+                class="award-form__remove"
+                [disabled]="saving() || loading()"
+                (click)="remove()"
+                data-testid="award-remove"
+              >
+                {{ 'awards.remove.action' | transloco }}
+              </button>
+            }
+            <a mat-button [routerLink]="cancelLink()" data-testid="award-cancel">
+              {{ 'awards.form.cancel' | transloco }}
+            </a>
+            @if (steps && step() > 1) {
+              <button mat-button type="button" (click)="back()" data-testid="award-back">
+                {{ 'awards.form.step.back' | transloco }}
+              </button>
+            }
+            @if (!panelShown()) {
+              <ng-container [ngTemplateOutlet]="primaryActions" />
+            }
+            @if (!shown(stepCount)) {
+              <button mat-flat-button type="submit" data-testid="award-next">
+                {{ 'awards.form.step.next' | transloco }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <ng-template #primaryActions>
           <button
             mat-stroked-button
             [type]="shown(stepCount) ? 'submit' : 'button'"
@@ -478,12 +648,78 @@
             >
               {{ 'awards.form.submit' | transloco }}
             </button>
-          } @else {
-            <button mat-flat-button type="submit" data-testid="award-next">
-              {{ 'awards.form.step.next' | transloco }}
-            </button>
           }
-        </div>
+        </ng-template>
+
+        @if (panelShown()) {
+          <aside
+            class="award-form__ready"
+            [attr.aria-labelledby]="'award-ready-title'"
+            data-testid="award-ready"
+          >
+            <h2 class="award-form__pane-title" id="award-ready-title">
+              {{ 'awards.form.ready.title' | transloco }}
+            </h2>
+            <mat-progress-bar
+              mode="determinate"
+              [value]="readiness().percent"
+              [attr.aria-label]="'awards.form.ready.progress' | transloco: readiness()"
+            />
+            <p class="award-form__ready-count" data-testid="award-ready-count">
+              {{ 'awards.form.ready.progress' | transloco: readiness() }}
+            </p>
+            <ul class="award-form__checklist">
+              @for (item of checklist(); track item.key) {
+                <li
+                  class="award-form__check-item"
+                  [class.award-form__check-item--done]="item.done"
+                  [attr.data-testid]="'award-ready-' + item.key"
+                >
+                  <app-icon [name]="item.done ? 'circle-check' : 'circle-alert'" />
+                  @if (item.done) {
+                    <span>{{ 'awards.form.ready.items.' + item.key | transloco }}</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="award-form__check-link"
+                      (click)="goTo(item.field)"
+                      [attr.data-testid]="'award-ready-go-' + item.key"
+                    >
+                      {{ 'awards.form.ready.items.' + item.key | transloco }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+
+            <h3 class="award-form__preview-title">{{ 'awards.form.ready.preview' | transloco }}</h3>
+            <div class="award-form__card" data-testid="award-ready-card">
+              @if (cardPreview().level; as level) {
+                <span class="app-lv" [class]="'app-lv--' + level">{{
+                  'categories.levels.' + level | transloco
+                }}</span>
+              }
+              <strong class="award-form__card-title">{{
+                cardPreview().title || ('awards.form.ready.untitled' | transloco)
+              }}</strong>
+              @if (cardPreview().category; as category) {
+                <span class="award-form__card-line">{{ category }}</span>
+              }
+              <span class="award-form__card-line">
+                {{ cardPreview().organization || '—' }} ·
+                @if (cardPreview().date; as date) {
+                  {{ date | kyivDate }}
+                } @else {
+                  {{ 'awards.form.ready.noDate' | transloco }}
+                }
+              </span>
+            </div>
+
+            <div class="award-form__ready-actions">
+              <ng-container [ngTemplateOutlet]="primaryActions" />
+            </div>
+          </aside>
+        }
       </form>
     }
   }

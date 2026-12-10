@@ -19,7 +19,7 @@
   </section>
 } @else {
   <app-split mode="stack" stickySide data-testid="university-analytics-body">
-    <div splitSide>
+    <div splitSide class="split__stack">
       @if (analytics(); as data) {
         <app-pane
           icon="layout-dashboard"
@@ -42,9 +42,17 @@
       }
     </div>
 
-    <div splitMain>
+    <div splitMain class="split__stack">
       <div class="university__period">
         <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
+        @if (analytics(); as data) {
+          <app-compare-select
+            [period]="data.period"
+            [compared]="comparedYears() ?? data.previousPeriod"
+            [chosen]="compareChosen()"
+            (compare)="compare($event)"
+          />
+        }
         @if (loading()) {
           <mat-progress-bar
             mode="indeterminate"

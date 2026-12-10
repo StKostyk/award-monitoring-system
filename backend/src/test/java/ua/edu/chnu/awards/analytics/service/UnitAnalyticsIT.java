@@ -216,7 +216,7 @@ class UnitAnalyticsIT extends AbstractIntegrationTest {
         assertThat(second.totals().approved()).isEqualTo(first.totals().approved());
         assertThat(second.topPerformers().people()).extracting(TopPerformers.Person::userId).doesNotContain(named);
         assertThat(redis.keys("*unit-analytics*")).isNotEmpty();
-        redis.opsForValue().set("awardapp:unit-analytics::" + SMALL_DEPARTMENT_ID + ":2025:2026", "not json");
+        redis.opsForValue().set("awardapp:unit-analytics::" + SMALL_DEPARTMENT_ID + ":2025:2026:2023:2024", "not json");
 
         UnitAnalytics recovered = analytics.of(SMALL_DEPARTMENT_ID, 2025, 2026);
 

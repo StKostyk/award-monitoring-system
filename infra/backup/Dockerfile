@@ -11,7 +11,7 @@ ENV TZ=Europe/Kyiv \
     RCLONE_S3_NO_CHECK_BUCKET=true \
     RCLONE_CONFIG=/dev/null
 
-COPY --chmod=755 backup.sh restore.sh healthcheck.sh common.sh /usr/local/bin/
+COPY --chmod=755 backup.sh restore.sh predeploy.sh healthcheck.sh common.sh /usr/local/bin/
 
 HEALTHCHECK --interval=5m --timeout=10s --start-period=1m CMD ["healthcheck.sh"]
 

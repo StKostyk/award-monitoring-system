@@ -42,19 +42,19 @@
       }
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="admin__field">
-      <mat-label>{{ 'admin.people.dialog.department' | transloco }}</mat-label>
-      <mat-select formControlName="organizationId" data-testid="person-department">
-        @for (unit of departments(); track unit.id) {
-          <mat-option [value]="unit.id">{{ name(unit) }}</mat-option>
-        }
-      </mat-select>
-      @if (form.controls.organizationId.hasError('required')) {
-        <mat-error>{{ 'admin.people.validation.required' | transloco }}</mat-error>
-      } @else if (form.controls.organizationId.hasError('out-of-scope')) {
-        <mat-error>{{ 'admin.people.validation.outOfScope' | transloco }}</mat-error>
-      }
-    </mat-form-field>
+    <app-unit-picker
+      class="admin__field"
+      formControlName="organizationId"
+      [units]="departments()"
+      label="admin.people.dialog.department"
+      appearance="outline"
+      [error]="
+        form.controls.organizationId.hasError('out-of-scope')
+          ? 'admin.people.validation.outOfScope'
+          : 'admin.people.validation.required'
+      "
+      testId="person-department"
+    />
 
     <mat-form-field appearance="outline" class="admin__field">
       <mat-label>{{ 'admin.people.dialog.email' | transloco }}</mat-label>

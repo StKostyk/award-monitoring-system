@@ -184,12 +184,26 @@ describe('AwardDetailComponent', () => {
     documents.list.mockReset().mockReturnValue(of([]));
   });
 
+  it('ac9_2_21_the_award_title_and_state_sit_in_the_shared_page_header', async () => {
+    service.get.mockReturnValue(of(pending));
+    const fixture = await open(AwardDetailComponent, '5');
+    const header: HTMLElement | null = fixture.nativeElement.querySelector('app-page-header');
+
+    expect(header?.querySelector('h1[data-testid="page-heading"]')?.textContent).toContain(
+      'Грамота МОН',
+    );
+    expect(header?.querySelector('[data-testid="award-detail-status"]')?.textContent).toContain(
+      'На розгляді',
+    );
+    expect(fixture.nativeElement.querySelectorAll('h1')).toHaveLength(1);
+  });
+
   it('ac1_9_shows_a_submitted_award_read_only_with_its_request', async () => {
     service.get.mockReturnValue(of(pending));
     const fixture = await open(AwardDetailComponent, '5');
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(element.querySelector('[data-testid="award-detail-title"]')?.textContent).toContain(
+    expect(element.querySelector('[data-testid="page-heading"]')?.textContent).toContain(
       'Грамота МОН',
     );
     expect(element.querySelector('[data-testid="award-detail-status"]')?.textContent).toContain(
@@ -201,6 +215,17 @@ describe('AwardDetailComponent', () => {
     expect(element.querySelector('[data-testid="award-edit"]')).toBeNull();
     expect(element.querySelector('[data-testid="award-status-panel"]')).not.toBeNull();
     expect(service.status).toHaveBeenCalledWith(5);
+  });
+
+  it('ac2_a_submitted_award_shows_the_category_proposed_for_it', async () => {
+    service.get.mockReturnValue(
+      of({ ...pending, proposedCategory: { name: 'Обласна премія', note: 'Вручає обласна рада' } }),
+    );
+    const fixture = await open(AwardDetailComponent, '5');
+    const proposal = fixture.nativeElement.querySelector('[data-testid="award-detail-proposal"]');
+
+    expect(proposal?.textContent).toContain('Обласна премія');
+    expect(proposal?.textContent).toContain('Вручає обласна рада');
   });
 
   it('ac1_11_shows_the_review_panel_to_an_approver_on_somebody_elses_pending_award', async () => {

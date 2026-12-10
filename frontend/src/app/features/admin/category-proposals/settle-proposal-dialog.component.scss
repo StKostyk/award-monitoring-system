@@ -1,0 +1,22 @@
+.settle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settle__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+
+.settle__hint {
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.settle__problem {
+  margin: 0;
+  color: var(--mat-sys-error);
+}

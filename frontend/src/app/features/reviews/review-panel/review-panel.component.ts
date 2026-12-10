@@ -9,9 +9,10 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { MatAnchor, MatButton } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -56,7 +57,17 @@ const RELOADING = ['request-claimed', 'request-stale', 'request-closed'];
  */
 @Component({
   selector: 'app-review-panel',
-  imports: [MatAnchor, MatButton, MatChip, MatProgressBar, RouterLink, TranslocoPipe, KyivDatePipe],
+  imports: [
+    MatButton,
+    MatChip,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    MatProgressBar,
+    RouterLink,
+    TranslocoPipe,
+    KyivDatePipe,
+  ],
   templateUrl: './review-panel.component.html',
   styleUrl: './review-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -66,6 +66,22 @@ describe('UnitAnalyticsService', () => {
     expect(name).toContain('analytics-FMI-2021-2025.xlsx');
   });
 
+  it('ac9_2_25_reads_and_exports_with_the_chosen_comparison', () => {
+    const period = { from: 2022, to: 2026, compareFrom: 2019, compareTo: 2019 };
+    service.read(9, period).subscribe();
+    service.exportReport(9, period, 'pdf', 'en').subscribe();
+    const requests = http.match((req) =>
+      req.url.startsWith(`${environment.apiUrl}/analytics/units/9`),
+    );
+
+    expect(requests).toHaveLength(2);
+    for (const request of requests) {
+      expect(request.request.params.get('compareFrom')).toBe('2019');
+      expect(request.request.params.get('compareTo')).toBe('2019');
+      request.flush(null);
+    }
+  });
+
   it('ac3_6_exports_without_years_for_the_server_default', () => {
     service.exportReport(64, { from: null, to: null }, 'csv', 'en').subscribe();
     const request = http.expectOne(

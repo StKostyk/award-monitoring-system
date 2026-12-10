@@ -18,17 +18,15 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="delegations__field">
-        <mat-label>{{ 'delegations.create.organization' | transloco }}</mat-label>
-        <mat-select formControlName="organizationId" data-testid="delegate-organization">
-          @for (organization of organizations(); track organization.id) {
-            <mat-option [value]="organization.id">{{ name(organization) }}</mat-option>
-          }
-        </mat-select>
-        @if (form.controls.organizationId.hasError('required')) {
-          <mat-error>{{ 'delegations.create.validation.required' | transloco }}</mat-error>
-        }
-      </mat-form-field>
+      <app-unit-picker
+        class="delegations__field"
+        formControlName="organizationId"
+        [units]="organizations()"
+        label="delegations.create.organization"
+        appearance="outline"
+        error="delegations.create.validation.required"
+        testId="delegate-organization"
+      />
 
       <mat-form-field appearance="outline" class="delegations__field">
         <mat-label>{{ 'delegations.create.delegate' | transloco }}</mat-label>

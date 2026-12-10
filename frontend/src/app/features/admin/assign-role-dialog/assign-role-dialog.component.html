@@ -18,17 +18,15 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="admin__field">
-        <mat-label>{{ 'admin.assign.organization' | transloco }}</mat-label>
-        <mat-select formControlName="organizationId" data-testid="assign-organization">
-          @for (organization of organizations(); track organization.id) {
-            <mat-option [value]="organization.id">{{ name(organization) }}</mat-option>
-          }
-        </mat-select>
-        @if (form.controls.organizationId.hasError('required')) {
-          <mat-error>{{ 'admin.assign.validation.required' | transloco }}</mat-error>
-        }
-      </mat-form-field>
+      <app-unit-picker
+        class="admin__field"
+        formControlName="organizationId"
+        [units]="organizations()"
+        label="admin.assign.organization"
+        appearance="outline"
+        error="admin.assign.validation.required"
+        testId="assign-organization"
+      />
       @if (notAMove()) {
         <p class="admin__hint" role="note" data-testid="assign-not-a-move">
           {{ 'admin.assign.notAMove' | transloco }}

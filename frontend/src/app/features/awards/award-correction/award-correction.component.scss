@@ -3,11 +3,6 @@
   max-width: 640px;
 }
 
-.award-correction__title {
-  font: var(--mat-sys-headline-small);
-  margin: 0 0 16px;
-}
-
 .award-correction__intro {
   margin: 0 0 16px;
   color: var(--mat-sys-on-surface-variant);
@@ -58,8 +53,4 @@
 
 .award-correction__actions > * {
   flex: 1 1 140px;
-}
-
-::ng-deep .award-correction__child {
-  padding-left: 32px;
 }

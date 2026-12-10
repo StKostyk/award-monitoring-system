@@ -63,44 +63,55 @@
         <button
           mat-stroked-button
           type="button"
+          [matMenuTriggerFor]="more"
           [disabled]="!canDecide() || busy()"
-          (click)="decide('RETURN')"
-          data-testid="queue-return"
+          data-testid="queue-more"
         >
-          {{ 'reviews.panel.return' | transloco }}
+          {{ 'reviews.panel.more' | transloco }}
         </button>
-        <button
-          mat-stroked-button
-          type="button"
-          [disabled]="!canDecide() || busy()"
-          (click)="handOver()"
-          data-testid="queue-hand-over"
-        >
-          {{ 'reviews.queue.handOver' | transloco }}
-        </button>
-        @if (nextLevel(); as next) {
+        <mat-menu #more="matMenu">
           <button
-            mat-stroked-button
+            mat-menu-item
             type="button"
             [disabled]="!canDecide() || busy()"
-            (click)="decide('ESCALATE')"
-            data-testid="queue-escalate"
+            (click)="decide('RETURN')"
+            data-testid="queue-return"
           >
-            {{
-              'reviews.panel.escalate'
-                | transloco: { level: ('reviews.decide.to.' + next | transloco) }
-            }}
+            {{ 'reviews.panel.return' | transloco }}
           </button>
-        }
-        <button
-          mat-button
-          type="button"
-          [disabled]="!canDecide() || busy()"
-          (click)="decide('REJECT')"
-          data-testid="queue-reject"
-        >
-          {{ 'reviews.panel.reject' | transloco }}
-        </button>
+          <button
+            mat-menu-item
+            type="button"
+            [disabled]="!canDecide() || busy()"
+            (click)="handOver()"
+            data-testid="queue-hand-over"
+          >
+            {{ 'reviews.queue.handOver' | transloco }}
+          </button>
+          @if (nextLevel(); as next) {
+            <button
+              mat-menu-item
+              [disabled]="!canDecide() || busy()"
+              type="button"
+              (click)="decide('ESCALATE')"
+              data-testid="queue-escalate"
+            >
+              {{
+                'reviews.panel.escalate'
+                  | transloco: { level: ('reviews.decide.to.' + next | transloco) }
+              }}
+            </button>
+          }
+          <button
+            mat-menu-item
+            type="button"
+            [disabled]="!canDecide() || busy()"
+            (click)="decide('REJECT')"
+            data-testid="queue-reject"
+          >
+            {{ 'reviews.panel.reject' | transloco }}
+          </button>
+        </mat-menu>
       </div>
       <p class="queue__shortcuts" data-testid="queue-shortcuts">
         {{ 'reviews.queue.shortcuts' | transloco }}

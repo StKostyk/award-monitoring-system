@@ -129,6 +129,19 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6r | 9.7.21 Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 9.7 | 3 | SCRUM-247 | #678 | no | Done |
 | 6s | 9.7.22 Compare the chosen field model with the (field, rule) lookup at every retraining | 9.7 | 3 | SCRUM-248 | #680 | no | Done |
 | 6t | 9.2.14 Demo seed: university-wide sample data for the demo server | 9.2 | 3 | SCRUM-250 | #687 | no | Done |
+| 6u | 9.2.15 Forecast for the running year never below the count so far | 9.2 | 1 | SCRUM-251 | #691 | no | Done |
+| 6v | 9.2.16 New award page: document beside the form, ready-to-submit panel without a document | 9.2 | 5 | SCRUM-252 | #693 | no | Done |
+| 6w | 9.2.17 Spacing between widgets and between buttons in panels | 9.2 | 1 | SCRUM-253 | #694 | no | Done |
+| 6x | 9.2.18 Searchable unit and category filters | 9.2 | 5 | SCRUM-254 | #695 | no | Done |
+| 6y | 9.2.19 Suggest a category when none fits | 9.2 | 5 | SCRUM-255 | #696 | no | Done |
+| 6z | 9.2.20 Open an award by clicking its whole row | 9.2 | 2 | SCRUM-256 | #697 | no | Done |
+| 6za | 9.2.27 Unit analytics: save each widget once and keep the unit list while loading | 9.2 | 1 | SCRUM-263 | #713 | no | In review |
+| 6za | 9.2.26 Roll the demo back to the previous release | 9.2 | 3 | SCRUM-262 | #703 | no | In review |
+| 6za | 9.2.25 Compare any two periods or years in analytics | 9.2 | 8 | SCRUM-261 | #702 | no | In review |
+| 6za | 9.2.24 Customisable widgets on Unit analytics | 9.2 | 3 | SCRUM-260 | #701 | no | Done |
+| 6za | 9.2.23 Timeline widget keeps its height and scrolls | 9.2 | 1 | SCRUM-259 | #700 | no | Done |
+| 6za | 9.2.22 One page header across pages | 9.2 | 3 | SCRUM-258 | #699 | no | Done |
+| 6za | 9.2.21 Fewer buttons on Reviews and the reviewed award | 9.2 | 3 | SCRUM-257 | #698 | no | Done |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.

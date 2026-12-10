@@ -238,6 +238,19 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.12 | Award form in steps on phones | 5 | ✅ Done | SCRUM-136 | [#381](https://github.com/StKostyk/award-monitoring-system/issues/381) |
 | 9.2.13 | Review queue: refresh the rework count, notice for a gone award, sweeper in Kyiv time | 2 | ✅ Done | SCRUM-203 | [#563](https://github.com/StKostyk/award-monitoring-system/issues/563) |
 | 9.2.14 | Demo seed: university-wide sample data for the demo server | 3 | ✅ Done | SCRUM-250 | [#687](https://github.com/StKostyk/award-monitoring-system/issues/687) |
+| 9.2.15 | Forecast for the running year never below the count so far | 1 | ✅ Done | SCRUM-251 | [#691](https://github.com/StKostyk/award-monitoring-system/issues/691) |
+| 9.2.16 | New award page: document beside the form, ready-to-submit panel without a document | 5 | ✅ Done | SCRUM-252 | [#693](https://github.com/StKostyk/award-monitoring-system/issues/693) |
+| 9.2.17 | Spacing between widgets and between buttons in panels | 1 | ✅ Done | SCRUM-253 | [#694](https://github.com/StKostyk/award-monitoring-system/issues/694) |
+| 9.2.18 | Searchable unit and category filters | 5 | ✅ Done | SCRUM-254 | [#695](https://github.com/StKostyk/award-monitoring-system/issues/695) |
+| 9.2.19 | Suggest a category when none fits | 5 | ✅ Done | SCRUM-255 | [#696](https://github.com/StKostyk/award-monitoring-system/issues/696) |
+| 9.2.20 | Open an award by clicking its whole row | 2 | ✅ Done | SCRUM-256 | [#697](https://github.com/StKostyk/award-monitoring-system/issues/697) |
+| 9.2.21 | Fewer buttons on Reviews and the reviewed award | 3 | ✅ Done | SCRUM-257 | [#698](https://github.com/StKostyk/award-monitoring-system/issues/698) |
+| 9.2.22 | One page header across pages | 3 | ✅ Done | SCRUM-258 | [#699](https://github.com/StKostyk/award-monitoring-system/issues/699) |
+| 9.2.23 | Timeline widget keeps its height and scrolls | 1 | ✅ Done | SCRUM-259 | [#700](https://github.com/StKostyk/award-monitoring-system/issues/700) |
+| 9.2.24 | Customisable widgets on Unit analytics | 3 | ✅ Done | SCRUM-260 | [#701](https://github.com/StKostyk/award-monitoring-system/issues/701) |
+| 9.2.25 | Compare any two periods or years in analytics | 8 | 👀 In review (13) | SCRUM-261 | [#702](https://github.com/StKostyk/award-monitoring-system/issues/702) |
+| 9.2.26 | Roll the demo back to the previous release | 3 | 👀 In review (13) | SCRUM-262 | [#703](https://github.com/StKostyk/award-monitoring-system/issues/703) |
+| 9.2.27 | Unit analytics: save each widget once and keep the unit list while loading | 1 | 👀 In review (13) | SCRUM-263 | [#713](https://github.com/StKostyk/award-monitoring-system/issues/713) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |

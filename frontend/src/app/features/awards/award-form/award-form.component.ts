@@ -13,11 +13,13 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatAnchor, MatButton } from '@angular/material/button';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import {
   MatDatepicker,
   MatDatepickerInput,
@@ -28,7 +30,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -63,12 +64,16 @@ import { ConnectivityService } from '../../../core/connectivity/connectivity.ser
 import { LanguageService } from '../../../core/i18n/language.service';
 import { FormCopiesService } from '../../../core/storage/form-copies.service';
 import { kyivToday, yearsBefore } from '../../../shared/date-format';
+import { IconComponent } from '../../../shared/icons/icon.component';
+import { KyivDatePipe } from '../../../shared/kyiv-date.pipe';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import { StatusPageComponent } from '../../../shared/status-page/status-page.component';
 import { coarsePointer, narrowScreen } from '../../../shared/touch';
 import { TranslatedDatepickerIntl } from '../../../shared/translated-datepicker-intl';
 import { PeopleService, Person } from '../../admin/people.service';
 import { AwardDocumentsComponent } from '../award-documents/award-documents.component';
+import { DocumentThumbnailComponent } from '../award-documents/document-thumbnail.component';
 import {
   AwardDocument,
   DocumentsService,
@@ -97,10 +102,12 @@ import {
   AwardForm,
   AwardsService,
   CategoryNode,
+  CategoryProposal,
   CategoryRef,
   CategorySuggestion,
   DuplicateMatch,
   MAX_AGE_YEARS,
+  RecognitionLevel,
   SUGGESTION_MIN_LENGTH,
   UnitRef,
   awardTitle,
@@ -109,6 +116,11 @@ import {
   flattenCategories,
   isRecent,
 } from '../awards.service';
+import {
+  CategoryProposalData,
+  CategoryProposalDialogComponent,
+} from '../category-proposal-dialog/category-proposal-dialog.component';
+import { CategoryTypeaheadComponent } from '../category-typeahead/category-typeahead.component';
 import { confirmAction } from '../confirm-dialog/confirm-dialog.component';
 import {
   EXTRACTED_FIELD_NAMES,
@@ -158,10 +170,28 @@ const STEP_FIELDS: readonly (readonly string[])[] = [
 
 type FieldName = keyof AwardForm | 'colleague';
 type RecipientChoice = 'PERSON' | 'UNIT' | 'COLLEAGUE';
+/** A text entered in Ukrainian and English, one tab each. */
+type TextKind = 'title' | 'description';
+type FormLanguage = 'uk' | 'en';
+/** A line of the «ready to submit» checklist and the field it leads to. */
+interface ChecklistItem {
+  key: 'recipient' | 'title' | 'category' | 'awardingOrganization' | 'awardDate';
+  field: FieldName;
+  done: boolean;
+}
+
+const TEXT_FIELDS: Record<
+  TextKind,
+  Record<FormLanguage, 'title' | 'titleUk' | 'description' | 'descriptionUk'>
+> = {
+  title: { uk: 'titleUk', en: 'title' },
+  description: { uk: 'descriptionUk', en: 'description' },
+};
 
 @Component({
   selector: 'app-award-form',
   imports: [
+    PageHeaderComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
     MatFormField,
@@ -178,13 +208,17 @@ type RecipientChoice = 'PERSON' | 'UNIT' | 'COLLEAGUE';
     MatAnchor,
     MatButton,
     MatProgressBar,
-    MatRadioGroup,
-    MatRadioButton,
+    MatButtonToggleGroup,
+    MatButtonToggle,
     MatAutocompleteModule,
     RouterLink,
     TranslocoPipe,
     AwardDocumentsComponent,
     AwardUploadStepComponent,
+    CategoryTypeaheadComponent,
+    DocumentThumbnailComponent,
+    IconComponent,
+    KyivDatePipe,
     StatusPageComponent,
   ],
   providers: [{ provide: MatDatepickerIntl, useClass: TranslatedDatepickerIntl }],
@@ -206,6 +240,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   private readonly people = inject(PeopleService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly category = viewChild(CategoryTypeaheadComponent);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly documents = inject(DocumentsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -252,6 +287,8 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   readonly attached = signal<number | null>(null);
   readonly suggestions = signal<CategorySuggestion[]>([]);
   readonly categoryChosen = signal(false);
+  /** A category proposed in this form and not saved yet; sent right after the next save of the draft. */
+  readonly proposal = signal<CategoryProposal | null>(null);
   readonly documentCount = signal(0);
   readonly units = signal<UnitRef[]>([]);
   readonly unitChosen = signal(false);
@@ -357,6 +394,94 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     { validators: titleInOneLanguage },
   );
 
+  readonly languages: readonly FormLanguage[] = ['uk', 'en'];
+  private readonly tabs = signal<Record<TextKind, FormLanguage>>({
+    title: 'uk',
+    description: 'uk',
+  });
+  private readonly values = toSignal(
+    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
+    { initialValue: this.form.getRawValue() },
+  );
+  /** The first document of the draft, shown beside the form. */
+  readonly preview = signal<AwardDocument | null>(null);
+  /**
+   * The category proposal shown under the category field: the one entered here, or the one saved with the draft
+   * while the draft keeps the root category it was given.
+   */
+  readonly shownProposal = computed<CategoryProposal | null>(() => {
+    const entered = this.proposal();
+    if (entered) {
+      return entered;
+    }
+    const award = this.current();
+    const saved = award?.proposedCategory;
+    return saved && award.category && this.values().categoryId === award.category.id
+      ? { ...saved, level: award.category.level }
+      : null;
+  });
+  readonly categoryOptions = computed<CategoryRef[]>(() => {
+    const all = this.categories().map((item) => item.category);
+    const retired = this.retiredCategory();
+    return retired ? [retired, ...all] : all;
+  });
+  /** The fields filled from the document, listed under its preview. */
+  readonly readFields = computed(() =>
+    EXTRACTED_FIELD_NAMES.flatMap((name) => {
+      const mark = this.marks()[name];
+      return mark ? [{ name, mark }] : [];
+    }),
+  );
+  /** Without a document the last part of the form has the «ready to submit» panel beside it. */
+  readonly panelShown = computed(() => this.preview() === null && this.shown(this.stepCount));
+  readonly checklist = computed<ChecklistItem[]>(() => {
+    const values = this.values();
+    const items: ChecklistItem[] = [];
+    if (values.recipient === 'UNIT') {
+      items.push({
+        key: 'recipient',
+        field: 'recipientOrganizationId',
+        done: values.recipientOrganizationId != null,
+      });
+    } else if (values.recipient === 'COLLEAGUE') {
+      items.push({ key: 'recipient', field: 'colleague', done: values.recipientUserId != null });
+    }
+    items.push(
+      { key: 'title', field: 'titleUk', done: !empty(values.titleUk) || !empty(values.title) },
+      { key: 'category', field: 'categoryId', done: values.categoryId != null },
+      {
+        key: 'awardingOrganization',
+        field: 'awardingOrganization',
+        done: !empty(values.awardingOrganization),
+      },
+      {
+        key: 'awardDate',
+        field: 'awardDate',
+        done: !empty(values.awardDate) && this.form.controls.awardDate.valid,
+      },
+    );
+    return items;
+  });
+  readonly readiness = computed(() => {
+    const items = this.checklist();
+    const done = items.filter((item) => item.done).length;
+    return { done, total: items.length, percent: Math.round((done / items.length) * PERCENT) };
+  });
+  /** The award card as the list will show it, from what is entered so far. */
+  readonly cardPreview = computed(() => {
+    const values = this.values();
+    const uk = text(values.titleUk) ?? '';
+    const en = text(values.title) ?? '';
+    const category = this.categoryOptions().find((item) => item.id === values.categoryId) ?? null;
+    return {
+      title: this.language.current() === 'en' ? en || uk : uk || en,
+      level: category?.level ?? null,
+      category: category ? this.optionName(category) : null,
+      organization: text(values.awardingOrganization) ?? '',
+      date: text(values.awardDate),
+    };
+  });
+
   /** Today on the Kyiv calendar, read at every check so that a form left open past midnight stays right. */
   get today(): string {
     return kyivToday();
@@ -379,9 +504,13 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     this.form.controls.awardDate.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((date) => this.recentDate.set(isRecent(date, this.today)));
-    this.form.controls.categoryId.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.categoryChosen.set(id !== null));
+    this.form.controls.categoryId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
+      this.categoryChosen.set(id !== null);
+      const entered = this.proposal();
+      if (entered && id !== this.rootOf(entered.level)) {
+        this.proposal.set(null);
+      }
+    });
     for (const name of EXTRACTED_FIELD_NAMES) {
       this.form.controls[name].valueChanges
         .pipe(takeUntilDestroyed())
@@ -517,6 +646,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
       }
       this.form.markAsDirty();
       this.form.markAllAsTouched();
+      this.pickTabs();
     }
     this.restoreOffer.set(null);
     this.step.set(1);
@@ -662,6 +792,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
    * @param documents the documents of the draft
    */
   documentsListed(documents: AwardDocument[]): void {
+    this.preview.set(documents[0] ?? null);
     this.fileTitles = documents.map((document) => titleFromFile(document.fileName));
     const award = this.current();
     if (award?.status !== 'DRAFT') {
@@ -805,6 +936,51 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
       });
   }
 
+  /**
+   * Asks for a category that is not in the catalogue; the draft takes the root category of the chosen level
+   * until an administrator settles the proposal, which is sent with the next save.
+   *
+   * @param typed the text typed in the category field
+   */
+  proposeCategory(typed: string): void {
+    const shown = this.shownProposal();
+    const data: CategoryProposalData = {
+      name: typed || shown?.name || '',
+      level: shown?.level ?? this.suggestions()[0]?.level ?? null,
+      note: shown?.note ?? null,
+    };
+    this.dialog
+      .open(CategoryProposalDialogComponent, { data, width: '520px' })
+      .afterClosed()
+      .pipe(filter((result): result is CategoryProposal => !!result))
+      .subscribe((result) => {
+        const root = this.rootOf(result.level);
+        if (root === null) {
+          return;
+        }
+        this.proposal.set(result);
+        const control = this.form.controls.categoryId;
+        control.setValue(root);
+        control.markAsDirty();
+        control.markAsTouched();
+      });
+  }
+
+  /** Drops the proposed category; the category is chosen again. */
+  dropProposal(): void {
+    this.proposal.set(null);
+    const control = this.form.controls.categoryId;
+    control.setValue(null);
+    control.markAsDirty();
+  }
+
+  private rootOf(level: RecognitionLevel): number | null {
+    return (
+      this.categories().find((item) => item.depth === 0 && item.category.level === level)?.category
+        .id ?? null
+    );
+  }
+
   remove(): void {
     const id = this.id;
     if (id === null || !this.removable() || this.saving()) {
@@ -824,6 +1000,51 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
 
   errorKey(field: FieldName): string | null {
     return fieldErrorKey(this.form.controls[field].errors);
+  }
+
+  /**
+   * The language tab shown for a text.
+   *
+   * @param kind the title or the description
+   * @returns its shown language
+   */
+  tab(kind: TextKind): FormLanguage {
+    return this.tabs()[kind];
+  }
+
+  /**
+   * Shows a language tab of a text.
+   *
+   * @param kind the title or the description
+   * @param language the language to show
+   */
+  setTab(kind: TextKind, language: FormLanguage): void {
+    this.tabs.update((tabs) => ({ ...tabs, [kind]: language }));
+  }
+
+  /**
+   * Whether a text is entered in a language, which marks its tab.
+   *
+   * @param kind the title or the description
+   * @param language the language
+   * @returns whether that field holds text
+   */
+  filledIn(kind: TextKind, language: FormLanguage): boolean {
+    return !empty(this.values()[TEXT_FIELDS[kind][language]]);
+  }
+
+  /**
+   * Shows and focuses a field: its step on a phone and its language tab.
+   *
+   * @param field the field to go to
+   */
+  goTo(field: FieldName): void {
+    this.reveal(field);
+    const index = STEP_FIELDS.findIndex((names) => names.includes(field));
+    if (this.steps && index >= 0) {
+      this.step.set(index + 1);
+    }
+    this.focusLater(() => this.fieldElement(field));
   }
 
   choose(suggestion: CategorySuggestion): void {
@@ -959,6 +1180,7 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
         }
         this.loadFailed.set(null);
         this.show(award);
+        this.pickTabs();
         this.returned.set(
           award.request?.status === 'RETURNED'
             ? { comment: award.request.returnComment ?? null }
@@ -982,6 +1204,24 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   }
 
   private store(): Observable<Award> {
+    return this.storeForm().pipe(switchMap((award) => this.storeProposal(award)));
+  }
+
+  /** Sends the category proposal entered since the last save, once the draft it belongs to is saved. */
+  private storeProposal(award: Award): Observable<Award> {
+    const entered = this.proposal();
+    if (!entered || award.category?.id !== this.rootOf(entered.level)) {
+      return of(award);
+    }
+    return this.service.proposeCategory(award.id, entered, award.version).pipe(
+      tap((proposed) => {
+        this.proposal.set(null);
+        this.show(proposed);
+      }),
+    );
+  }
+
+  private storeForm(): Observable<Award> {
     const value = this.value();
     if (this.id !== null) {
       return this.service
@@ -1075,8 +1315,9 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
     this.showFirstError();
   }
 
-  /** On a phone, moves to the first step that holds a field in error and focuses that field. */
+  /** Shows the language tab of a text field in error; on a phone, moves to its step and focuses the field. */
   private showFirstError(): void {
+    this.revealErrors();
     const index = STEP_FIELDS.findIndex((_, step) => this.stepInvalid(step));
     if (!this.steps || index < 0) {
       return;
@@ -1114,20 +1355,67 @@ export class AwardFormComponent implements OnInit, LeavesUnsavedChanges {
   }
 
   private invalidField(index: number): HTMLElement | null {
-    const root = this.host.nativeElement;
     for (const name of STEP_FIELDS[index]) {
-      const element = root.querySelector<HTMLElement>(`[formcontrolname="${name}"]`);
-      if (element && this.form.get(name)?.invalid) {
-        return element.matches('mat-radio-group')
-          ? element.querySelector<HTMLElement>('input:checked, input')
-          : element;
+      const element = this.form.get(name)?.invalid ? this.fieldElement(name) : null;
+      if (element) {
+        return element;
       }
     }
-    return index === 0 ? root.querySelector('[data-testid="award-title-uk"]') : null;
+    return index === 0
+      ? this.host.nativeElement.querySelector('[data-testid="award-title-uk"]')
+      : null;
+  }
+
+  private fieldElement(name: string): HTMLElement | null {
+    const root = this.host.nativeElement;
+    if (name === 'categoryId') {
+      return root.querySelector('[data-testid="award-category"]');
+    }
+    const element = root.querySelector<HTMLElement>(`[formcontrolname="${name}"]`);
+    return element?.matches('mat-button-toggle-group')
+      ? element.querySelector<HTMLElement>('.mat-button-toggle-checked button, button')
+      : element;
+  }
+
+  private reveal(field: string): void {
+    for (const kind of ['title', 'description'] as const) {
+      for (const language of this.languages) {
+        if (TEXT_FIELDS[kind][language] === field) {
+          this.setTab(kind, language);
+        }
+      }
+    }
+  }
+
+  /** Shows the tab of a title or description in error, Ukrainian first; a missing title opens Ukrainian. */
+  private revealErrors(): void {
+    for (const kind of ['title', 'description'] as const) {
+      const { uk, en } = TEXT_FIELDS[kind];
+      const missing = kind === 'title' && this.form.hasError('titleRequired');
+      if (missing || this.form.controls[uk].invalid) {
+        this.setTab(kind, 'uk');
+      } else if (this.form.controls[en].invalid) {
+        this.setTab(kind, 'en');
+      }
+    }
+  }
+
+  /** Opens the English tab of a text entered only in English. */
+  private pickTabs(): void {
+    const raw = this.form.getRawValue();
+    const only = (kind: TextKind): FormLanguage =>
+      empty(raw[TEXT_FIELDS[kind].uk]) && !empty(raw[TEXT_FIELDS[kind].en]) ? 'en' : 'uk';
+    this.tabs.set({ title: only('title'), description: only('description') });
   }
 
   private focusLater(target: () => HTMLElement | null): void {
-    afterNextRender(() => target()?.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        target()?.focus();
+        this.category()?.closeList();
+      },
+      { injector: this.injector },
+    );
   }
 
   private goPending(evenIfPristine: boolean): void {

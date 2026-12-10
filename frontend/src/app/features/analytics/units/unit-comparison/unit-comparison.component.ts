@@ -17,6 +17,7 @@ import { PaneComponent } from '../../../../shared/layout/pane.component';
 import { RowLinkDirective } from '../../../../shared/layout/row-link.directive';
 import { organizationName } from '../../../../shared/organization-name';
 import { TableScrollComponent } from '../../../../shared/widgets/table-scroll.component';
+import { periodQuery } from '../../analytics-period';
 import { AnalyticsPeriod } from '../../analytics.service';
 import { DeltaComponent } from '../delta/delta.component';
 import { UnitComparisonRow, UnitTotals } from '../unit-analytics.service';
@@ -75,6 +76,7 @@ export class UnitComparisonComponent {
 
   readonly rows = input.required<UnitComparisonRow[]>();
   readonly period = input.required<AnalyticsPeriod>();
+  protected readonly query = computed(() => periodQuery(this.period()));
   /** The totals of the unit compared, the last row of the table view; none without. */
   readonly totals = input<UnitTotals | null>(null);
   readonly labels = input<ComparisonLabels>(DEPARTMENT_LABELS);

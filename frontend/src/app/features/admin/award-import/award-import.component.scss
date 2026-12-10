@@ -2,20 +2,6 @@
   display: block;
 }
 
-.import__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin: 0 0 8px;
-}
-
-.import__title {
-  font: var(--mat-sys-headline-small);
-  margin: 0;
-}
-
 .import__intro,
 .import__hint {
   margin: 0 0 16px;

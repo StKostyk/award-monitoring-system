@@ -1,4 +1,18 @@
-<h1 class="award-correction__title">{{ 'awards.correction.title' | transloco }}</h1>
+<app-page-header
+  [heading]="'awards.correction.title' | transloco"
+  [crumbs]="
+    id() > 0
+      ? [
+          { label: 'reviews.title' | transloco, link: '/reviews' },
+          { label: 'awards.correction.award' | transloco, link: ['/awards', id()] },
+          { label: 'awards.correction.title' | transloco },
+        ]
+      : [
+          { label: 'reviews.title' | transloco, link: '/reviews' },
+          { label: 'awards.correction.title' | transloco },
+        ]
+  "
+/>
 
 @if (loading() || saving()) {
   <mat-progress-bar
@@ -76,26 +90,13 @@
       </p>
     }
 
-    <mat-form-field class="award-correction__field">
-      <mat-label>{{ 'awards.fields.category' | transloco }}</mat-label>
-      <mat-select formControlName="categoryId" data-testid="award-category">
-        @if (retiredCategory(); as retired) {
-          <mat-option [value]="retired.id">{{ optionName(retired) }}</mat-option>
-        }
-        @for (item of categories(); track item.category.id) {
-          <mat-option
-            [value]="item.category.id"
-            [class.award-correction__child]="item.depth > 0"
-            [attr.data-testid]="'category-option-' + item.category.id"
-          >
-            {{ optionName(item.category) }}
-          </mat-option>
-        }
-      </mat-select>
-      @if (errorKey('categoryId'); as key) {
-        <mat-error>{{ key | transloco }}</mat-error>
-      }
-    </mat-form-field>
+    <app-category-typeahead
+      class="award-correction__field"
+      [control]="form.controls.categoryId"
+      [categories]="categoryChoices()"
+      label="awards.fields.category"
+      [error]="errorKey('categoryId')"
+    />
 
     <mat-form-field class="award-correction__field">
       <mat-label>{{ 'awards.fields.awardingOrganization' | transloco }}</mat-label>

@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.category-typeahead {
+  width: 100%;
+}
+
+.category-typeahead__option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.category-typeahead__name {
+  overflow-wrap: anywhere;
+}
+
+.category-typeahead__level {
+  flex: none;
+}
+
+.category-typeahead__propose {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+}

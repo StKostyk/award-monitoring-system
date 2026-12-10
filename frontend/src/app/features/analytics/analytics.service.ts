@@ -24,6 +24,10 @@ export const LEVEL_BANDS: LevelBand[] = [
 export interface AnalyticsPeriod {
   from: number | null;
   to: number | null;
+  /** First compared year; with `compareTo`, replaces the previous period of the same length. */
+  compareFrom?: number | null;
+  /** Last compared year, sent together with `compareFrom`. */
+  compareTo?: number | null;
 }
 
 export interface YearCount {
@@ -117,6 +121,9 @@ export function periodParams(period: AnalyticsPeriod): HttpParams {
   }
   if (period.to !== null) {
     params = params.set('to', period.to);
+  }
+  if (period.compareFrom != null && period.compareTo != null) {
+    params = params.set('compareFrom', period.compareFrom).set('compareTo', period.compareTo);
   }
   return params;
 }

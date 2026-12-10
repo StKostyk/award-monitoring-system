@@ -14,6 +14,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -83,6 +84,9 @@ interface Detail {
     EmptyStateComponent,
     MatButton,
     MatCheckbox,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     RouterLink,
     StatusPageComponent,
     TranslocoPipe,

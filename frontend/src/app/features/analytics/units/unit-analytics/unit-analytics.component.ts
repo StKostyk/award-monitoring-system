@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,14 +9,21 @@ import { Store } from '@ngrx/store';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import { LanguageService } from '../../../../core/i18n/language.service';
+import { UNIT_ANALYTICS_SIDE } from '../../../../core/preferences/dashboard-preferences';
+import { DashboardLayoutComponent } from '../../../../shared/dashboard/dashboard-layout.component';
+import { DashboardWidgetDirective } from '../../../../shared/dashboard/dashboard-widget.directive';
 import { PageHeaderComponent } from '../../../../shared/layout/page-header.component';
 import { PaneComponent } from '../../../../shared/layout/pane.component';
 import { SplitComponent } from '../../../../shared/layout/split.component';
 import { organizationName } from '../../../../shared/organization-name';
 import { StatusPageComponent } from '../../../../shared/status-page/status-page.component';
 import { RECOGNITION_LEVELS, categoryName } from '../../../awards/awards.service';
-import { readPeriod } from '../../analytics-period';
+import { periodQuery, readPeriod } from '../../analytics-period';
 import { AnalyticsPeriod } from '../../analytics.service';
+import {
+  CompareChoice,
+  CompareSelectComponent,
+} from '../../compare-select/compare-select.component';
 import { PeriodChipsComponent } from '../../period-chips/period-chips.component';
 import { PeriodSelectComponent } from '../../period-select/period-select.component';
 import { AnalyticsRailComponent } from '../../rail/analytics-rail.component';
@@ -41,21 +49,25 @@ import { UnitTrendChartComponent } from '../unit-trend-chart/unit-trend-chart.co
   imports: [
     AnalyticsRailComponent,
     ComparisonBarsComponent,
+    DashboardLayoutComponent,
+    DashboardWidgetDirective,
     DeltaTilesComponent,
     ExportMenuComponent,
     HighlightsComponent,
     MatButton,
     MatProgressBar,
+    NgTemplateOutlet,
     PageHeaderComponent,
     PaneComponent,
     PeriodChipsComponent,
     PeriodSelectComponent,
+    CompareSelectComponent,
     RouterLink,
     SourceChartComponent,
+    SplitComponent,
     StatusPageComponent,
     TopPerformersComponent,
     TranslocoPipe,
-    SplitComponent,
     UnitComparisonComponent,
     UnitTrendChartComponent,
   ],
@@ -70,6 +82,9 @@ export class UnitAnalyticsComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
   private readonly service = inject(UnitAnalyticsService);
+
+  /** The widgets of the side column, above the unit list. */
+  protected readonly side = UNIT_ANALYTICS_SIDE;
 
   readonly units = this.store.selectSignal(unitAnalyticsFeature.selectUnits);
   readonly unitId = this.store.selectSignal(unitAnalyticsFeature.selectUnitId);
@@ -147,9 +162,17 @@ export class UnitAnalyticsComponent {
   protected readonly exportDisabled = computed(
     () => this.invalid() || this.loading() || this.problem() !== null || !this.analytics(),
   );
-  protected readonly shownPeriod = computed<AnalyticsPeriod>(
-    () => this.analytics()?.period ?? this.period(),
-  );
+  protected readonly shownPeriod = computed<AnalyticsPeriod>(() => ({
+    ...(this.analytics()?.period ?? this.period()),
+    compareFrom: this.period().compareFrom ?? null,
+    compareTo: this.period().compareTo ?? null,
+  }));
+  protected readonly compareChosen = computed(() => this.period().compareFrom != null);
+  /** The compared years of the address, so the picker does not work from figures still loading. */
+  protected readonly comparedYears = computed(() => {
+    const { compareFrom, compareTo } = this.period();
+    return compareFrom != null && compareTo != null ? { from: compareFrom, to: compareTo } : null;
+  });
   protected readonly hasYears = computed(
     () => this.analytics()?.byYear.some((entry) => entry.total > 0) ?? false,
   );
@@ -202,7 +225,14 @@ export class UnitAnalyticsComponent {
     const period = { ...this.period(), ...change };
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { from: period.from, to: period.to },
+      queryParams: periodQuery({ from: period.from, to: period.to }),
+    });
+  }
+
+  protected compare(choice: CompareChoice): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: periodQuery({ ...this.period(), ...choice }),
     });
   }
 

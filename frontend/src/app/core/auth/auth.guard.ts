@@ -14,6 +14,7 @@ import {
   canReadUnitAnalytics,
   canReadUniversityAnalytics,
   canReview,
+  canSettleCategories,
   roleHome,
 } from './permissions';
 
@@ -34,6 +35,13 @@ export const userDirectoryGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   return canReadDirectory(auth.permissions()) || router.createUrlTree(['/forbidden']);
+};
+
+/** Proposed categories are settled by a holder of `system:configure`; anybody else is refused. */
+export const categoryProposalsGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return canSettleCategories(auth.permissions()) || router.createUrlTree(['/forbidden']);
 };
 
 /** The spreadsheet import is open to a faculty secretary or dean, own or delegated; anybody else is refused. */

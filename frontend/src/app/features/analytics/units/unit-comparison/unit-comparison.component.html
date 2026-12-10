@@ -1,10 +1,8 @@
 <ng-template #unitName let-entry>
   @if (entry.link) {
-    <a
-      [routerLink]="['/analytics/units', entry.row.unit.id]"
-      [queryParams]="{ from: period().from, to: period().to }"
-      >{{ entry.name }}</a
-    >
+    <a [routerLink]="['/analytics/units', entry.row.unit.id]" [queryParams]="query()">{{
+      entry.name
+    }}</a>
   } @else {
     {{ entry.name }}
   }

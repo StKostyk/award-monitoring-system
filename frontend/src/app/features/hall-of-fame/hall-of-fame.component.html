@@ -1,11 +1,5 @@
-<div class="hall__header">
-  <div class="hall__heading">
-    <h1 class="hall__title">{{ 'hallOfFame.title' | transloco }}</h1>
-    @if (unitName()) {
-      <p class="hall__unit" data-testid="hall-unit">{{ unitName() }}</p>
-    }
-  </div>
-  <div class="hall__actions">
+<app-page-header [heading]="'hallOfFame.title' | transloco" [subtitle]="unitName()">
+  <div pageActions class="hall__actions">
     @if (university) {
       <a mat-stroked-button routerLink="/analytics/university" data-testid="hall-analytics">
         <app-icon matButtonIcon name="landmark" />
@@ -23,7 +17,7 @@
       </a>
     }
   </div>
-</div>
+</app-page-header>
 
 @if (faculties().length > 1) {
   <app-unit-picker

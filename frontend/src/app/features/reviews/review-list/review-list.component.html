@@ -57,21 +57,16 @@
             }
           </mat-select>
         </mat-form-field>
-        <mat-form-field class="reviews__filter" subscriptSizing="dynamic">
-          <mat-label>{{ 'reviews.filters.unit' | transloco }}</mat-label>
-          <mat-select
-            [ngModel]="filters().organizationId"
-            (ngModelChange)="filter({ organizationId: $event })"
-            data-testid="review-filter-unit"
-          >
-            <mat-option [value]="null">{{ 'reviews.filters.all' | transloco }}</mat-option>
-            @for (unit of units(); track unit.id) {
-              <mat-option [value]="unit.id" [class.reviews__child]="unit.type === 'DEPARTMENT'">
-                {{ unitName(unit) }}
-              </mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-unit-picker
+          class="reviews__filter"
+          [ngModel]="filters().organizationId"
+          (ngModelChange)="filter({ organizationId: $event })"
+          [units]="units()"
+          label="reviews.filters.unit"
+          noneLabel="reviews.filters.all"
+          subscriptSizing="dynamic"
+          testId="review-filter-unit"
+        />
         <mat-form-field class="reviews__filter" subscriptSizing="dynamic">
           <mat-label>{{ 'reviews.filters.check' | transloco }}</mat-label>
           <mat-select
@@ -180,37 +175,48 @@
           <button
             mat-stroked-button
             type="button"
+            [matMenuTriggerFor]="batchMore"
             [disabled]="busy()"
-            (click)="decide('RETURN')"
-            data-testid="batch-return"
+            data-testid="batch-more"
           >
-            {{ 'reviews.batch.return' | transloco }}
+            {{ 'reviews.panel.more' | transloco }}
           </button>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="busy()"
-            (click)="decide('REJECT')"
-            data-testid="batch-reject"
-          >
-            {{ 'reviews.batch.reject' | transloco }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="busy()"
-            (click)="decide('ESCALATE')"
-            data-testid="batch-escalate"
-          >
-            @if (escalateTarget(); as target) {
-              {{
-                'reviews.batch.escalateTo'
-                  | transloco: { level: ('reviews.decide.to.' + target | transloco) }
-              }}
-            } @else {
-              {{ 'reviews.batch.escalate' | transloco }}
-            }
-          </button>
+          <mat-menu #batchMore="matMenu">
+            <button
+              mat-menu-item
+              [disabled]="busy()"
+              type="button"
+              (click)="decide('RETURN')"
+              data-testid="batch-return"
+            >
+              {{ 'reviews.batch.return' | transloco }}
+            </button>
+            <button
+              mat-menu-item
+              [disabled]="busy()"
+              type="button"
+              (click)="decide('REJECT')"
+              data-testid="batch-reject"
+            >
+              {{ 'reviews.batch.reject' | transloco }}
+            </button>
+            <button
+              mat-menu-item
+              [disabled]="busy()"
+              type="button"
+              (click)="decide('ESCALATE')"
+              data-testid="batch-escalate"
+            >
+              @if (escalateTarget(); as target) {
+                {{
+                  'reviews.batch.escalateTo'
+                    | transloco: { level: ('reviews.decide.to.' + target | transloco) }
+                }}
+              } @else {
+                {{ 'reviews.batch.escalate' | transloco }}
+              }
+            </button>
+          </mat-menu>
           <button
             mat-button
             type="button"

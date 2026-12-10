@@ -16,6 +16,7 @@ import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginator, MatPaginatorIntl, PageEvent } from '@angular/material/paginator';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -43,6 +44,7 @@ import { querySelection } from '../../../shared/layout/query-selection';
 import { SplitComponent } from '../../../shared/layout/split.component';
 import { organizationName } from '../../../shared/organization-name';
 import { TranslatedPaginatorIntl } from '../../../shared/translated-paginator-intl';
+import { UnitPickerComponent } from '../../../shared/unit-picker/unit-picker.component';
 import { initials } from '../../../shared/widgets/top-widget.component';
 import { ApprovalLevel, awardTitle } from '../../awards/awards.service';
 import {
@@ -114,6 +116,9 @@ const TABS: { assigned: ReviewAssignment | null; label: string }[] = [
     MatCheckbox,
     MatFormField,
     MatLabel,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatSelect,
     MatOption,
     MatProgressBar,
@@ -125,6 +130,7 @@ const TABS: { assigned: ReviewAssignment | null; label: string }[] = [
     SplitComponent,
     TranslocoPipe,
     KyivDatePipe,
+    UnitPickerComponent,
     ReviewPeriodComponent,
     ReviewQueueComponent,
     ReworkListComponent,
@@ -411,10 +417,6 @@ export class ReviewListComponent implements OnInit {
   recipient(item: ReviewItem): string {
     const unit = item.recipient.organization;
     return unit ? organizationName(unit, this.language.current()) : item.owner.name;
-  }
-
-  unitName(unit: OrganizationSummary): string {
-    return organizationName(unit, this.language.current());
   }
 
   /**

@@ -12,6 +12,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  booleanAttribute,
   computed,
   contentChildren,
   inject,
@@ -71,6 +72,8 @@ export class DashboardLayoutComponent {
   readonly labels = input.required<string>();
   /** The widgets of the side column; without it the widgets share one grid. */
   readonly side = input<readonly string[] | null>(null);
+  /** Keeps the side column in view while the main column scrolls. */
+  readonly stickySide = input(false, { transform: booleanAttribute });
 
   protected readonly status = this.store.selectSignal(preferencesFeature.selectStatus);
   protected readonly saveProblem = this.store.selectSignal(preferencesFeature.selectSaveProblem);
@@ -171,7 +174,7 @@ export class DashboardLayoutComponent {
 
   private draftLayout(): DashboardLayout | null {
     const kept = (this.stored()?.hidden ?? []).filter((id) => !this.isAvailable(id));
-    const hidden = [...this.draftHidden(), ...kept];
+    const hidden = [...new Set([...this.draftHidden(), ...kept])];
     const order = this.withUnavailable(this.draftOrder());
     const unchanged = order.every((id, index) => id === this.available()[index]);
     return unchanged && hidden.length === 0 ? null : { order, hidden };
@@ -182,7 +185,11 @@ export class DashboardLayoutComponent {
     const order = [...draft];
     const stored = this.stored()?.order ?? [];
     stored.forEach((id, index) => {
-      if (!this.isAvailable(id) && DASHBOARD_WIDGETS[this.dashboard()].includes(id)) {
+      if (
+        !this.isAvailable(id) &&
+        !order.includes(id) &&
+        DASHBOARD_WIDGETS[this.dashboard()].includes(id)
+      ) {
         const before = stored
           .slice(0, index)
           .reverse()

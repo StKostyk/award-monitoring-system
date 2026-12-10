@@ -1,0 +1,59 @@
+<h2 mat-dialog-title>{{ 'categories.propose.title' | transloco }}</h2>
+<mat-dialog-content>
+  <p class="category-proposal__intro">{{ 'categories.propose.intro' | transloco }}</p>
+  <form
+    class="category-proposal"
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    id="category-proposal-form"
+    novalidate
+  >
+    <mat-form-field>
+      <mat-label>{{ 'categories.propose.name' | transloco }}</mat-label>
+      <input
+        matInput
+        formControlName="name"
+        [maxlength]="limits.name"
+        cdkFocusInitial
+        data-testid="proposal-name"
+      />
+      <mat-hint align="end">{{ form.controls.name.value.length }} / {{ limits.name }}</mat-hint>
+      @if (form.controls.name.invalid) {
+        <mat-error>{{ 'categories.propose.nameRequired' | transloco }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>{{ 'categories.propose.level' | transloco }}</mat-label>
+      <mat-select formControlName="level" data-testid="proposal-level">
+        @for (level of levels; track level) {
+          <mat-option [value]="level" [attr.data-testid]="'proposal-level-' + level">{{
+            'categories.levels.' + level | transloco
+          }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>{{ 'categories.propose.levelHint' | transloco }}</mat-hint>
+      @if (form.controls.level.invalid) {
+        <mat-error>{{ 'categories.propose.levelRequired' | transloco }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>{{ 'categories.propose.note' | transloco }}</mat-label>
+      <textarea
+        matInput
+        formControlName="note"
+        rows="3"
+        [maxlength]="limits.note"
+        data-testid="proposal-note"
+      ></textarea>
+      <mat-hint align="end">{{ form.controls.note.value.length }} / {{ limits.note }}</mat-hint>
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close data-testid="proposal-cancel">
+    {{ 'categories.propose.cancel' | transloco }}
+  </button>
+  <button mat-flat-button type="submit" form="category-proposal-form" data-testid="proposal-save">
+    {{ 'categories.propose.save' | transloco }}
+  </button>
+</mat-dialog-actions>

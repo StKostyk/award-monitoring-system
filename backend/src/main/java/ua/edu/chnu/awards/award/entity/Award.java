@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -66,6 +67,12 @@ public class Award {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private AwardCategory category;
+
+    @Column(name = "proposed_category", length = 100)
+    private String proposedCategory;
+
+    @Column(name = "proposed_category_note", length = 500)
+    private String proposedCategoryNote;
 
     @Column(name = "title", length = 500)
     private String title;
@@ -140,6 +147,21 @@ public class Award {
      */
     protected Award() {
         // fields are set by the persistence provider
+    }
+
+    /**
+     * Sets the category; a category other than the current one drops a proposed category waiting on the award.
+     *
+     * @param chosen the category, null for none
+     */
+    public void chooseCategory(AwardCategory chosen) {
+        boolean same = category == null ? chosen == null
+            : chosen != null && Objects.equals(category.getId(), chosen.getId());
+        if (!same) {
+            proposedCategory = null;
+            proposedCategoryNote = null;
+        }
+        category = chosen;
     }
 
     /**

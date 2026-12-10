@@ -5,11 +5,13 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormControl, FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { DateAdapter } from '@angular/material/core';
 import {
@@ -42,6 +44,7 @@ import { EmptyStateComponent } from '../../../shared/empty-state/empty-state.com
 import { StaggerDirective } from '../../../shared/effects/stagger.directive';
 import { IconComponent } from '../../../shared/icons/icon.component';
 import { KyivDatePipe } from '../../../shared/kyiv-date.pipe';
+import { PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import { SearchFieldComponent } from '../../../shared/search-field/search-field.component';
 import { SkeletonRowsComponent } from '../../../shared/skeleton/skeleton-rows.component';
@@ -63,6 +66,7 @@ import {
   categoryName,
   flattenCategories,
 } from '../awards.service';
+import { CategoryTypeaheadComponent } from '../category-typeahead/category-typeahead.component';
 import { RequestTimingComponent } from '../request-timing/request-timing.component';
 import { AwardsActions } from '../store/awards.actions';
 import { awardsFeature } from '../store/awards.feature';
@@ -72,6 +76,8 @@ const PAGE_SIZES = [10, 20, 50, 100];
 @Component({
   selector: 'app-award-list',
   imports: [
+    PageHeaderComponent,
+    CategoryTypeaheadComponent,
     RequestTimingComponent,
     SearchFieldComponent,
     FormsModule,
@@ -115,6 +121,10 @@ export class AwardListComponent implements OnInit {
   protected readonly visibilities = VISIBILITIES;
   protected readonly canCreate = canCreateAwards(this.auth.permissions());
   protected readonly categories = signal<{ category: CategoryNode; depth: number }[]>([]);
+  protected readonly categoryChoices = computed(() =>
+    this.categories().map((item) => item.category),
+  );
+  protected readonly categoryFilter = new FormControl<number | null>(null);
 
   readonly awards = this.store.selectSignal(awardsFeature.selectAwards);
   readonly filters = this.store.selectSignal(awardsFeature.selectFilters);
@@ -142,6 +152,10 @@ export class AwardListComponent implements OnInit {
     return [status, category, dateFrom, dateTo, visibility].filter((value) => value !== null)
       .length;
   });
+
+  constructor() {
+    this.watchCategoryFilter();
+  }
 
   ngOnInit(): void {
     this.notice.set((history.state as { notice?: string } | null)?.notice ?? null);
@@ -213,8 +227,22 @@ export class AwardListComponent implements OnInit {
     return organizationName(unit, this.language.current());
   }
 
-  optionName(category: CategoryNode): string {
-    return categoryName(category, this.language.current());
+  private watchCategoryFilter(): void {
+    effect(() => {
+      const category = this.filters().category;
+      untracked(() => {
+        if (this.categoryFilter.value !== category) {
+          this.categoryFilter.setValue(category);
+        }
+      });
+    });
+    this.categoryFilter.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((category) => {
+        if (category !== this.filters().category) {
+          this.filter({ category });
+        }
+      });
   }
 }
 

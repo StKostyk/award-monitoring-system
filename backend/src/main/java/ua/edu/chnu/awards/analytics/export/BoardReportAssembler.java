@@ -1,5 +1,6 @@
 package ua.edu.chnu.awards.analytics.export;
 
+import static ua.edu.chnu.awards.analytics.export.BoardFormatHelper.compared;
 import static ua.edu.chnu.awards.analytics.export.BoardFormatHelper.years;
 
 import java.time.ZonedDateTime;
@@ -43,7 +44,7 @@ public class BoardReportAssembler {
         List<UnitReport.Field> header = new ArrayList<>(List.of(
             labels.field("university", university),
             labels.field("period", years(analytics.period())),
-            labels.field("previousPeriod", years(analytics.previousPeriod())),
+            labels.field("previousPeriod", compared(labels, analytics.period(), analytics.previousPeriod())),
             labels.field("producedAt", TIME.format(producedAt)),
             labels.field("producedBy", producedBy),
             labels.field("generatedAt", TIME.format(analytics.generatedAt().atZone(producedAt.getZone())))));

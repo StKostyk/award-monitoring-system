@@ -48,26 +48,26 @@ describe('TimelineChartComponent', () => {
     );
   }
 
-  it('ac3_2_draws_a_road_from_the_first_award_to_today_at_960_px_and_wider', () => {
+  it('ac3_2_ac9_2_23_draws_a_road_from_today_back_to_the_first_award_at_960_px_and_wider', () => {
     const element = render(true);
     const stops = [...element.querySelectorAll<HTMLAnchorElement>('[data-testid="timeline-stop"]')];
 
     expect(element.querySelector('[data-testid="timeline-feed"]')).toBeNull();
     expect(stops.map((stop) => stop.getAttribute('href'))).toEqual([
-      '/awards/10',
-      '/awards/22',
       '/awards/31',
+      '/awards/22',
+      '/awards/10',
     ]);
-    expect(texts(element, '[data-testid="timeline-stop-year"]')).toEqual(['2024', '2026', '2026']);
+    expect(texts(element, '[data-testid="timeline-stop-year"]')).toEqual(['2026', '2026', '2024']);
     expect(texts(element, '[data-testid="timeline-stop-title"]')).toEqual([
-      'Faculty diploma',
-      'Подяка кафедри',
       'National grant',
+      'Подяка кафедри',
+      'Faculty diploma',
     ]);
     expect(texts(element, '[data-testid="timeline-stop-level"]')).toEqual([
-      'Faculty',
-      'Department',
       'National',
+      'Department',
+      'Faculty',
     ]);
     expect(element.querySelector('[data-testid="timeline-start"]')?.textContent).toContain('2024');
     expect(element.querySelector('[data-testid="timeline-today"]')?.textContent).toContain('today');
@@ -92,9 +92,9 @@ describe('TimelineChartComponent', () => {
     expect(
       stops.map((stop) => !!stop.querySelector('[data-testid="timeline-stop-verified"]')),
     ).toEqual([true, false, true]);
-    expect(stops[2].getAttribute('title')).toBe('Ministry of Education · Grant');
+    expect(stops[0].getAttribute('title')).toBe('Ministry of Education · Grant');
     expect(element.querySelector('ol')?.getAttribute('aria-label')).toBe(
-      'My journey from the first award to today',
+      'My awards from today back to the first',
     );
   });
 
@@ -238,6 +238,32 @@ describe('TimelineChartComponent', () => {
     );
   });
 
+  it('ac9_2_23_keeps_the_timeline_in_a_scrolling_box_and_always_links_to_all_awards', () => {
+    for (const wide of [true, false]) {
+      const element = render(wide);
+      const box = element.querySelector<HTMLElement>('[data-testid="timeline-scroll"]');
+
+      expect(box?.getAttribute('tabindex')).toBe('0');
+      expect(box?.getAttribute('role')).toBe('region');
+      expect(
+        box?.querySelector('[data-testid="timeline-road"], [data-testid="timeline-feed"]'),
+      ).not.toBeNull();
+      expect(element.querySelector('[data-testid="timeline-all"]')?.getAttribute('href')).toBe(
+        '/awards',
+      );
+      expect(element.querySelector('[data-testid="timeline-truncated"]')).toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('ac9_2_23_shows_the_newest_award_first_in_the_feed', () => {
+    const element = render(false);
+
+    expect(texts(element, '[data-testid="timeline-year"]').map((year) => year.slice(0, 4))).toEqual(
+      ['2026', '2024'],
+    );
+  });
+
   it('ac3_4_links_to_all_awards_when_only_the_newest_are_shown', () => {
     const element = render(true);
     expect(element.querySelector('[data-testid="timeline-truncated"]')).toBeNull();
@@ -252,10 +278,10 @@ describe('TimelineChartComponent', () => {
       '/awards',
     );
     expect(element.querySelector('[data-testid="timeline-start"]')?.textContent).toContain(
-      'from 2024 · newest',
+      '2024 · oldest shown',
     );
     expect(element.querySelector('ol')?.getAttribute('aria-label')).toBe(
-      'My newest awards up to today',
+      'My newest awards, newest first',
     );
   });
 });

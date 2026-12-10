@@ -196,7 +196,9 @@ Carried from AC-3.7 of Feature 8.1, restricted to the two pages of F-2.
   and that `docker compose ps` shows no service `unhealthy` or `exited` (except `minio-init`); otherwise it fails
   and prints the last 50 log lines of the unhealthy services.
 - **AC-3.3** (Rollback) Given `workflow_dispatch` with the input `image_tag` (an earlier `main-<sha>`), then
-  `deploy-demo` deploys that tag without a build; the `deploy_environment` input is removed.
+  `deploy-demo` deploys that tag without a build; the `deploy_environment` input is removed. Every deploy first
+  dumps the database on the server (9.2.26); a tag whose migrations end below the applied schema is refused unless
+  `restore_database` is set, which restores the newest pre-deploy dump within that schema before the start.
 - **AC-3.4** (Log rotation) Given the production override, then every service logs through `json-file` with
   `max-size: 10m` and `max-file: 5` (one YAML anchor), so the container logs stay under about 50 MB a service.
 - **AC-3.5** (Memory limits) Given `docker stats` over the manual scenario of DEMO_DEPLOYMENT on the rehearsal
@@ -530,7 +532,13 @@ the bucket and its IAM user, a mailbox I can read for the mail test.
 11. Merge a docs-only change to `main`. Expected: `deploy-demo` green, its smoke step prints the issuer
     `https://<ip>.sslip.io`. (AC-3.1, AC-3.2, AC-4.2)
 12. Dispatch the workflow with `image_tag` of the previous deploy. Expected: green; `docker inspect award-backend`
-    shows that tag; dispatch again with the latest tag. (AC-3.3)
+    shows that tag; dispatch again with the latest tag. (AC-3.3) Rollback across a migration (9.2.26): after a
+    deploy that added a migration, dispatch the tag before it without `restore_database`. Expected: the job fails
+    before stopping anything, naming the applied and the release schema and the pre-deploy dump it would restore;
+    `sudo dc run --rm -T --no-deps backup ls /var/lib/backup/predeploy` lists one `predeploy-<T>-v<N>.dump` per
+    deploy, the newest five plus the newest of every older schema. Dispatch again with `restore_database`.
+    Expected: green; `select max(version::int) from flyway_schema_history` equals the release's last `V`; an award created after that dump is gone. Dispatch the
+    latest tag again. Expected: green, the migration applied again.
 13. Run the DEMO_DEPLOYMENT manual verification steps 2 to 10 against `https://<ip>.sslip.io`; step 6 sends the
     reset mail to my own mailbox registered as a `chnu.edu.ua`-domain account or, if none is available, to a demo
     account changed to my address through psql. Expected: every step as written; a valid Let's Encrypt
@@ -594,6 +602,76 @@ Preconditions for 9.2.11: Compose stack from the branch (`docker compose up -d -
     an empty value the bare address (Git Bash `APP_MAIL_FROM_NAME= docker compose up -d app`: PowerShell's
     `$env:X=''` removes the variable, so Compose falls back to the default). Restart without the variable at the
     end. (AC-11.1 to AC-11.3)
+
+Preconditions for 9.2.16: Compose stack from the branch (`docker compose up -d --build frontend`), the OCR
+service running, a scanned certificate PDF.
+
+26. `http://localhost/awards/new` at 1280 px as `employee.fmi`, "Заповнити без документа". Expected: the form on
+    the left, "Готово до подання?" on the right with "0 з 4"; each missing line focuses its field; typing a title
+    on the English tab marks that tab with a dot and raises the count; "міністерства" in "Категорія" lists the
+    matches with their level; the card preview follows the fields; Submit and Save draft sit in the panel.
+27. Upload the certificate instead. Expected: its first page on the left with "Прочитано з документа" below it,
+    low-confidence fields in gold; in the form the read fields are outlined blue, low-confidence ones gold with
+    "Прочитано з низькою впевненістю: перевірте". At 360 px the page sits above the form and the recipient
+    choice is a vertical segmented control; dark theme and English read the same.
+28. `http://localhost/analytics/university` as `rector` and `http://localhost/analytics` as `dean.fmi` at 360, 800,
+    1280 and 1600 px. Expected: a 16 px gap between all panes in both columns and below the period line. Then
+    `http://localhost/admin/users/<id>` as `admin` for an active user with a confirmed membership: "Призначити
+    роль" and "Змінити кафедру" keep an 8 px gap side by side and stacked at 360 px; "До списку користувачів"
+    stands clear of the profile card below 960 px. On `http://localhost/reviews` the filters stand 16 px above "Черга".
+29. `http://localhost/public/achievements` without sign-in: click "Підрозділ" and type `фіз`. Expected: faculties
+    with their departments indented below, the typed letters underlined in bold, and a faculty kept when only one of
+    its departments matches; Escape closes the list, picking a department filters the list, erasing the text and
+    leaving the field shows every unit again. The same picker on `http://localhost/reviews` (rector), in "Додати
+    колегу без облікового запису" and "Змінити кафедру" (admin, `http://localhost/admin/users`) and on
+    `http://localhost/register` (faculty headings that cannot be picked). On `http://localhost/awards` (employee) the category filter is a typeahead like
+    the new award form; type `подяка` and pick one; "Скинути фільтри" empties the field. Repeat once in English.
+30. `http://localhost/awards/new` (employee), "Заповнити без документа": title `Грамота обласного конкурсу`, type
+    `Обласна премія` in "Категорія" and pick the last option "Немає в списку? Запропонуйте нову категорію".
+    Expected: a dialog with the typed name, "Найближчий рівень" and an optional note; choose "Регіональний", save.
+    The category field shows "Регіональні нагороди" and a box "Запропонована категорія: «Обласна премія»" with
+    "Змінити" and "Відкликати"; "Зберегти чернетку", reload: the box stays. Submit the award, then sign in as admin:
+    `http://localhost/admin/category-proposals` (menu "Запропоновані категорії") lists the proposal with "Нагород: 1",
+    the level and the note. "Розглянути" → "Додати як нову категорію", English name `Regional prize` (the Ukrainian
+    name is filled in), "Зберегти": the row disappears and a message names the category. As the employee, the award
+    now shows "Обласна премія" as its category; `psql`: `select category_id, proposed_category, impact_score from
+    awards where title_uk = 'Грамота обласного конкурсу'` gives the new category, NULL and 70. "Обрати наявну
+    категорію" maps a second proposal to an existing category the same way; an employee opening
+    `/admin/category-proposals` lands on the forbidden page.
+31. `http://localhost/awards` (employee with at least one award), 1280 px and 360 px: click the empty right part of a
+    row and its status chip. Expected: the award opens (a draft opens its form). Back on the list, a middle click on
+    the row opens the award in a new tab; Tab to a row (a focus ring frames the whole row), Enter opens it.
+    `http://localhost/reviews` (faculty secretary): a click anywhere on a row opens the award in the right pane;
+    ticking a row's checkbox only ticks it and leaves the pane as it was.
+32. `http://localhost/reviews` (faculty secretary with a queue), 1280 px: open a request. Expected: the card shows
+    "Затвердити" and "Інші дії"; the menu holds return, hand over, pass to the next level (when there is one) and
+    reject; A and R still approve and return. Tick two rows: the bar shows "Затвердити (2)", "Інші дії" (return,
+    reject, pass on) and "Зняти вибір". Open the award (`/awards/<id>`): the title and state chip sit in the shared
+    page header (same size and place as on My awards); the review panel shows "Затвердити", "Повернути на
+    доопрацювання" and "Інші дії" (reject, pass on, correct, claim or hand over and release). A colleague's request
+    shows only "Взяти на себе" when the reviewer may take it over.
+33. At 1280 px and 360 px, uk and en, open `/awards`, `/awards/new`, `/awards/<id>`, `/reviews`, `/command-centre`
+    (secretary), `/hall-of-fame`, `/admin/import` (administrator) and `/units/<department>/achievements`. Expected:
+    every title has the same size and place (shared page header); the award, its form, the correction page and a
+    department show a breadcrumb (My awards or Reviews / …, faculty / department) whose first step opens the parent
+    page; header buttons sit right of the title on a wide screen and wrap below it at 360 px.
+34. `http://localhost/dashboard` (lecturer with many approved awards), 1280 px and 360 px. Expected: the timeline
+    widget stops at about 28 rem and scrolls inside (mouse wheel, or Tab to it and arrow keys); the newest award comes
+    first ("сьогодні" flag at the start of the road, the oldest year at its end); "Усі нагороди →" under the widget
+    opens `/awards`, also when the list is not cut short.
+35. `http://localhost/analytics/units/9` (dean.fmi), 1280 px: "Налаштувати" above the widgets; move "Що вирізняється"
+    to the top, hide "За організаціями, що нагородили", press "Готово". Expected: the page shows the new order without
+    that widget; after a reload (and on another browser with the same account) the order holds; a department
+    (`/analytics/units/<department>`) has no "Порівняння кафедр" in the list; "Скинути" restores the default order.
+    The unit list stays in the side column under "Підсумок" and is not part of the list.
+36. `http://localhost/analytics/units/9` (dean.fmi), period 2022–2026: under the period choose "Порівняно з" = 2019.
+    Expected: the address gains `compareFrom=2019&compareTo=2019`, the tiles say "порівняно з 2019", the note
+    "Періоди різної довжини: зміни порівнюють кількість нагород за рік." appears and the change percent compares
+    the 5-year count / 5 with the 2019 count. Set "По" = 2020: the comparison becomes 2019–2020. Export PDF and CSV:
+    the header field "Порівняно з" reads "2019–2020 (річні показники: періоди різної довжини)" and the audit row has
+    `compareFrom` 2019, `compareTo` 2020. `GET /api/v1/analytics/units/9?compareFrom=2021&compareTo=2023` answers
+    400 `invalid-parameter` naming `compareFrom` (overlap). Changing the period clears the comparison; the first
+    option returns to the previous period. Same on `/analytics/university` (rector) and its board report.
 
 ### Detours
 
@@ -813,8 +891,9 @@ instead of "no manifest". Undelivered mail and the lockout notice no longer log 
 §5.2 "Application logs"). The frontend image has a `.dockerignore`: the build context sent the local `node_modules`.
 The demo server gets `/usr/local/bin/dc` for Compose calls (DEMO_DEPLOYMENT §3).
 
-**Open findings** (recorded, no test): a rollback across a migration is not rehearsed (the runbook asks for a
-restore); access tokens issued after a dump stay valid after its restore until they expire; the catch-up and the
+**Open findings** (recorded, no test): a rollback across a migration is not rehearsed on the server (9.2.26 added
+the pre-deploy dump and its restore, checked by `infra/backup/test.sh`; step 12 rehearses it); access tokens
+issued after a dump stay valid after its restore until they expire; the catch-up and the
 nightly erasure rely on the row locks without an IT. Fixed in 9.2.13 (SCRUM-203): the «На доопрацюванні» count is read
 again after every sent decision and batch; a link `?tab=rework&returned=<id>` to an award that has left the tab shows
 a notice; `DocumentSweeper` runs at 04:30 Europe/Kyiv (was 03:30 in the JVM zone, UTC on the server), outside the

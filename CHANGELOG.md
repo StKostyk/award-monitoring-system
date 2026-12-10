@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Demo rollback: every deploy dumps the database first; a rollback to a tag older than the applied migrations restores the matching dump with restore_database
+- Unit and university analytics, their exports and the board report compare the period with any chosen years, with per-year rates when the lengths differ (9.2.25)
+- Unit analytics uses the shared widget layout: its sections can be hidden, shown and reordered, saved per person.
+- A category can be suggested when none fits; an administrator adds it or maps it to an existing one, and the award follows (9.2.19)
 - Demo seed with 120 fictional employees in twelve faculties and about 600 approved awards, so the university analytics, highlights and board report have data on the demo server
 - Every retraining of the field model compares it with the (field, rule) lookup and ships the lookup only when it is better on more than 15 persons.
 - Model report: Brier difference of the chosen model to each baseline with a paired cluster bootstrap interval and figure
@@ -128,6 +132,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- The dashboard timeline keeps a fixed height and scrolls inside, shows the newest award first and always links to all awards.
+- Every page uses one page header: breadcrumb on detail and form pages, title, subtitle and actions with the same spacing and type, wrapping on a phone.
+- Reviews and the reviewed award show one main action (approve, plus return on the award) and keep the others in a More actions menu; the award page uses the shared page header.
+- A click anywhere on a row of My awards or Reviews opens the award; links keep middle click and keyboard use.
+- Units are picked from one searchable faculty-department tree, and category filters are typeaheads (9.2.18).
+- New award page: document preview beside the form with read fields outlined, a ready-to-submit panel without a document, UK/EN tabs, a category typeahead and a segmented recipient control (9.2.16).
 - Privacy notice 1.2, the invitation mail and the compliance documents name the public task (GDPR Art. 6(1)(e)) as the basis of the award record
 - Nightly document check threshold bounds the share of wrong awards among the matching ones once 3000 documents carry reviewer marks (Bonferroni over the tested values); the approval dialog states which bound holds (9.7.21).
 - Duplicate model fitted from the heuristic start and 20 random EM starts, keeping the best run that passes the D-class check; the model report states how much the start matters (9.7.19).
@@ -199,6 +209,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- A customised Unit analytics layout saves each widget once, and the unit list keeps its side column while a unit loads or fails (9.2.27)
+- Analytics panes, role panel buttons and the review filters keep a gap at every width (9.2.17).
+- University forecast and its 90 % interval for the running year never fall below the awards already approved that year (9.2.15)
 - Document check threshold calibrated on a random audit sample; batch approvals no longer count as reviewer marks (3.4.18)
 - Document check: when no threshold passes the learn-then-test walk, no award matches, including awards read with probability 1, and bulk approval stays off until the next calculation finds one
 - A document thumbnail clicked while its file is loading opens the viewer once the file arrives, and a refused held decision keeps its message when the shown request left the queue meanwhile

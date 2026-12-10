@@ -1,21 +1,3 @@
-.centre__header {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 24px;
-}
-
-.centre__title {
-  font: var(--mat-sys-headline-small);
-  margin: 0;
-}
-
-.centre__unit {
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .centre__problem {
   color: var(--mat-sys-error);
 }

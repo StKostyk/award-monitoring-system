@@ -1,6 +1,6 @@
-<div class="import__heading">
-  <h1 class="import__title" id="award-import-title">{{ 'admin.import.title' | transloco }}</h1>
+<app-page-header [heading]="'admin.import.title' | transloco">
   <button
+    pageActions
     mat-stroked-button
     type="button"
     (click)="downloadTemplate()"
@@ -9,7 +9,7 @@
     <app-icon matButtonIcon name="download" />
     {{ 'admin.import.template' | transloco }}
   </button>
-</div>
+</app-page-header>
 
 <p class="import__intro">{{ 'admin.import.intro' | transloco }}</p>
 
@@ -110,20 +110,17 @@
 
         <h3 class="import__minor">{{ 'admin.import.defaults' | transloco }}</h3>
         <div class="import__grid">
-          <mat-form-field appearance="outline" class="import__field">
-            <mat-label>{{ 'admin.import.department' | transloco }}</mat-label>
-            <mat-select
-              [value]="departmentId()"
-              (selectionChange)="setDepartment($event.value)"
-              data-testid="import-department"
-            >
-              <mat-option [value]="null">{{ 'admin.import.fields.none' | transloco }}</mat-option>
-              @for (unit of departments(); track unit.id) {
-                <mat-option [value]="unit.id">{{ unitName(unit) }}</mat-option>
-              }
-            </mat-select>
-            <mat-hint>{{ 'admin.import.departmentHint' | transloco }}</mat-hint>
-          </mat-form-field>
+          <app-unit-picker
+            class="import__field"
+            [ngModel]="departmentId()"
+            (ngModelChange)="setDepartment($event)"
+            [units]="departments()"
+            label="admin.import.department"
+            noneLabel="admin.import.fields.none"
+            hint="admin.import.departmentHint"
+            appearance="outline"
+            testId="import-department"
+          />
           <mat-form-field appearance="outline" class="import__field">
             <mat-label>{{ 'admin.import.level' | transloco }}</mat-label>
             <mat-select

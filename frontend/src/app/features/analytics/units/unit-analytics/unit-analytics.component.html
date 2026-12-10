@@ -33,105 +33,117 @@
       </button>
     </section>
   } @else {
-    <app-split
-      mode="stack"
-      stickySide
+    <div
+      class="units__body"
       [class.units--updating]="updating()"
       [attr.aria-busy]="updating()"
       data-testid="unit-analytics-body"
     >
-      <div splitSide>
+      <div class="units__period">
+        <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
         @if (analytics(); as data) {
-          <app-pane
-            icon="layout-dashboard"
-            [heading]="'unitAnalytics.sections.totals' | transloco"
-            flush
-            data-testid="section-totals"
-          >
-            <app-delta-tiles [totals]="data.totals" [previousPeriod]="data.previousPeriod" />
-          </app-pane>
+          <app-compare-select
+            [period]="data.period"
+            [compared]="comparedYears() ?? data.previousPeriod"
+            [chosen]="compareChosen()"
+            (compare)="compare($event)"
+          />
         }
-        @if (units().length > 0) {
-          <app-pane
-            icon="building"
-            [heading]="'unitAnalytics.sections.units' | transloco"
-            flush
-            data-testid="section-units"
-          >
-            <app-analytics-rail [units]="units()" [selected]="unitId()" [counts]="counts()" />
-          </app-pane>
+        @if (loading()) {
+          <mat-progress-bar
+            mode="indeterminate"
+            [attr.aria-label]="'app.loading' | transloco"
+            data-testid="unit-analytics-loading"
+          />
         }
       </div>
 
-      <div splitMain>
-        <div class="units__period">
-          <app-period-select
-            [period]="period()"
-            (choose)="choose($event)"
-            (allYears)="allYears()"
-          />
-          @if (loading()) {
-            <mat-progress-bar
-              mode="indeterminate"
-              [attr.aria-label]="'app.loading' | transloco"
-              data-testid="unit-analytics-loading"
-            />
+      @if (problem() || !analytics()) {
+        @if (units().length > 0) {
+          <app-split stickySide>
+            <div splitSide class="split__stack">
+              <ng-container [ngTemplateOutlet]="rail" />
+            </div>
+            <div splitMain class="split__stack">
+              @if (problem()) {
+                <ng-container [ngTemplateOutlet]="failure" />
+              }
+            </div>
+          </app-split>
+        } @else if (problem()) {
+          <ng-container [ngTemplateOutlet]="failure" />
+        }
+      } @else if (analytics(); as data) {
+        <app-dashboard-layout
+          dashboard="UNIT_ANALYTICS"
+          labels="unitAnalytics.widgets."
+          [side]="side"
+          stickySide
+        >
+          @if (units().length > 0) {
+            <div layoutSideEnd>
+              <ng-container [ngTemplateOutlet]="rail" />
+            </div>
           }
-        </div>
-
-        @if (problem()) {
-          <div class="units__problem" role="alert" data-testid="unit-analytics-error">
-            <p>{{ 'unitAnalytics.failed' | transloco }}</p>
-            <button mat-stroked-button type="button" (click)="retry()">
-              {{ 'analytics.retry' | transloco }}
-            </button>
-          </div>
-        } @else if (analytics(); as data) {
-          <app-pane
-            icon="chart-line"
-            [heading]="'unitAnalytics.sections.trend' | transloco"
-            data-testid="section-trend"
-          >
-            @if (hasYears()) {
-              <app-unit-trend-chart [analytics]="data" />
-            } @else {
-              <p class="analytics-note">{{ 'unitAnalytics.noAwards' | transloco }}</p>
-            }
-          </app-pane>
-
-          <app-pane
-            icon="trophy"
-            [heading]="'unitAnalytics.sections.topPerformers' | transloco"
-            data-testid="section-top-performers"
-          >
-            <app-top-performers [topPerformers]="data.topPerformers" />
-          </app-pane>
-
-          <app-pane
-            icon="sparkles"
-            [heading]="'unitAnalytics.sections.highlights' | transloco"
-            tone="ink"
-            data-testid="section-highlights"
-          >
-            <app-highlights [highlights]="data.highlights" />
-          </app-pane>
-
-          @if (data.unit.type === 'FACULTY') {
+          <ng-template appDashboardWidget="TOTALS">
             <app-pane
-              icon="chart-bar"
-              [heading]="'unitAnalytics.sections.comparison' | transloco"
-              chartLabel="charts.ranking"
-              data-testid="section-comparison"
+              icon="layout-dashboard"
+              [heading]="'unitAnalytics.sections.totals' | transloco"
+              flush
+              data-testid="section-totals"
             >
-              <app-unit-comparison
-                [rows]="data.units"
-                [period]="shownPeriod()"
-                [totals]="data.totals"
-              />
+              <app-delta-tiles [totals]="data.totals" [previousPeriod]="data.previousPeriod" />
             </app-pane>
+          </ng-template>
+          <ng-template appDashboardWidget="TREND" wide>
+            <app-pane
+              icon="chart-line"
+              [heading]="'unitAnalytics.sections.trend' | transloco"
+              data-testid="section-trend"
+            >
+              @if (hasYears()) {
+                <app-unit-trend-chart [analytics]="data" />
+              } @else {
+                <p class="analytics-note">{{ 'unitAnalytics.noAwards' | transloco }}</p>
+              }
+            </app-pane>
+          </ng-template>
+          <ng-template appDashboardWidget="TOP">
+            <app-pane
+              icon="trophy"
+              [heading]="'unitAnalytics.sections.topPerformers' | transloco"
+              data-testid="section-top-performers"
+            >
+              <app-top-performers [topPerformers]="data.topPerformers" />
+            </app-pane>
+          </ng-template>
+          <ng-template appDashboardWidget="HIGHLIGHTS">
+            <app-pane
+              icon="sparkles"
+              [heading]="'unitAnalytics.sections.highlights' | transloco"
+              tone="ink"
+              data-testid="section-highlights"
+            >
+              <app-highlights [highlights]="data.highlights" />
+            </app-pane>
+          </ng-template>
+          @if (data.unit.type === 'FACULTY') {
+            <ng-template appDashboardWidget="COMPARISON" wide>
+              <app-pane
+                icon="chart-bar"
+                [heading]="'unitAnalytics.sections.comparison' | transloco"
+                chartLabel="charts.ranking"
+                data-testid="section-comparison"
+              >
+                <app-unit-comparison
+                  [rows]="data.units"
+                  [period]="shownPeriod()"
+                  [totals]="data.totals"
+                />
+              </app-pane>
+            </ng-template>
           }
-
-          <div class="units__pair">
+          <ng-template appDashboardWidget="BY_CATEGORY">
             <app-pane
               icon="layout-grid"
               [heading]="'unitAnalytics.sections.byCategory' | transloco"
@@ -148,7 +160,8 @@
                 <p class="analytics-note">{{ 'unitAnalytics.noAwards' | transloco }}</p>
               }
             </app-pane>
-
+          </ng-template>
+          <ng-template appDashboardWidget="BY_LEVEL">
             <app-pane
               icon="chart-bar"
               [heading]="'unitAnalytics.sections.byLevel' | transloco"
@@ -165,21 +178,42 @@
                 <p class="analytics-note">{{ 'unitAnalytics.noAwards' | transloco }}</p>
               }
             </app-pane>
-          </div>
+          </ng-template>
+          <ng-template appDashboardWidget="BY_SOURCE" wide>
+            <app-pane
+              icon="chart-column"
+              [heading]="'unitAnalytics.sections.bySource' | transloco"
+              data-testid="section-by-source"
+            >
+              @if (data.bySource.sources.length > 0) {
+                <app-source-chart [bySource]="data.bySource" />
+              } @else {
+                <p class="analytics-note">{{ 'unitAnalytics.noAwards' | transloco }}</p>
+              }
+            </app-pane>
+          </ng-template>
+        </app-dashboard-layout>
+      }
+    </div>
 
-          <app-pane
-            icon="chart-column"
-            [heading]="'unitAnalytics.sections.bySource' | transloco"
-            data-testid="section-by-source"
-          >
-            @if (data.bySource.sources.length > 0) {
-              <app-source-chart [bySource]="data.bySource" />
-            } @else {
-              <p class="analytics-note">{{ 'unitAnalytics.noAwards' | transloco }}</p>
-            }
-          </app-pane>
-        }
+    <ng-template #failure>
+      <div class="units__problem" role="alert" data-testid="unit-analytics-error">
+        <p>{{ 'unitAnalytics.failed' | transloco }}</p>
+        <button mat-stroked-button type="button" (click)="retry()">
+          {{ 'analytics.retry' | transloco }}
+        </button>
       </div>
-    </app-split>
+    </ng-template>
+
+    <ng-template #rail>
+      <app-pane
+        icon="building"
+        [heading]="'unitAnalytics.sections.units' | transloco"
+        flush
+        data-testid="section-units"
+      >
+        <app-analytics-rail [units]="units()" [selected]="unitId()" [counts]="counts()" />
+      </app-pane>
+    </ng-template>
   }
 }

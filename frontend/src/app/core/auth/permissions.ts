@@ -162,6 +162,11 @@ export function canReadCompliance(permissions: TokenPermissions): boolean {
   return permissions.hasPermission('compliance:read');
 }
 
+/** Whether the caller may settle the categories proposed for awards: add them or map them to existing ones. */
+export function canSettleCategories(permissions: TokenPermissions): boolean {
+  return permissions.hasPermission('system:configure');
+}
+
 /** Whether the caller may open the user directory. */
 export function canReadDirectory(permissions: TokenPermissions): boolean {
   return DIRECTORY_PERMISSIONS.some((permission) => permissions.hasPermission(permission));

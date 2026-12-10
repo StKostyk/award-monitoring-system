@@ -145,7 +145,7 @@ public class AwardService {
         award.setTitleUk(form.titleUk());
         award.setDescription(form.description());
         award.setDescriptionUk(form.descriptionUk());
-        award.setCategory(category.orElse(null));
+        award.chooseCategory(category.orElse(null));
         award.setAwardingOrganization(form.awardingOrganization());
         award.setAwardDate(form.awardDate());
         award.setExternalUrl(form.externalUrl());

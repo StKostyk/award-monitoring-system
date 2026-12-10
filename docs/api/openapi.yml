@@ -792,6 +792,112 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
 
+  /awards/{id}/category-proposal:
+    put:
+      tags: [Awards]
+      summary: Propose a new category for an own draft
+      description: >
+        When no category of the catalogue fits (9.2.19), whoever may edit the draft (`award:update:own`) proposes
+        a name (up to 100 characters), the closest recognition level and an optional note (up to 500). The draft
+        takes the active root category of that level, so it can be submitted and analytics count it at that
+        level, and shows the proposal under `proposedCategory`; a later proposal replaces it. Choosing another
+        category through the award form drops the proposal. A missing name or level, a level without an active
+        root category or a long text answers 422 `validation-failed` naming `name`, `level` or `note`.
+      security:
+        - bearerAuth: []
+      operationId: proposeCategory
+      parameters:
+        - $ref: '#/components/parameters/AwardIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryProposalForm'
+      responses:
+        '200':
+          description: Draft with the root category of the level, the proposal and its new version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Award'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AwardConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /category-proposals:
+    get:
+      tags: [Awards]
+      summary: Proposed categories waiting to be settled
+      description: >
+        Awards waiting with a proposed category, one entry per name (case and surrounding spaces ignored) and
+        level, oldest first, with the number of awards and the distinct notes; no award titles or owners
+        (`system:configure`, 9.2.19).
+      security:
+        - bearerAuth: []
+      operationId: listCategoryProposals
+      responses:
+        '200':
+          description: The waiting proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryProposalGroup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /category-proposals/settlement:
+    post:
+      tags: [Awards]
+      summary: Add or map a proposed category
+      description: >
+        With `categoryId`, maps the proposal to that active category; without it, adds a category named
+        `newName` (English, unique without case) and `newNameUk` under the root category of `level`
+        (`is_system = false`). Every award waiting with the proposal moves to the category, the impact score of a
+        submitted award follows the new level, and each award gets a `CORRECTED` version naming the settlement
+        (`system:configure`, 9.2.19). No award waiting with the name and level answers 404 `proposal-not-found`;
+        an unknown or inactive category, a missing or taken name answers 422 `validation-failed` on
+        `categoryId`, `newName` (code `taken` when it exists) or `newNameUk`.
+      security:
+        - bearerAuth: []
+      operationId: settleCategoryProposal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalSettlement'
+      responses:
+        '200':
+          description: The category the awards now have and how many moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`urn:awards:problem:proposal-not-found`'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
   # ============== Workflows ==============
   /awards/{id}/submit:
     post:
@@ -3887,6 +3993,8 @@ paths:
         - $ref: '#/components/parameters/AnalysableUnitId'
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
       responses:
         '200':
           description: The analytics
@@ -3929,6 +4037,8 @@ paths:
         - $ref: '#/components/parameters/AnalysableUnitId'
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
         - name: format
           in: query
           required: true
@@ -4049,6 +4159,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
       responses:
         '200':
           description: The analytics
@@ -4106,6 +4218,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/AnalyticsFrom'
         - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsCompareFrom'
+        - $ref: '#/components/parameters/AnalyticsCompareTo'
         - name: lang
           in: query
           schema:
@@ -4306,6 +4420,28 @@ components:
       name: to
       in: query
       description: Last calendar year of the period; not before `from`
+      schema:
+        type: integer
+        minimum: 1950
+        maximum: 2100
+
+    AnalyticsCompareFrom:
+      name: compareFrom
+      in: query
+      description: >
+        First calendar year the period is compared with, sent together with `compareTo`; without both the period is
+        compared with the previous period of the same length. The compared years may be shorter or longer than the
+        period and may lie before or after it, but must not overlap it; a half pair, a reversed pair or an overlap
+        answers 400 `invalid-parameter` naming `compareFrom` (or `compareTo` when only that one is missing) (9.2.25).
+      schema:
+        type: integer
+        minimum: 1950
+        maximum: 2100
+
+    AnalyticsCompareTo:
+      name: compareTo
+      in: query
+      description: Last calendar year the period is compared with, sent together with `compareFrom`
       schema:
         type: integer
         minimum: 1950
@@ -4702,8 +4838,8 @@ components:
           type: array
           description: |
             Every own award in every status, the awards entered for a faculty or department included:
-            `award_id`, `title`, `title_uk`, `description`, `description_uk`, `category`, `awarding_organization`,
-            `award_date`, `status`, `visibility` (null for a unit award), `external_url`, `organization`,
+            `award_id`, `title`, `title_uk`, `description`, `description_uk`, `category`, `proposed_category`,
+            `proposed_category_note` (null unless a proposed category waits), `awarding_organization`, `award_date`, `status`, `visibility` (null for a unit award), `external_url`, `organization`,
             `recipient_unit` (null for a personal award), `created_at`, `updated_at`
           items:
             type: object
@@ -5445,6 +5581,13 @@ components:
           description: >
             `FORM` — entered through the award form and the review path; `IMPORT` — an approved past award read
             from a faculty spreadsheet without a review request (2.5.5), shown as «Імпортовано»
+        proposedCategory:
+          description: >
+            Category proposed when none of the catalogue fits (9.2.19), while it waits; `category` is then the
+            root category of the chosen level
+          oneOf:
+            - $ref: '#/components/schemas/ProposedCategory'
+            - type: 'null'
 
     AwardStatus:
       type: string
@@ -5718,6 +5861,78 @@ components:
           items:
             type: string
             enum: [KEYWORD, ORGANISATION, HISTORY]
+
+    ProposedCategory:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        note:
+          type: [string, 'null']
+          maxLength: 500
+
+    CategoryProposalForm:
+      type: object
+      required: [name, level, version]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        level:
+          $ref: '#/components/schemas/RecognitionLevel'
+        note:
+          type: [string, 'null']
+          maxLength: 500
+        version:
+          type: integer
+          format: int64
+
+    CategoryProposalGroup:
+      type: object
+      required: [name, level, awards, notes]
+      properties:
+        name:
+          type: string
+          description: The name as first entered
+        level:
+          $ref: '#/components/schemas/RecognitionLevel'
+        awards:
+          type: integer
+          format: int64
+        notes:
+          type: array
+          items:
+            type: string
+
+    ProposalSettlement:
+      type: object
+      required: [name, level]
+      properties:
+        name:
+          type: string
+        level:
+          $ref: '#/components/schemas/RecognitionLevel'
+        categoryId:
+          type: [integer, 'null']
+          format: int64
+          description: Existing active category to map to; null to add a new one
+        newName:
+          type: [string, 'null']
+          maxLength: 100
+        newNameUk:
+          type: [string, 'null']
+          maxLength: 100
+
+    SettlementResult:
+      type: object
+      required: [category, awards]
+      properties:
+        category:
+          $ref: '#/components/schemas/AwardCategoryRef'
+        awards:
+          type: integer
 
     AwardCategoryRef:
       type: [object, 'null']
@@ -6053,9 +6268,10 @@ components:
         A dashboard widget (9.4.1; `FACT` and `LATEST` on `MY_AWARDS` since 9.5.2). Sets per dashboard, in default
         order: `MY_AWARDS` = `KPI`, `FACT`, `TREND`, `LEVEL_STAIRS`, `IN_PROGRESS`, `LATEST`, `BY_CATEGORY`, `RANK`,
         `VISIBILITY`; `HALL_OF_FAME` = `KPI`, `TREND`, `RACE`, `RECORDS`, `FACT`, `TOP`, `LEVEL_MAP`;
-        `COMMAND_CENTRE` = `TODAY`, `QUEUE`, `UNITS`, `TOP`
+        `COMMAND_CENTRE` = `TODAY`, `QUEUE`, `UNITS`, `TOP`; `UNIT_ANALYTICS` (9.2.24) = `TOTALS`, `TREND`, `TOP`,
+        `HIGHLIGHTS`, `COMPARISON`, `BY_CATEGORY`, `BY_LEVEL`, `BY_SOURCE`
       enum: [KPI, TREND, RACE, RECORDS, FACT, TOP, LEVEL_MAP, LEVEL_STAIRS, IN_PROGRESS, BY_CATEGORY, RANK, VISIBILITY,
-             TODAY, QUEUE, UNITS, LATEST]
+             TODAY, QUEUE, UNITS, LATEST, TOTALS, HIGHLIGHTS, COMPARISON, BY_LEVEL, BY_SOURCE]
 
     OnboardingStepKey:
       type: string
@@ -6139,6 +6355,10 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/DashboardLayout'
                 - type: 'null'
+            UNIT_ANALYTICS:
+              oneOf:
+                - $ref: '#/components/schemas/DashboardLayout'
+                - type: 'null'
 
     ColorScheme:
       type: string
@@ -6155,6 +6375,8 @@ components:
         HALL_OF_FAME:
           $ref: '#/components/schemas/DashboardLayout'
         COMMAND_CENTRE:
+          $ref: '#/components/schemas/DashboardLayout'
+        UNIT_ANALYTICS:
           $ref: '#/components/schemas/DashboardLayout'
 
     DashboardLayout:
@@ -6241,7 +6463,7 @@ components:
 
     Figure:
       type: object
-      description: A count in the period and in the previous period of the same length
+      description: A count in the period and in the compared years (by default the previous period of the same length)
       required: [current, previous, delta]
       properties:
         current:
@@ -6250,9 +6472,14 @@ components:
           type: integer
         delta:
           type: integer
+          description: >
+            `current` minus `previous`; when the compared years differ in length from the period, minus `previous`
+            scaled to the period's length
         deltaPercent:
           type: [number, 'null']
-          description: Null when `previous` is 0
+          description: >
+            Change in percent of `previous`; when the compared years differ in length from the period, the change
+            of the per-year rate. Null when `previous` is 0
 
     UnitTotals:
       type: object
@@ -6260,7 +6487,9 @@ components:
         approved:
           $ref: '#/components/schemas/Figure'
         awardedPeople:
-          $ref: '#/components/schemas/Figure'
+          allOf:
+            - $ref: '#/components/schemas/Figure'
+          description: Distinct people in each range, compared as counts even when the lengths differ
         personal:
           type: integer
         unitAwards:
@@ -6385,6 +6614,9 @@ components:
           $ref: '#/components/schemas/YearPeriod'
         previousPeriod:
           $ref: '#/components/schemas/YearPeriod'
+          description: >
+            The compared years: the previous period of the same length, or `compareFrom`..`compareTo` when sent;
+            every `previous` count and the growth and decline tests use these years
         partialYear:
           type: boolean
           description: The period ends in the current year
@@ -6476,6 +6708,9 @@ components:
           $ref: '#/components/schemas/YearPeriod'
         previousPeriod:
           $ref: '#/components/schemas/YearPeriod'
+          description: >
+            The compared years: the previous period of the same length, or `compareFrom`..`compareTo` when sent;
+            every `previous` count and the growth and decline tests use these years
         partialYear:
           type: boolean
         generatedAt:
@@ -6592,9 +6827,14 @@ components:
           type: integer
         delta:
           type: integer
+          description: >
+            `current` minus `previous`; when the compared years differ in length from the period, minus `previous`
+            scaled to the period's length
         deltaPercent:
           type: [number, 'null']
-          description: Null when `previous` is 0
+          description: >
+            Change in percent of `previous`; when the compared years differ in length from the period, the change
+            of the per-year rate. Null when `previous` is 0
 
     SourceTrend:
       type: object
@@ -6608,9 +6848,14 @@ components:
           type: integer
         delta:
           type: integer
+          description: >
+            `current` minus `previous`; when the compared years differ in length from the period, minus `previous`
+            scaled to the period's length
         deltaPercent:
           type: [number, 'null']
-          description: Null when `previous` is 0
+          description: >
+            Change in percent of `previous`; when the compared years differ in length from the period, the change
+            of the per-year rate. Null when `previous` is 0
 
     TrendProjection:
       type: object
@@ -6619,7 +6864,10 @@ components:
         least 4; the mean, drift and least-squares models are compared by rolling-origin one-step mean absolute
         error and the best is extended by one year; the 90 % interval is the union of the forecast +- 1.645 x
         max(RMSE of those errors, sqrt(forecast)) and the least-squares prediction interval (Student t, n - 2
-        degrees of freedom), clamped at 0. Otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1, 5.3.4)
+        degrees of freedom). When the period includes the running year `year`, `estimate` and `lower` are never below
+        the awards approved in it so far and `upper` never below that count + 1.645 x its square root (otherwise both
+        are clamped at 0); `model` and `slope` describe the model before that floor. Otherwise `TOO_FEW_YEARS` with the other fields null (5.3.1, 5.3.4,
+        9.2.15)
       properties:
         status:
           type: string
@@ -6636,16 +6884,16 @@ components:
           description: The year after `basis.to`
         estimate:
           type: [integer, 'null']
-          description: The forecast for `year`, rounded, never below 0
+          description: The forecast for `year`, rounded, never below the count approved in `year` so far when the period includes it, else never below 0
         model:
           type: [string, 'null']
           enum: [MEAN, DRIFT, LINEAR, null]
         lower:
           type: [integer, 'null']
-          description: Lower end of the 90 % interval, rounded, never below 0
+          description: Lower end of the 90 % interval, rounded, never below the count approved in `year` so far when the period includes it, else never below 0
         upper:
           type: [integer, 'null']
-          description: Upper end of the 90 % interval, rounded
+          description: Upper end of the 90 % interval, rounded, never below that count + 1.645 x its square root
 
     ComplianceSummary:
       type: object

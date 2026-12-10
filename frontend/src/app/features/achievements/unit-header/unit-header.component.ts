@@ -8,6 +8,7 @@ import {
   OrganizationsService,
   OrganizationSummary,
 } from '../../../core/organizations/organizations.service';
+import { Crumb, PageHeaderComponent } from '../../../shared/layout/page-header.component';
 import { organizationName } from '../../../shared/organization-name';
 import { AchievementScope } from '../achievements.service';
 
@@ -27,7 +28,7 @@ const NO_UNITS: Units = { faculties: [], departments: [] };
 /** The name of a unit page with the way up to its faculty or down to its departments. */
 @Component({
   selector: 'app-unit-header',
-  imports: [RouterLink, TranslocoPipe],
+  imports: [PageHeaderComponent, RouterLink, TranslocoPipe],
   templateUrl: './unit-header.component.html',
   styleUrl: './unit-header.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +68,14 @@ export class UnitHeaderComponent {
   protected readonly faculty = computed<UnitLink | null>(() => {
     const parent = this.unit()?.type === 'DEPARTMENT' ? this.unit()?.parent : null;
     return parent ? { id: parent.id, name: organizationName(parent, this.language()) } : null;
+  });
+  protected readonly crumbs = computed<Crumb[]>(() => {
+    const faculty = this.faculty();
+    if (!faculty) {
+      return [];
+    }
+    const link = [this.base(), faculty.id, 'achievements'];
+    return [{ label: faculty.name, link, testId: 'unit-faculty' }, { label: this.name() ?? '' }];
   });
   protected readonly departments = computed<UnitLink[]>(() => {
     const unit = this.unit();

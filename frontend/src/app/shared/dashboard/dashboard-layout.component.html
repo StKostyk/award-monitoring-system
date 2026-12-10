@@ -42,7 +42,7 @@
 }
 
 @if (side()) {
-  <app-split>
+  <app-split [stickySide]="stickySide()">
     <div splitSide class="layout__column" data-testid="layout-side">
       <ng-content select="[layoutSide]" />
       @if (editing()) {
@@ -57,6 +57,7 @@
           </div>
         }
       }
+      <ng-content select="[layoutSideEnd]" />
     </div>
     <div splitMain class="layout__column" data-testid="layout-main">
       @if (editing()) {
