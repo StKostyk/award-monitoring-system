@@ -1509,7 +1509,8 @@
       "return": "Return for corrections",
       "reject": "Reject",
       "escalate": "Pass to the {{level}}",
-      "correct": "Correct"
+      "correct": "Correct",
+      "more": "More actions"
     },
     "handOver": {
       "title": "Hand over to a colleague",

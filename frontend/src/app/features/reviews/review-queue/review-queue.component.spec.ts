@@ -180,6 +180,15 @@ describe('ReviewQueueComponent', () => {
     return element.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? '';
   }
 
+  function menuItem(testId: string): HTMLElement | null {
+    fixture.detectChanges();
+    if (!document.querySelector('.mat-mdc-menu-panel')) {
+      element.querySelector<HTMLElement>('[data-testid="queue-more"]')?.click();
+      fixture.detectChanges();
+    }
+    return document.querySelector<HTMLElement>(`.cdk-overlay-container [data-testid="${testId}"]`);
+  }
+
   function press(
     code: string,
     init: KeyboardEventInit = {},
@@ -318,10 +327,28 @@ describe('ReviewQueueComponent', () => {
     expect(shown).toEqual([null]);
   });
 
-  it('ac5_2_escalation_names_the_next_level_and_is_held_like_the_other_decisions', () => {
-    expect(text('queue-escalate')).toBe('Передати декану');
+  it('ac9_2_21_shows_approve_and_keeps_the_other_decisions_in_a_menu', () => {
+    fixture.detectChanges();
+    const buttons = [...element.querySelectorAll('.queue__actions > button')];
+    expect(buttons.map((button) => button.getAttribute('data-testid'))).toEqual([
+      'queue-approve',
+      'queue-more',
+    ]);
 
-    (element.querySelector('[data-testid="queue-escalate"]') as HTMLButtonElement).click();
+    menuItem('queue-return');
+    const items = [...document.querySelectorAll('.cdk-overlay-container [mat-menu-item]')];
+    expect(items.map((menuEntry) => menuEntry.getAttribute('data-testid'))).toEqual([
+      'queue-return',
+      'queue-hand-over',
+      'queue-escalate',
+      'queue-reject',
+    ]);
+  });
+
+  it('ac5_2_escalation_names_the_next_level_and_is_held_like_the_other_decisions', () => {
+    expect(menuItem('queue-escalate')?.textContent?.trim()).toBe('Передати декану');
+
+    menuItem('queue-escalate')?.click();
 
     expect(dialog.open.mock.calls[0][1].data.target).toBe('DEAN');
     expect(held.hold).toHaveBeenCalledWith(5, expect.objectContaining({ decision: 'ESCALATE' }));
@@ -334,7 +361,7 @@ describe('ReviewQueueComponent', () => {
     fixture.componentRef.setInput('selectedId', 5);
 
     expect(text('queue-open')).toBe('Грамота МОН');
-    expect(element.querySelector('[data-testid="queue-escalate"]')).toBeNull();
+    expect(menuItem('queue-escalate')).toBeNull();
   });
 
   it('ac5_2_hand_over_claims_an_unassigned_request_first', () => {
@@ -344,7 +371,7 @@ describe('ReviewQueueComponent', () => {
     const changed: boolean[] = [];
     fixture.componentInstance.changed.subscribe(() => changed.push(true));
 
-    (element.querySelector('[data-testid="queue-hand-over"]') as HTMLButtonElement).click();
+    menuItem('queue-hand-over')?.click();
 
     expect(reviews.claim).toHaveBeenCalledWith(5, 2);
     expect(reviews.handOver).toHaveBeenCalledWith(5, 3, 40);
@@ -359,7 +386,7 @@ describe('ReviewQueueComponent', () => {
     const explained: number[] = [];
     fixture.componentInstance.explained.subscribe((id) => explained.push(id));
 
-    (element.querySelector('[data-testid="queue-hand-over"]') as HTMLButtonElement).click();
+    menuItem('queue-hand-over')?.click();
 
     expect(explained).toEqual([5]);
   });

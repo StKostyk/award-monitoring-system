@@ -52,66 +52,78 @@
           <button
             mat-stroked-button
             type="button"
+            [matMenuTriggerFor]="more"
             [disabled]="busy()"
-            (click)="decide(item, 'REJECT')"
-            data-testid="review-reject"
+            data-testid="review-more"
           >
-            {{ 'reviews.panel.reject' | transloco }}
+            {{ 'reviews.panel.more' | transloco }}
           </button>
-          @if (nextLevel(); as next) {
+          <mat-menu #more="matMenu">
             <button
-              mat-stroked-button
-              type="button"
+              mat-menu-item
               [disabled]="busy()"
-              (click)="decide(item, 'ESCALATE')"
-              data-testid="review-escalate"
+              type="button"
+              (click)="decide(item, 'REJECT')"
+              data-testid="review-reject"
             >
-              {{
-                'reviews.panel.escalate'
-                  | transloco: { level: ('reviews.decide.to.' + next | transloco) }
-              }}
+              {{ 'reviews.panel.reject' | transloco }}
             </button>
-          }
-          <a
-            mat-stroked-button
-            [routerLink]="['/awards', item.awardId, 'correct']"
-            data-testid="review-correct"
-          >
-            {{ 'reviews.panel.correct' | transloco }}
-          </a>
+            @if (nextLevel(); as next) {
+              <button
+                mat-menu-item
+                [disabled]="busy()"
+                type="button"
+                (click)="decide(item, 'ESCALATE')"
+                data-testid="review-escalate"
+              >
+                {{
+                  'reviews.panel.escalate'
+                    | transloco: { level: ('reviews.decide.to.' + next | transloco) }
+                }}
+              </button>
+            }
+            <a
+              mat-menu-item
+              [disabled]="busy()"
+              [routerLink]="['/awards', item.awardId, 'correct']"
+              data-testid="review-correct"
+            >
+              {{ 'reviews.panel.correct' | transloco }}
+            </a>
+            @if (item.reviewer === null) {
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="busy()"
+                (click)="claim(item)"
+                data-testid="review-claim"
+              >
+                {{ 'reviews.panel.claim' | transloco }}
+              </button>
+            } @else if (mine()) {
+              <button
+                mat-menu-item
+                [disabled]="busy()"
+                type="button"
+                (click)="handOver(item)"
+                data-testid="review-hand-over"
+              >
+                {{ 'reviews.panel.handOver' | transloco }}
+              </button>
+              <button
+                mat-menu-item
+                [disabled]="busy()"
+                type="button"
+                (click)="release(item)"
+                data-testid="review-release"
+              >
+                {{ 'reviews.panel.release' | transloco }}
+              </button>
+            }
+          </mat-menu>
         </div>
-      }
-      <div class="review-panel__actions">
-        @if (item.reviewer === null) {
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="busy()"
-            (click)="claim(item)"
-            data-testid="review-claim"
-          >
-            {{ 'reviews.panel.claim' | transloco }}
-          </button>
-        } @else if (mine()) {
-          <button
-            mat-button
-            type="button"
-            [disabled]="busy()"
-            (click)="release(item)"
-            data-testid="review-release"
-          >
-            {{ 'reviews.panel.release' | transloco }}
-          </button>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="busy()"
-            (click)="handOver(item)"
-            data-testid="review-hand-over"
-          >
-            {{ 'reviews.panel.handOver' | transloco }}
-          </button>
-        } @else if (canTakeOver()) {
+      } @else if (canTakeOver()) {
+        <div class="review-panel__actions">
           <button
             mat-stroked-button
             type="button"
@@ -121,8 +133,8 @@
           >
             {{ 'reviews.panel.takeOver' | transloco }}
           </button>
-        }
-      </div>
+        </div>
+      }
     }
   </section>
 }

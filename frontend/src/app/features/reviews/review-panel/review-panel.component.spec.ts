@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -111,6 +112,7 @@ describe('ReviewPanelComponent', () => {
         provideRouter([]),
         { provide: ReviewsService, useValue: service },
         { provide: MatDialog, useValue: dialog },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: LanguageService, useValue: { current: () => 'uk' } },
         { provide: AuthService, useValue: { permissions, userId: () => String(SELF.id) } },
       ],
@@ -121,12 +123,26 @@ describe('ReviewPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function find(element: HTMLElement, id: string): HTMLElement | null {
+    const selector = `[data-testid="${id}"]`;
+    const inline = element.querySelector<HTMLElement>(selector);
+    if (inline) {
+      return inline;
+    }
+    const trigger = element.querySelector<HTMLElement>('[data-testid="review-more"]');
+    if (trigger && !document.querySelector('.mat-mdc-menu-panel')) {
+      trigger.click();
+      fixture.detectChanges();
+    }
+    return document.querySelector<HTMLElement>(`.cdk-overlay-container ${selector}`);
+  }
+
   function text(element: HTMLElement, id: string): string {
-    return element.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? '';
+    return find(element, id)?.textContent?.trim() ?? '';
   }
 
   function click(element: HTMLElement, id: string): void {
-    element.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click();
+    find(element, id)?.click();
     fixture.detectChanges();
   }
 
@@ -141,7 +157,7 @@ describe('ReviewPanelComponent', () => {
 
     const element = await create();
 
-    expect(element.querySelector('[data-testid="review-panel"]')).toBeNull();
+    expect(find(element, 'review-panel')).toBeNull();
   });
 
   it('ac1_11_claims_an_unclaimed_request_with_its_version', async () => {
@@ -157,8 +173,8 @@ describe('ReviewPanelComponent', () => {
 
     expect(service.claim).toHaveBeenCalledWith(5, 3);
     expect(text(element, 'review-panel-reviewer')).toBe(SELF.name);
-    expect(element.querySelector('[data-testid="review-release"]')).not.toBeNull();
-    expect(element.querySelector('[data-testid="review-hand-over"]')).not.toBeNull();
+    expect(find(element, 'review-release')).not.toBeNull();
+    expect(find(element, 'review-hand-over')).not.toBeNull();
     expect(changed).toHaveBeenCalled();
   });
 
@@ -166,14 +182,14 @@ describe('ReviewPanelComponent', () => {
     service.item.mockReturnValue(of(item()));
     const element = await create();
 
-    const link = element.querySelector<HTMLAnchorElement>('[data-testid="review-correct"]');
+    const link = find(element, 'review-correct') as HTMLAnchorElement | null;
     expect(link?.textContent?.trim()).toBe('Виправити');
     expect(link?.getAttribute('href')).toBe('/awards/5/correct');
 
     TestBed.resetTestingModule();
     service.item.mockReturnValue(of(item({ reviewer: SELF })));
     const own = await create();
-    expect(own.querySelector('[data-testid="review-correct"]')).not.toBeNull();
+    expect(find(own, 'review-correct')).not.toBeNull();
   });
 
   it('ac3_1_does_not_offer_the_correction_of_a_request_a_colleague_holds', async () => {
@@ -181,7 +197,7 @@ describe('ReviewPanelComponent', () => {
 
     const element = await create();
 
-    expect(element.querySelector('[data-testid="review-correct"]')).toBeNull();
+    expect(find(element, 'review-correct')).toBeNull();
   });
 
   it('ac1_11_releases_an_own_request_and_reads_it_again', async () => {
@@ -193,7 +209,7 @@ describe('ReviewPanelComponent', () => {
 
     expect(service.release).toHaveBeenCalledWith(5, 3);
     expect(text(element, 'review-panel-notice')).toBe('Нагороду повернуто до черги.');
-    expect(element.querySelector('[data-testid="review-claim"]')).not.toBeNull();
+    expect(find(element, 'review-claim')).not.toBeNull();
   });
 
   it('ac1_11_hands_an_own_request_to_the_chosen_colleague', async () => {
@@ -211,7 +227,7 @@ describe('ReviewPanelComponent', () => {
   it('ac1_11_a_peer_cannot_take_over_but_a_dean_can_after_confirming', async () => {
     service.item.mockReturnValue(of(item({ reviewer: PEER })));
     let element = await create();
-    expect(element.querySelector('[data-testid="review-take-over"]')).toBeNull();
+    expect(find(element, 'review-take-over')).toBeNull();
 
     TestBed.resetTestingModule();
     permissions.set(readPermissions(token({ role_scopes: ['DEAN:9'] })));
@@ -280,7 +296,7 @@ describe('ReviewPanelComponent', () => {
   it('ac2_11_offers_the_four_decisions_on_an_own_or_unclaimed_request_only', async () => {
     service.item.mockReturnValue(of(item({ reviewer: PEER })));
     let element = await create();
-    expect(element.querySelector('[data-testid="review-decisions"]')).toBeNull();
+    expect(find(element, 'review-decisions')).toBeNull();
 
     TestBed.resetTestingModule();
     service.item.mockReturnValue(of(item()));
@@ -290,6 +306,30 @@ describe('ReviewPanelComponent', () => {
     expect(text(element, 'review-return')).toBe('Повернути на доопрацювання');
     expect(text(element, 'review-reject')).toBe('Відхилити');
     expect(text(element, 'review-escalate')).toBe('Передати декану');
+  });
+
+  it('ac9_2_21_keeps_approve_and_return_as_buttons_and_moves_the_rest_to_a_menu', async () => {
+    service.item.mockReturnValue(of(item({ reviewer: SELF })));
+    const element = await create();
+
+    const buttons = [...element.querySelectorAll('[data-testid="review-decisions"] > button')];
+    expect(buttons.map((button) => button.getAttribute('data-testid'))).toEqual([
+      'review-approve',
+      'review-return',
+      'review-more',
+    ]);
+    expect(element.querySelector('[data-testid="review-reject"]')).toBeNull();
+    expect(element.querySelector('[data-testid="review-release"]')).toBeNull();
+
+    click(element, 'review-more');
+    const items = [...document.querySelectorAll('.cdk-overlay-container [mat-menu-item]')];
+    expect(items.map((menuItem) => menuItem.getAttribute('data-testid'))).toEqual([
+      'review-reject',
+      'review-escalate',
+      'review-correct',
+      'review-hand-over',
+      'review-release',
+    ]);
   });
 
   it('ac2_11_sends_the_dialog_input_with_the_version_and_emits_the_outcome', async () => {
@@ -320,7 +360,7 @@ describe('ReviewPanelComponent', () => {
       comment: 'Варто декану',
     });
     expect(decided).toHaveBeenCalledWith(outcome);
-    expect(element.querySelector('[data-testid="review-panel"]')).toBeNull();
+    expect(find(element, 'review-panel')).toBeNull();
   });
 
   it('ac2_11_a_cancelled_dialog_decides_nothing', async () => {
@@ -340,7 +380,7 @@ describe('ReviewPanelComponent', () => {
     dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
     const element = await create();
 
-    expect(element.querySelector('[data-testid="review-escalate"]')).toBeNull();
+    expect(find(element, 'review-escalate')).toBeNull();
     click(element, 'review-approve');
     const failure = vi.fn();
     submitOf(0)({}).subscribe({ error: failure });
@@ -353,7 +393,7 @@ describe('ReviewPanelComponent', () => {
     service.item.mockReturnValue(of(item({ reviewer: SELF, canEscalate: false })));
     const element = await create();
 
-    expect(element.querySelector('[data-testid="review-escalate"]')).toBeNull();
+    expect(find(element, 'review-escalate')).toBeNull();
     expect(element.querySelector('[data-testid="review-approve"]')).not.toBeNull();
   });
 
@@ -371,7 +411,7 @@ describe('ReviewPanelComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('[data-testid="review-approve"]')).not.toBeNull();
-    expect(element.querySelector('[data-testid="review-escalate"]')).toBeNull();
+    expect(find(element, 'review-escalate')).toBeNull();
   });
 
   it('ac4_2_a_stale_answer_reloads_behind_the_dialog_and_the_retry_uses_the_new_version', async () => {
