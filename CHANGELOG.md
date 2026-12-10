@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Demo rollback: every deploy dumps the database first; a rollback to a tag older than the applied migrations restores the matching dump with restore_database
 - Unit analytics uses the shared widget layout: its sections can be hidden, shown and reordered, saved per person.
 - A category can be suggested when none fits; an administrator adds it or maps it to an existing one, and the award follows (9.2.19)
 - Demo seed with 120 fictional employees in twelve faculties and about 600 approved awards, so the university analytics, highlights and board report have data on the demo server

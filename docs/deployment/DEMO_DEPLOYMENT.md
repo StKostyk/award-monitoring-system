@@ -235,17 +235,37 @@ that has a fix (also on a rollback, so an old tag with a known hole is refused).
 newer major line than the one in use is accepted in `.trivyignore` with the affected feature, the reason the
 application is not exposed and an expiry date; after that date the scan fails again. It then copies
 `docker-compose.yaml`, `docker-compose.prod.yml`, `infra/caddy/Caddyfile`, `infra/minio/` and `infra/backup/` to
-`DEMO_DIR`, writes `.env.release` with the image names, then runs `pull`,
-`build backup` and `up -d --wait` with `--env-file .env.prod --env-file .env.release`. Its smoke test waits up to
+`DEMO_DIR`, writes `.env.release` with the image names, then runs `pull`, `build backup`, starts `postgres`, takes
+the pre-deploy dump (section 4) and runs `up -d --wait` with `--env-file .env.prod --env-file .env.release`. Its
+smoke test waits up to
 five minutes for `https://<SITE_ADDRESS>/.well-known/openid-configuration` to answer with the issuer
 `https://<SITE_ADDRESS>` and fails when a service other than `minio-init` is unhealthy or exited; a failure prints
 the last 50 log lines of those services. On the very first start the ClamAV signature download can outlast the
 wait (section 1): run the job again once `clamav` is healthy.
 
-**Rollback.** Actions → CI/CD Pipeline → Run workflow on `main` with `image_tag` set to an earlier `main-<sha>`
-(the tags of earlier runs are in GHCR): the build and test jobs are skipped and the job deploys that tag; a run
-started from another branch is skipped. Database
-migrations do not roll back; a tag older than a migration needs the restore of section 4.
+**Rollback.** When a deploy breaks the demo (the smoke test fails, or a feature fails after a green run) and a fix
+would take longer than the next session with users, I roll back to the last release that worked. Actions → CI/CD
+Pipeline → Run workflow on `main` with `image_tag` set to that `main-<sha>` (the tags of earlier runs are in GHCR):
+the build and test jobs are skipped and the job deploys that tag; a run started from another branch is skipped. The
+job reads the highest `V###` migration of that commit and compares it with the applied schema
+(`flyway_schema_history`):
+
+- **No migration in between:** the job deploys the old images; the database stays as it is.
+- **The database is newer:** Flyway on the old image would refuse the unknown migrations, so the job fails before
+  it stops anything and names the pre-deploy dump it would restore. Run it again with `restore_database` checked:
+  it takes a dump of the current state, stops `app` and `backup`, restores the newest pre-deploy dump within the
+  release's schema and starts the old images. The job log lists the pending erasure requests before and after the
+  restore: a request missing after it is entered again through psql. Every change after that dump (accounts,
+  awards, decisions) is lost;
+  uploaded objects stay in MinIO and the document sweep removes those no row points to. A fix forward is
+  usually cheaper than a rollback across a migration: prefer it when the defect is small.
+- **No dump that old** (expired after `BACKUP_KEEP_DAYS`, or the migration came before the first pre-deploy dump):
+  the job fails; restore a nightly backup from before the migration (section 4) with `app` stopped, then dispatch
+  the tag.
+
+A failed restore leaves the database unchanged and `app` stopped, while `.env.release` already names the old images:
+dispatch the latest tag again (no restore needed, the schema matches), rather than `sudo dc start` or `up` by hand,
+which would recreate `app` from the old image. Once the fix is on `main`, its deploy applies the migrations again.
 
 **Limits.** Every service logs through `json-file` with `max-size: 10m` and `max-file: 5`, so its logs stay under
 about 50 MB. Each has a `mem_limit` of about 1.5 times its peak measured on the rehearsal stack (Feature 9.2 PRD
@@ -360,6 +380,17 @@ The manifest is not signed: the backups are written on the server, so a signing 
 holding the backup account's key could therefore add a forged backup encrypted to the public key, though not read
 or remove the real ones. Restore only a time I picked from the nightly runs and compare the printed counts with the
 manifest before starting `app`.
+
+**Pre-deploy dumps.** Before every deploy the job runs `predeploy.sh dump` in a one-off `backup` container:
+`pg_dump -Fc` of the running database to `/var/lib/backup/predeploy/predeploy-<T>-v<N>.dump` on the volume
+`backup_state`, `N` being the highest applied migration. It waits for a running nightly backup (the same lock) and
+keeps the newest `BACKUP_PREDEPLOY_KEEP` (5) plus the newest dump of every other schema, so a run of deploys without
+migrations never pushes out the dump a rollback across one needs. Dumps older than `BACKUP_KEEP_DAYS` go at the
+next deploy or nightly backup, whichever comes first, so an erased account leaves them within the same 14 days as
+the remote backups. The dumps are not encrypted: they sit on the server's disk next
+to the database they copy, in a directory only root can read, and never leave it. They hold no document objects;
+the restore of a rollback (section 3) needs none, since migrations do not change the objects. `predeploy.sh restore`
+refuses while `app` holds database sessions and replays the dump in one transaction, like `restore.sh`.
 
 **Drill** (once before the defense, and after any change of `infra/backup/`): the steps 4 to 8 of the Feature 9.2
 manual verification on the rehearsal stack: one backup, a new draft with a PDF, an erasure due after the dump, the
