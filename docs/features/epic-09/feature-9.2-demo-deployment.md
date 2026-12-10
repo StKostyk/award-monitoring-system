@@ -630,6 +630,11 @@ service running, a scanned certificate PDF.
     awards where title_uk = 'Грамота обласного конкурсу'` gives the new category, NULL and 70. "Обрати наявну
     категорію" maps a second proposal to an existing category the same way; an employee opening
     `/admin/category-proposals` lands on the forbidden page.
+31. `http://localhost/awards` (employee with at least one award), 1280 px and 360 px: click the empty right part of a
+    row and its status chip. Expected: the award opens (a draft opens its form). Back on the list, a middle click on
+    the row opens the award in a new tab; Tab to a row (a focus ring frames the whole row), Enter opens it.
+    `http://localhost/reviews` (faculty secretary): a click anywhere on a row opens the award in the right pane;
+    ticking a row's checkbox only ticks it and leaves the pane as it was.
 
 ### Detours
 

@@ -129,6 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- A click anywhere on a row of My awards or Reviews opens the award; links keep middle click and keyboard use.
 - Units are picked from one searchable faculty-department tree, and category filters are typeaheads (9.2.18).
 - New award page: document preview beside the form with read fields outlined, a ready-to-submit panel without a document, UK/EN tabs, a category typeahead and a segmented recipient control (9.2.16).
 - Privacy notice 1.2, the invitation mail and the compliance documents name the public task (GDPR Art. 6(1)(e)) as the basis of the award record
