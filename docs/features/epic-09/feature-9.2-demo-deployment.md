@@ -894,8 +894,7 @@ instead of "no manifest". Undelivered mail and the lockout notice no longer log 
 §5.2 "Application logs"). The frontend image has a `.dockerignore`: the build context sent the local `node_modules`.
 The demo server gets `/usr/local/bin/dc` for Compose calls (DEMO_DEPLOYMENT §3).
 
-**Open findings** (recorded, no test): a rollback across a migration is not rehearsed on the server (9.2.26 added
-the pre-deploy dump and its restore, checked by `infra/backup/test.sh`; step 12 rehearses it); access tokens
+**Open findings** (recorded, no test): access tokens
 issued after a dump stay valid after its restore until they expire; the catch-up and the
 nightly erasure rely on the row locks without an IT. Fixed in 9.2.13 (SCRUM-203): the «На доопрацюванні» count is read
 again after every sent decision and batch; a link `?tab=rework&returned=<id>` to an award that has left the tab shows
@@ -904,9 +903,12 @@ clock change, like the other nightly jobs. The refactor sweep's cleanup items ar
 
 ### Run 2026-12-10
 
-Demo server 63.178.55.13, release #720 (main-4d18cc1), steps 11 and 36, from the development machine. Result: 2 pass.
+Demo server 63.178.55.13, release #720 (main-4d18cc1), steps 11 and 36, from the development machine; step 12
+after release #724 (main-0fb07ec). Result: 3 pass. The rollback across a migration, an open finding of the earlier
+runs, is rehearsed on the server (step 12).
 
 | Step | Result | Evidence |
 |---|---|---|
 | 11 | PASS | Release #717 had stayed on main-7bb1581 although its deploy was green (fixed in 9.2.28, SCRUM-264). Release #720 run 48561999545: deploy test 5 passed in the job, `predeploy-20261210T162132-v67.dump` (634 214 B) written, `deployed: …backend:main-4d18cc1, schema V67 before the deploy`, issuer `https://63.178.55.13.sslip.io`; award-backend/frontend/ocr main-4d18cc1 healthy; V068 and V069 applied; the dump is in `backup_state/predeploy/` |
+| 12 | PASS | Marker: draft award 622 by employee.fmi, created after the V67 dump. Dispatch main-7bb1581 without `restore_database` (run 48574123119): refused before stopping anything, naming V69 applied, V67 in the release and `predeploy-20261210T162132-v67.dump`; app stayed on main-4d18cc1. The first dispatch with restore (run 48574768108) failed in the job's deploy test, which inherited `RESTORE_DATABASE=true` (fixed in 9.2.29, SCRUM-265); server untouched. After release #724: dispatch main-7bb1581 with restore (run 48620923583) green; award-backend/frontend main-7bb1581; `max(version::int)` 67; award 622 gone; catch-up ran (0 erasures due, retention run 26, 0 orphaned objects). Dispatch main-0fb07ec (run 48632082304) green; award-backend main-0fb07ec; V068 and V069 applied again. `backup_state/predeploy/`: five dumps (v67, v69 ×3, v67), one per deploy |
 | 36 | PASS | dean.fmi, /analytics/units/9, from 2022 + compare 2019: URL `compareFrom=2019&compareTo=2019`, per-year note, awards 37 `+7 (+23 %)` vs 6 (7.4/yr vs 6), people 12 `+6 (+100 %)`; По 2020: 37 `+4 (+14 %)` vs 13. PDF header and CSV `previousPeriod` «2019–2020 (річні показники: періоди різної довжини)»; audit ANALYTICS_EXPORTED csv and pdf with compareFrom 2019, compareTo 2020. API overlap 2021–2023: 400 invalid-parameter `compareFrom`; half pair: 400 `compareTo`. Period change to 2023 clears the comparison (default 2019–2022); the first option drops the compare params. rector, /analytics/university same range: 320 `+20 (+7 %)` vs 120, note shown; board report header «Порівняно з 2019–2020 (річні показники…)», audit board-pdf with the compared years. Step text corrected: the tile caption is «до 2019», the CSV field is `previousPeriod` |
