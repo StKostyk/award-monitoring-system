@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
+import ua.edu.chnu.awards.analytics.dto.PeriodRequest;
 import ua.edu.chnu.awards.analytics.dto.UnitAnalytics;
 import ua.edu.chnu.awards.analytics.service.UnitAnalyticsService;
 import ua.edu.chnu.awards.audit.entity.AuditAction;
@@ -66,7 +67,23 @@ public class UnitReportExporter {
      */
     public ReportFile export(long unitId, Integer from, Integer to, ReportFormat format, ReportLanguage language,
                              long userId) {
-        UnitAnalytics analytics = unitAnalytics.of(unitId, from, to);
+        return export(unitId, PeriodRequest.of(from, to), format, language, userId);
+    }
+
+    /**
+     * Produces the report compared with the requested years and writes one {@link AuditAction#ANALYTICS_EXPORTED} row
+     * that names the period and the compared years.
+     *
+     * @param unitId   the unit
+     * @param request  the period and the compared years
+     * @param format   the file format
+     * @param language the language of the labels
+     * @param userId   the caller
+     * @return the file
+     */
+    public ReportFile export(long unitId, PeriodRequest request, ReportFormat format, ReportLanguage language,
+                             long userId) {
+        UnitAnalytics analytics = unitAnalytics.of(unitId, request);
         ReportWriter writer = writers.get(format);
         if (writer == null) {
             throw new IllegalStateException("No writer for " + format);
@@ -75,8 +92,10 @@ public class UnitReportExporter {
         UnitReport report = assembler.assemble(analytics, language, ZonedDateTime.now(clock), producer);
         byte[] content = writer.write(report);
         YearRange period = analytics.period();
+        YearRange compared = analytics.previousPeriod();
         audit.record(AuditAction.ANALYTICS_EXPORTED, AuditEntityConstants.ANALYTICS, userId, unitId,
             Map.of("format", format.extension(), "from", period.from(), "to", period.to(),
+                "compareFrom", compared.from(), "compareTo", compared.to(),
                 "language", language.code(), "peopleNamed", report.peopleNamed()));
         return new ReportFile(fileName(analytics.unit().code(), unitId, period, format), format, content);
     }

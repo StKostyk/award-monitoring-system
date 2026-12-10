@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import ua.edu.chnu.awards.analytics.dto.ComplianceSummary;
+import ua.edu.chnu.awards.analytics.dto.PeriodRequest;
 import ua.edu.chnu.awards.analytics.dto.UniversityAnalytics;
 import ua.edu.chnu.awards.analytics.service.UniversityAnalyticsService;
 import ua.edu.chnu.awards.analytics.service.UniversityComplianceService;
@@ -70,16 +71,30 @@ public class BoardReportExporter {
      * @return the PDF
      */
     public ReportFile export(Integer from, Integer to, ReportLanguage language, long userId) {
-        UniversityAnalytics analytics = universityAnalytics.of(from, to);
+        return export(PeriodRequest.of(from, to), language, userId);
+    }
+
+    /**
+     * Produces the report compared with the requested years and writes one {@link AuditAction#ANALYTICS_EXPORTED} row
+     * that names the period and the compared years.
+     *
+     * @param request  the period and the compared years
+     * @param language the language of the labels
+     * @param userId   the caller
+     * @return the PDF
+     */
+    public ReportFile export(PeriodRequest request, ReportLanguage language, long userId) {
+        UniversityAnalytics analytics = universityAnalytics.of(request);
         ComplianceSummary summary = compliance.summary();
         String producer = users.findById(userId).map(BoardReportExporter::fullName).orElse("");
         BoardReport report = assembler.assemble(analytics, summary, language, ZonedDateTime.now(clock), producer);
         byte[] content = writer.write(report);
         YearRange period = analytics.period();
+        YearRange compared = analytics.previousPeriod();
         long universityId = analytics.unit().id();
         audit.record(AuditAction.ANALYTICS_EXPORTED, AuditEntityConstants.ANALYTICS, userId, universityId,
-            Map.of("format", FORMAT, "from", period.from(), "to", period.to(), "language", language.code(),
-                "peopleNamed", 0L));
+            Map.of("format", FORMAT, "from", period.from(), "to", period.to(), "compareFrom", compared.from(),
+                "compareTo", compared.to(), "language", language.code(), "peopleNamed", 0L));
         return new ReportFile(fileName(analytics.unit().code(), universityId, period), ReportFormat.PDF, content);
     }
 

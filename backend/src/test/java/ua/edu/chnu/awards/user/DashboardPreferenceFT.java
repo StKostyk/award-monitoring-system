@@ -64,6 +64,18 @@ class DashboardPreferenceFT extends AbstractFunctionalTest {
     }
 
     @Test
+    void ac9_2_24_theUnitAnalyticsLayoutIsStoredAndReadBack() {
+        Map<String, Object> body = Map.of("colorScheme", "SYSTEM", "layouts",
+            Map.of("UNIT_ANALYTICS", Map.of("order", List.of("HIGHLIGHTS", "TOTALS"), "hidden", List.of("BY_SOURCE"))));
+
+        put(body).statusCode(HttpStatus.OK.value());
+
+        as(token).get(PREFERENCES).then().statusCode(HttpStatus.OK.value())
+            .body("layouts.UNIT_ANALYTICS.order", contains("HIGHLIGHTS", "TOTALS"))
+            .body("layouts.UNIT_ANALYTICS.hidden", contains("BY_SOURCE"));
+    }
+
+    @Test
     void ac1_1_withoutASavedChoiceTheSchemeIsSystemAndTheLayoutsDefault() {
         as(token).get(PREFERENCES).then().statusCode(HttpStatus.OK.value())
             .header("Cache-Control", equalTo("no-store"))

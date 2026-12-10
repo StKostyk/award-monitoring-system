@@ -69,12 +69,17 @@ public class UnitStatistics {
              group by award_year, award_month
             """;
         OWNERS = """
-            select a.user_id, a.organization_id, a.award_date >= make_date(:currentFrom, 1, 1) as current_period,
+            select a.user_id, a.organization_id,
+                   a.award_date between make_date(:currentFrom, 1, 1) and make_date(:currentTo, 12, 31)
+                       as current_period,
                    count(*) as awards, max(array_position(""" + LEVEL_ORDER + """
             , cast(c.level as text))) as level_rank
               from awards a
               join award_categories c on c.category_id = a.category_id
-             where a.recipient_org_id is null and\s""" + COUNTED + """
+             where a.recipient_org_id is null
+               and (a.award_date between make_date(:currentFrom, 1, 1) and make_date(:currentTo, 12, 31)
+                    or a.award_date between make_date(:compareFrom, 1, 1) and make_date(:compareTo, 12, 31))
+               and\s""" + COUNTED + """
              group by a.user_id, a.organization_id, current_period
             """;
         SOURCES = """
@@ -125,7 +130,7 @@ public class UnitStatistics {
      * Counted personal awards per owner and organisation, split into the previous period and the period.
      *
      * @param organizationIds the organisations of the submission
-     * @param previous        the previous period, ending the year before the period starts
+     * @param previous        the compared years, before or after the period, not overlapping it
      * @param period          the calendar years
      * @return the counts with the highest level
      */
@@ -133,8 +138,10 @@ public class UnitStatistics {
         if (organizationIds.isEmpty()) {
             return List.of();
         }
-        MapSqlParameterSource parameters = counted(organizationIds, new YearRange(previous.from(), period.to()))
-            .addValue("currentFrom", period.from());
+        YearRange span = new YearRange(Math.min(previous.from(), period.from()), Math.max(previous.to(), period.to()));
+        MapSqlParameterSource parameters = counted(organizationIds, span)
+            .addValue("currentFrom", period.from()).addValue("currentTo", period.to())
+            .addValue("compareFrom", previous.from()).addValue("compareTo", previous.to());
         return jdbc.query(OWNERS, parameters, (row, index) -> new OwnerAwardCount(row.getLong("user_id"),
             row.getLong("organization_id"), row.getBoolean("current_period"), row.getLong(AWARDS),
             RecognitionLevel.values()[row.getInt("level_rank") - 1]));

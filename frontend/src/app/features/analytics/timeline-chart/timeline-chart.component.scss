@@ -2,6 +2,19 @@
   display: block;
 }
 
+.timeline__scroll {
+  max-height: 28rem;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--app-card-radius);
+}
+
+.timeline__scroll:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
 .road {
   --road-row: 7.25rem;
   --road-gap: 2rem;
@@ -74,16 +87,16 @@
   white-space: nowrap;
 }
 
-.road__start {
-  inset-inline-start: var(--road-inset);
-}
-
 .road__today {
-  inset-inline-end: var(--road-inset);
+  inset-inline-start: var(--road-inset);
   color: var(--mat-sys-primary);
 }
 
-.road__lane--back .road__today {
+.road__start {
+  inset-inline-end: var(--road-inset);
+}
+
+.road__lane--back .road__start {
   inset-inline: var(--road-inset) auto;
 }
 
@@ -186,6 +199,10 @@
 }
 
 .feed__filters {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  background: var(--app-pane);
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -274,6 +291,13 @@
   font-size: 0.75rem;
   color: var(--app-muted);
   overflow-wrap: anywhere;
+}
+
+.timeline__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
 }
 
 .timeline__more a {

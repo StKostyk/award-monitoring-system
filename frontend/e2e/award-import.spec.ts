@@ -61,7 +61,7 @@ test.describe('award import', () => {
     await userRow(page, lastName).click();
     await page.getByTestId('person-award-link').click();
 
-    await expect(page.getByTestId('award-detail-title')).toHaveText(title);
+    await expect(page.getByTestId('page-heading')).toHaveText(title);
     await expect(page.getByTestId('award-detail-status')).toHaveText('Затверджено');
     await expect(page.getByTestId('award-detail-imported')).toHaveText('Імпортовано');
   });

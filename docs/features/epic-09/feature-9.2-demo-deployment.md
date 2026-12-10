@@ -635,6 +635,35 @@ service running, a scanned certificate PDF.
     the row opens the award in a new tab; Tab to a row (a focus ring frames the whole row), Enter opens it.
     `http://localhost/reviews` (faculty secretary): a click anywhere on a row opens the award in the right pane;
     ticking a row's checkbox only ticks it and leaves the pane as it was.
+32. `http://localhost/reviews` (faculty secretary with a queue), 1280 px: open a request. Expected: the card shows
+    "Затвердити" and "Інші дії"; the menu holds return, hand over, pass to the next level (when there is one) and
+    reject; A and R still approve and return. Tick two rows: the bar shows "Затвердити (2)", "Інші дії" (return,
+    reject, pass on) and "Зняти вибір". Open the award (`/awards/<id>`): the title and state chip sit in the shared
+    page header (same size and place as on My awards); the review panel shows "Затвердити", "Повернути на
+    доопрацювання" and "Інші дії" (reject, pass on, correct, claim or hand over and release). A colleague's request
+    shows only "Взяти на себе" when the reviewer may take it over.
+33. At 1280 px and 360 px, uk and en, open `/awards`, `/awards/new`, `/awards/<id>`, `/reviews`, `/command-centre`
+    (secretary), `/hall-of-fame`, `/admin/import` (administrator) and `/units/<department>/achievements`. Expected:
+    every title has the same size and place (shared page header); the award, its form, the correction page and a
+    department show a breadcrumb (My awards or Reviews / …, faculty / department) whose first step opens the parent
+    page; header buttons sit right of the title on a wide screen and wrap below it at 360 px.
+34. `http://localhost/dashboard` (lecturer with many approved awards), 1280 px and 360 px. Expected: the timeline
+    widget stops at about 28 rem and scrolls inside (mouse wheel, or Tab to it and arrow keys); the newest award comes
+    first ("сьогодні" flag at the start of the road, the oldest year at its end); "Усі нагороди →" under the widget
+    opens `/awards`, also when the list is not cut short.
+35. `http://localhost/analytics/units/9` (dean.fmi), 1280 px: "Налаштувати" above the widgets; move "Що вирізняється"
+    to the top, hide "За організаціями, що нагородили", press "Готово". Expected: the page shows the new order without
+    that widget; after a reload (and on another browser with the same account) the order holds; a department
+    (`/analytics/units/<department>`) has no "Порівняння кафедр" in the list; "Скинути" restores the default order.
+    The unit list stays in the side column under "Підсумок" and is not part of the list.
+36. `http://localhost/analytics/units/9` (dean.fmi), period 2022–2026: under the period choose "Порівняно з" = 2019.
+    Expected: the address gains `compareFrom=2019&compareTo=2019`, the tiles say "порівняно з 2019", the note
+    "Періоди різної довжини: зміни порівнюють кількість нагород за рік." appears and the change percent compares
+    the 5-year count / 5 with the 2019 count. Set "По" = 2020: the comparison becomes 2019–2020. Export PDF and CSV:
+    the header field "Порівняно з" reads "2019–2020 (річні показники: періоди різної довжини)" and the audit row has
+    `compareFrom` 2019, `compareTo` 2020. `GET /api/v1/analytics/units/9?compareFrom=2021&compareTo=2023` answers
+    400 `invalid-parameter` naming `compareFrom` (overlap). Changing the period clears the comparison; the first
+    option returns to the previous period. Same on `/analytics/university` (rector) and its board report.
 
 ### Detours
 

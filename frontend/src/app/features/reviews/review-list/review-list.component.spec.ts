@@ -229,6 +229,14 @@ describe('ReviewListComponent', () => {
     return element().querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? '';
   }
 
+  function batchItem(testId: string): HTMLElement | null {
+    if (!document.querySelector('.mat-mdc-menu-panel')) {
+      element().querySelector<HTMLElement>('[data-testid="batch-more"]')?.click();
+      fixture.detectChanges();
+    }
+    return document.querySelector<HTMLElement>(`.cdk-overlay-container [data-testid="${testId}"]`);
+  }
+
   function confirmWith(comment?: string): void {
     dialog.open.mockImplementation((_, config: { data: DecisionDialogData }) => ({
       afterClosed: () =>
@@ -748,9 +756,29 @@ describe('ReviewListComponent', () => {
 
     expect(text('batch-selected')).toBe('Вибрано: 2');
     expect(text('batch-approve')).toBe('Затвердити (2)');
-    expect(text('batch-escalate')).toBe('Передати декану');
+    expect(batchItem('batch-escalate')?.textContent?.trim()).toBe('Передати декану');
     tick('batch-select-all');
     expect(element().querySelector('[data-testid="batch-actions"]')).toBeNull();
+  });
+
+  it('ac9_2_21_the_action_bar_shows_approve_and_keeps_the_other_decisions_in_a_menu', async () => {
+    await create();
+    load([reviewItem()]);
+    tick('batch-select');
+
+    const buttons = [...element().querySelectorAll('[data-testid="batch-actions"] > button')];
+    expect(buttons.map((button) => button.getAttribute('data-testid'))).toEqual([
+      'batch-approve',
+      'batch-more',
+      'batch-clear',
+    ]);
+    batchItem('batch-return');
+    const items = [...document.querySelectorAll('.cdk-overlay-container [mat-menu-item]')];
+    expect(items.map((entry) => entry.getAttribute('data-testid'))).toEqual([
+      'batch-return',
+      'batch-reject',
+      'batch-escalate',
+    ]);
   });
 
   it('3_4_18_ac2_an_audit_sample_row_is_marked_and_never_enters_a_batch', async () => {
@@ -789,7 +817,7 @@ describe('ReviewListComponent', () => {
 
     tick('batch-select-all');
 
-    expect(text('batch-escalate')).toBe('Передати на вищий рівень');
+    expect(batchItem('batch-escalate')?.textContent?.trim()).toBe('Передати на вищий рівень');
   });
 
   it('ac4_1_ac4_7_a_batch_removes_decided_rows_and_keeps_the_failed_selected', async () => {
@@ -927,7 +955,7 @@ describe('ReviewListComponent', () => {
     confirmWith('Потребує рішення декана');
     tick('batch-select');
 
-    element().querySelector<HTMLElement>('[data-testid="batch-escalate"]')?.click();
+    batchItem('batch-escalate')?.click();
 
     expect(dialog.open.mock.calls[0][1].data.target).toBe('DEAN');
     expect(reviews.decideBatch).toHaveBeenCalledWith(
@@ -941,7 +969,7 @@ describe('ReviewListComponent', () => {
     dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
     tick('batch-select');
 
-    element().querySelector<HTMLElement>('[data-testid="batch-return"]')?.click();
+    batchItem('batch-return')?.click();
 
     expect(reviews.decideBatch).not.toHaveBeenCalled();
   });
@@ -955,7 +983,7 @@ describe('ReviewListComponent', () => {
       confirmWith('Не відповідає положенню');
       tick('batch-select');
 
-      element().querySelector<HTMLElement>('[data-testid="batch-reject"]')?.click();
+      batchItem('batch-reject')?.click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.busy()).toBe(false);

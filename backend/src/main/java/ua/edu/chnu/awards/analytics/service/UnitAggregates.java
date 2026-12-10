@@ -33,16 +33,18 @@ public class UnitAggregates {
      * The aggregates of a unit.
      *
      * @param unitId   the unit, its subtree included
-     * @param previous the previous period
+     * @param previous the compared years, by default the previous period of the same length
      * @param period   the calendar years
      * @return the counts, with the time they were read
      */
-    @Cacheable(cacheNames = CACHE, key = "#unitId + ':' + #period.from() + ':' + #period.to()")
+    @Cacheable(cacheNames = CACHE, key = "#unitId + ':' + #period.from() + ':' + #period.to() + ':' + #previous.from()"
+        + " + ':' + #previous.to()")
     @Transactional(readOnly = true)
     public UnitFigures of(long unitId, YearRange previous, YearRange period) {
         Instant generatedAt = Instant.now(clock);
         Set<Long> subtree = tree.subtree(unitId);
-        return new UnitFigures(generatedAt, statistics.counts(subtree, new YearRange(previous.from(), period.to())),
+        YearRange span = new YearRange(Math.min(previous.from(), period.from()), Math.max(previous.to(), period.to()));
+        return new UnitFigures(generatedAt, statistics.counts(subtree, span),
             statistics.owners(subtree, previous, period), statistics.sources(subtree, period),
             statistics.sources(subtree, previous), statistics.members(subtree),
             statistics.months(subtree, new YearRange(period.to() - 1, period.to())));

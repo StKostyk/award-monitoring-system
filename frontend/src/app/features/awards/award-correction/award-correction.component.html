@@ -1,4 +1,18 @@
-<h1 class="award-correction__title">{{ 'awards.correction.title' | transloco }}</h1>
+<app-page-header
+  [heading]="'awards.correction.title' | transloco"
+  [crumbs]="
+    id() > 0
+      ? [
+          { label: 'reviews.title' | transloco, link: '/reviews' },
+          { label: 'awards.correction.award' | transloco, link: ['/awards', id()] },
+          { label: 'awards.correction.title' | transloco },
+        ]
+      : [
+          { label: 'reviews.title' | transloco, link: '/reviews' },
+          { label: 'awards.correction.title' | transloco },
+        ]
+  "
+/>
 
 @if (loading() || saving()) {
   <mat-progress-bar

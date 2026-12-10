@@ -7,6 +7,7 @@ import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { canReadUniversityAnalytics } from '../../../../core/auth/permissions';
+import { PageHeaderComponent } from '../../../../shared/layout/page-header.component';
 import { landingUnit } from '../../rail/analytics-units';
 import { UnitAnalyticsActions } from '../store/unit-analytics.actions';
 import { unitAnalyticsFeature } from '../store/unit-analytics.feature';
@@ -17,10 +18,10 @@ import { unitAnalyticsFeature } from '../store/unit-analytics.feature';
  */
 @Component({
   selector: 'app-unit-analytics-entry',
-  imports: [MatButton, MatProgressBar, TranslocoPipe],
+  imports: [MatButton, MatProgressBar, PageHeaderComponent, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="entry__title">{{ 'unitAnalytics.title' | transloco }}</h1>
+    <app-page-header [heading]="'unitAnalytics.title' | transloco" />
     @switch (status()) {
       @case ('failed') {
         <div class="entry__problem" role="alert" data-testid="unit-analytics-units-error">
@@ -41,11 +42,6 @@ import { unitAnalyticsFeature } from '../store/unit-analytics.feature';
     }
   `,
   styles: `
-    .entry__title {
-      font: var(--mat-sys-headline-small);
-      margin: 0 0 16px;
-    }
-
     .entry__problem {
       color: var(--mat-sys-error);
     }

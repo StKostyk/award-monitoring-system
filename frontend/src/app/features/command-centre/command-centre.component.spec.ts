@@ -205,7 +205,7 @@ describe('CommandCentreComponent', () => {
       'Approve',
       'Approve',
     ]);
-    expect(element('centre-unit')?.textContent).toContain('Faculty of Mathematics');
+    expect(element('page-subtitle')?.textContent).toContain('Faculty of Mathematics');
   });
 
   it('ac5_1_holds_a_confirmed_decision_hides_the_request_and_refreshes_after_the_send', async () => {

@@ -31,6 +31,7 @@ import ua.edu.chnu.awards.analytics.dto.UnitFigures;
 import ua.edu.chnu.awards.analytics.dto.UnitTotals;
 import ua.edu.chnu.awards.analytics.dto.UnitYearCount;
 import ua.edu.chnu.awards.award.dto.SourceSpelling;
+import ua.edu.chnu.awards.award.dto.YearRange;
 import ua.edu.chnu.awards.award.entity.RecognitionLevel;
 
 class UnitFiguresHelperTest {
@@ -54,6 +55,23 @@ class UnitFiguresHelperTest {
         assertThat(totals).extracting(UnitTotals::personal, UnitTotals::unitAwards, UnitTotals::verified,
             UnitTotals::members).containsExactly(3L, 3L, 1L, 5L);
         assertThat(totals.perHundredMembers()).isEqualByComparingTo("120.0");
+    }
+
+    @Test
+    void ac9_2_25_aChosenSingleYearIsComparedByItsPerYearRate() {
+        UnitFigures figures = figures(
+            List.of(count(DAI, 2024, MINISTRY, false, 5, 0), count(DAI, 2025, GRANT, false, 5, 0),
+                count(DAI, 2018, MINISTRY, false, 4, 0), count(DAI, 2019, MINISTRY, false, 9, 0)),
+            List.of(), List.of(), List.of());
+        YearRange compared = new YearRange(2018, 2018);
+
+        UnitTotals totals = UnitFiguresHelper.totals(figures, PERIOD, compared);
+
+        assertThat(totals.approved()).extracting(Figure::current, Figure::previous, Figure::delta)
+            .containsExactly(10L, 4L, -10L);
+        assertThat(totals.approved().deltaPercent()).isEqualByComparingTo("-50.0");
+        assertThat(UnitFiguresHelper.byCategory(figures, PERIOD, compared))
+            .extracting(CategoryComparison::previous).containsExactlyInAnyOrder(4L, 0L);
     }
 
     @Test

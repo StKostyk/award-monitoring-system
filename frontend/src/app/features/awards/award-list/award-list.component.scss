@@ -1,19 +1,5 @@
 @use 'sass:string';
 
-.awards__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.awards__title {
-  font: var(--mat-sys-headline-small);
-  margin: 0;
-}
-
 .awards__filters {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

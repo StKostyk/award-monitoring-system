@@ -121,7 +121,7 @@ describe('HallOfFameComponent', () => {
     fixture.detectChanges();
 
     expect(widgets()).toEqual(['KPI', 'TREND', 'RACE', 'RECORDS', 'FACT', 'TOP', 'LEVEL_MAP']);
-    expect(element('hall-unit')?.textContent).toContain('Chernivtsi National University');
+    expect(element('page-subtitle')?.textContent).toContain('Chernivtsi National University');
     expect(element('hall-analytics')?.getAttribute('href')).toBe('/analytics/university');
     expect(element('board-report')).not.toBeNull();
     expect(element('widget-TOP')?.textContent).toContain('Leading faculties');
