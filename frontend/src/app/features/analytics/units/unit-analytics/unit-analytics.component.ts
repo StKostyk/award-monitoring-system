@@ -14,6 +14,7 @@ import { DashboardLayoutComponent } from '../../../../shared/dashboard/dashboard
 import { DashboardWidgetDirective } from '../../../../shared/dashboard/dashboard-widget.directive';
 import { PageHeaderComponent } from '../../../../shared/layout/page-header.component';
 import { PaneComponent } from '../../../../shared/layout/pane.component';
+import { SplitComponent } from '../../../../shared/layout/split.component';
 import { organizationName } from '../../../../shared/organization-name';
 import { StatusPageComponent } from '../../../../shared/status-page/status-page.component';
 import { RECOGNITION_LEVELS, categoryName } from '../../../awards/awards.service';
@@ -58,6 +59,7 @@ import { UnitTrendChartComponent } from '../unit-trend-chart/unit-trend-chart.co
     PeriodSelectComponent,
     RouterLink,
     SourceChartComponent,
+    SplitComponent,
     StatusPageComponent,
     TopPerformersComponent,
     TranslocoPipe,

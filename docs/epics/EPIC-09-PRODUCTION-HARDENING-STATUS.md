@@ -135,10 +135,11 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6x | 9.2.18 Searchable unit and category filters | 9.2 | 5 | SCRUM-254 | #695 | no | Done |
 | 6y | 9.2.19 Suggest a category when none fits | 9.2 | 5 | SCRUM-255 | #696 | no | Done |
 | 6z | 9.2.20 Open an award by clicking its whole row | 9.2 | 2 | SCRUM-256 | #697 | no | Done |
-| 6za | 9.2.24 Customisable widgets on Unit analytics | 9.2 | 3 | SCRUM-260 | #701 | no | In review |
-| 6za | 9.2.23 Timeline widget keeps its height and scrolls | 9.2 | 1 | SCRUM-259 | #700 | no | In review |
-| 6za | 9.2.22 One page header across pages | 9.2 | 3 | SCRUM-258 | #699 | no | In review |
-| 6za | 9.2.21 Fewer buttons on Reviews and the reviewed award | 9.2 | 3 | SCRUM-257 | #698 | no | In review |
+| 6za | 9.2.27 Unit analytics: save each widget once and keep the unit list while loading | 9.2 | 1 | SCRUM-263 | #713 | no | In review |
+| 6za | 9.2.24 Customisable widgets on Unit analytics | 9.2 | 3 | SCRUM-260 | #701 | no | Done |
+| 6za | 9.2.23 Timeline widget keeps its height and scrolls | 9.2 | 1 | SCRUM-259 | #700 | no | Done |
+| 6za | 9.2.22 One page header across pages | 9.2 | 3 | SCRUM-258 | #699 | no | Done |
+| 6za | 9.2.21 Fewer buttons on Reviews and the reviewed award | 9.2 | 3 | SCRUM-257 | #698 | no | Done |
 | 7 | 9.1.3 Backend-for-frontend with an HttpOnly session cookie (stretch) | 9.1 | 8 | SCRUM-135 | #376 | no | Planned |
 
 Total: 24 points without the stretch, 32 with it; sprints 7 to 9 (2026-10-29 to 2026-11-15), the server in sprint 9.
