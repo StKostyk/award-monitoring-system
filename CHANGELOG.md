@@ -209,6 +209,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- A rollback dispatch with restore_database no longer fails in the deploy script test before reaching the server.
 - Demo deploys run every step (a pre-deploy call no longer swallows the rest of the script) and fail when a service is not on the release image.
 - A customised Unit analytics layout saves each widget once, and the unit list keeps its side column while a unit loads or fails (9.2.27)
 - Analytics panes, role panel buttons and the review filters keep a gap at every width (9.2.17).

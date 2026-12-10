@@ -2,6 +2,8 @@
 # Script test of deploy.sh (9.2.28) with a stub docker first on PATH whose every call reads stdin: every step runs,
 # the schema numbers are checked, the rollback guard and restore, and the image check. Needs no containers.
 set -euo pipefail
+# the deploy job exports RESTORE_DATABASE for the whole job; every case sets its own inputs and stub switches
+unset TARGET_SCHEMA RESTORE_DATABASE STUB_NO_DUMP STUB_STOPPED STUB_APP_IMAGE
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
