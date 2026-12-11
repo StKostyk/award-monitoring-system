@@ -61,6 +61,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   ),
   entry('delegations', '/delegations', 'delegations.title', 'arrow-left-right', canDelegate),
   entry('compliance', '/compliance', 'compliance.title', 'shield-check', canReadCompliance),
+  entry('privacy-centre', '/privacy', 'privacy.centre.menu', 'shield', ANYONE),
 ];
 
 /**
