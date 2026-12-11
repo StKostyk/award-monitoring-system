@@ -90,6 +90,7 @@ describe('CommandPaletteComponent', () => {
               awards: { title: 'Мої нагороди' },
               analytics: { title: 'Моя аналітика' },
               achievements: { title: 'Досягнення' },
+              privacy: { centre: { menu: 'Конфіденційність і мої дані' } },
               reviews: { title: 'Розгляд' },
               admin: { users: { title: 'Користувачі' } },
             },
@@ -112,7 +113,12 @@ describe('CommandPaletteComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   it('ac3_4_lists_the_sections_the_person_may_open', () => {
-    expect(labels()).toEqual(['Мої нагороди', 'Моя аналітика', 'Досягнення']);
+    expect(labels()).toEqual([
+      'Мої нагороди',
+      'Моя аналітика',
+      'Досягнення',
+      'Конфіденційність і мої дані',
+    ]);
     expect(input().getAttribute('aria-activedescendant')).toBe('palette-section-awards');
   });
 
@@ -131,7 +137,7 @@ describe('CommandPaletteComponent', () => {
 
   it('ac3_5_filters_sections_by_name_from_two_characters', () => {
     type('н');
-    expect(labels()).toHaveLength(3);
+    expect(labels()).toHaveLength(4);
 
     type('НАГ');
 
@@ -139,7 +145,7 @@ describe('CommandPaletteComponent', () => {
   });
 
   it('ac9_2_finds_sections_from_text_typed_in_decomposed_form', () => {
-    type('Мої'.normalize('NFD'));
+    type('Мої н'.normalize('NFD'));
 
     expect(labels()).toEqual(['Мої нагороди']);
   });
@@ -183,7 +189,7 @@ describe('CommandPaletteComponent', () => {
       )
       .mockReturnValueOnce(of(page([award(3, 'Мої нагороди 2025')])));
 
-    type('мої');
+    type('нагор');
     vi.advanceTimersByTime(PALETTE_DEBOUNCE_MS);
     fixture.detectChanges();
     expect(labels()).toEqual(['Мої нагороди']);

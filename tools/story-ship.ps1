@@ -98,8 +98,8 @@ if ($Base -ne 'develop') {
     }
 }
 git fetch --quiet origin $Base 2>$null
-git show-ref --verify --quiet "refs/heads/$Base"
-$baseRef = if ($LASTEXITCODE) { "origin/$Base" } else { $Base }
+git show-ref --verify --quiet "refs/remotes/origin/$Base"
+$baseRef = if ($LASTEXITCODE) { $Base } else { "origin/$Base" }
 
 if ($SkipGate) {
     if (@(git diff --name-only --merge-base "origin/$Base" -- backend).Count) {

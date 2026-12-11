@@ -135,8 +135,10 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6x | 9.2.18 Searchable unit and category filters | 9.2 | 5 | SCRUM-254 | #695 | no | Done |
 | 6y | 9.2.19 Suggest a category when none fits | 9.2 | 5 | SCRUM-255 | #696 | no | Done |
 | 6z | 9.2.20 Open an award by clicking its whole row | 9.2 | 2 | SCRUM-256 | #697 | no | Done |
-| 6za | 9.7.25 Unit filter matches the other filter fields | 9.7 | 1 | SCRUM-268 | #730 | no | In review |
-| 6za | 9.7.24 Unit analytics: period controls share the toolbar row | 9.7 | 1 | SCRUM-267 | #728 | no | In review |
+| 6za | 9.7.27 Board report PDF: key figures on the first page | 9.7 | 1 | SCRUM-270 | #736 | no | In review |
+| 6za | 9.7.26 Add a menu link to the privacy page and point the dev server at 127.0.0.1 | 9.7 | 1 | SCRUM-269 | #734 | no | Done |
+| 6za | 9.7.25 Unit filter matches the other filter fields | 9.7 | 1 | SCRUM-268 | #730 | no | Done |
+| 6za | 9.7.24 Unit analytics: period controls share the toolbar row | 9.7 | 1 | SCRUM-267 | #728 | no | Done |
 | 6za | 9.7.23 Conditional risk mode uses its own epsilon (0.05) | 9.7 | 2 | SCRUM-266 | #726 | no | Done |
 | 6za | 9.2.29 Deploy script test inherits the dispatch inputs and blocks a rollback with restore | 9.2 | 1 | SCRUM-265 | #722 | no | Done |
 | 6za | 9.2.28 Deploy stops after the first pre-deploy step and reports success | 9.2 | 2 | SCRUM-264 | #718 | no | Done |

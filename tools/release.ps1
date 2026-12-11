@@ -93,3 +93,5 @@ if ($open) {
 } else {
     gh pr create --base main --head develop --title $title --body-file $bodyFile
 }
+Write-Host ("After the merge, deploy-demo deploys the tag main-<first 7 characters of the merge commit>: " +
+    "git fetch origin main; 'main-' + (git rev-parse --short=7 origin/main)")
