@@ -210,6 +210,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README rewritten as a plain project description: scope, delivered epics, technology, local start and a map of the main documents; the phase-by-phase lists of the planning stage are left to the documents themselves
 
 ### Fixed
+- Board report PDF: the key figures follow the title block on page 1 instead of a mostly blank cover page
 - The privacy centre has its own side-menu and command-palette entry; the development build calls the API on 127.0.0.1.
 - The unit filter on the achievement and review lists uses the same outline look as the other filter fields.
 - Unit analytics: the period and comparison selects share the toolbar row with Customise instead of stacking above it.
