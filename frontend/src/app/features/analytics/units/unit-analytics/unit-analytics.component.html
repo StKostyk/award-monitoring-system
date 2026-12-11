@@ -39,26 +39,10 @@
       [attr.aria-busy]="updating()"
       data-testid="unit-analytics-body"
     >
-      <div class="units__period">
-        <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
-        @if (analytics(); as data) {
-          <app-compare-select
-            [period]="data.period"
-            [compared]="comparedYears() ?? data.previousPeriod"
-            [chosen]="compareChosen()"
-            (compare)="compare($event)"
-          />
-        }
-        @if (loading()) {
-          <mat-progress-bar
-            mode="indeterminate"
-            [attr.aria-label]="'app.loading' | transloco"
-            data-testid="unit-analytics-loading"
-          />
-        }
-      </div>
-
       @if (problem() || !analytics()) {
+        <div class="units__period">
+          <ng-container [ngTemplateOutlet]="periodRow" />
+        </div>
         @if (units().length > 0) {
           <app-split stickySide>
             <div splitSide class="split__stack">
@@ -80,6 +64,9 @@
           [side]="side"
           stickySide
         >
+          <div layoutBarLead class="units__period">
+            <ng-container [ngTemplateOutlet]="periodRow" />
+          </div>
           @if (units().length > 0) {
             <div layoutSideEnd>
               <ng-container [ngTemplateOutlet]="rail" />
@@ -195,6 +182,25 @@
         </app-dashboard-layout>
       }
     </div>
+
+    <ng-template #periodRow>
+      <app-period-select [period]="period()" (choose)="choose($event)" (allYears)="allYears()" />
+      @if (analytics(); as data) {
+        <app-compare-select
+          [period]="data.period"
+          [compared]="comparedYears() ?? data.previousPeriod"
+          [chosen]="compareChosen()"
+          (compare)="compare($event)"
+        />
+      }
+      @if (loading()) {
+        <mat-progress-bar
+          mode="indeterminate"
+          [attr.aria-label]="'app.loading' | transloco"
+          data-testid="unit-analytics-loading"
+        />
+      }
+    </ng-template>
 
     <ng-template #failure>
       <div class="units__problem" role="alert" data-testid="unit-analytics-error">

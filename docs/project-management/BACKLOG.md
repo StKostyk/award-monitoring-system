@@ -315,6 +315,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.21 | Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 3 | ✅ Done | SCRUM-247 | [#678](https://github.com/StKostyk/award-monitoring-system/issues/678) |
 | 9.7.22 | Compare the chosen field model with the (field, rule) lookup at every retraining | 3 | ✅ Done | SCRUM-248 | [#680](https://github.com/StKostyk/award-monitoring-system/issues/680) |
 | 9.7.23 | Conditional risk mode uses its own epsilon (0.05) | 2 | 👀 In review | SCRUM-266 | [#726](https://github.com/StKostyk/award-monitoring-system/issues/726) |
+| 9.7.24 | Unit analytics: period controls share the toolbar row | 1 | 👀 In review | SCRUM-267 | [#728](https://github.com/StKostyk/award-monitoring-system/issues/728) |
 
 ### Later epics
 | ID | Story | Points | Epic |
