@@ -69,7 +69,7 @@ export class UnitPickerComponent implements ControlValueAccessor {
   /** The test id of the input; each option is named «unit-option-» and its id. */
   readonly testId = input('unit-picker');
   /** The look of the field. */
-  readonly appearance = input<MatFormFieldAppearance>('fill');
+  readonly appearance = input<MatFormFieldAppearance>('outline');
   /** How the space under the field is sized. */
   readonly subscriptSizing = input<SubscriptSizing>('fixed');
 
