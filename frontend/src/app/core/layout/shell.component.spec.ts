@@ -131,6 +131,7 @@ describe('ShellComponent', () => {
               },
               compliance: { title: 'Відповідність' },
               privacy: {
+                centre: { menu: 'Конфіденційність і мої дані' },
                 erasure: {
                   banner: 'Ваш обліковий запис буде видалено {{date}}.',
                   bannerLink: 'Скасувати',
@@ -387,6 +388,22 @@ describe('ShellComponent', () => {
 
     expect(link.getAttribute('href')).toBe('/compliance');
     expect(link.textContent).toContain('Відповідність');
+  });
+
+  it('ac1_shows_the_privacy_centre_in_the_side_menu_to_every_signed_in_person', () => {
+    auth.isAuthenticated.set(false);
+    const anonymous = TestBed.createComponent(ShellComponent);
+    anonymous.detectChanges();
+
+    expect(anonymous.nativeElement.querySelector('[data-testid="nav-privacy-centre"]')).toBeNull();
+
+    auth.isAuthenticated.set(true);
+    const fixture = TestBed.createComponent(ShellComponent);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('[data-testid="nav-privacy-centre"]');
+
+    expect(link.getAttribute('href')).toBe('/privacy');
+    expect(link.textContent).toContain('Конфіденційність і мої дані');
   });
 
   it('ac3_6_names_the_delegator_while_a_received_delegation_is_active', () => {
