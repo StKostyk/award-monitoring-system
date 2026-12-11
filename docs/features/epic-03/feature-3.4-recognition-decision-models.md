@@ -450,7 +450,7 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
    row and no audit row. (AC-5.1, AC-5.3, AC-5.4)
 9. `GET /ocr/thresholds` as admin, then as `secretary.fmi`. Expected: 200 with the AC-5.5 fields, then 403;
    `GET /ocr/thresholds/bound` as `secretary.fmi`: 200 `{guaranteed: true, epsilon: 0.02, delta: 0.1,
-   guarantee: "JOINT", matching}` (`CONDITIONAL` once 3000 documents carry marks, 9.7.21),
+   guarantee: "JOINT", matching}` (`CONDITIONAL` with `epsilon: 0.05` once 3000 documents carry marks, 9.7.21, 9.7.23),
    where `matching` holds the calibration documents at or above the threshold, the wrong ones, their share and the
    Clopper-Pearson upper bound (`upper` ≥ `share`, `confidence` 0.9). (AC-5.5, 3.4.20)
 10. As `secretary.fmi` filter «Збігається з документом», select all, «Затвердити (N)». Expected: the line «Нагород, що
@@ -458,7 +458,7 @@ before `docker compose up -d app ocr` (the Compose file passes them through, def
     «Серед N документів калібрування, що збіглися: з помилкою S %, не більше U % з імовірністю 90 %» with the values
     of `matching` from step 9 (U rounded up). (AC-5.5, 3.4.20)
     Under the `CONDITIONAL` guarantee (9.7.21) the first line reads «Серед нагород, що збігаються з документом, з
-    помилкою не більше 2 %, з імовірністю 90 %».
+    помилкою не більше 5 %, з імовірністю 90 %» (the conditional epsilon, 9.7.23).
 11. As `lecturer.fmi` enter an award with the title and issuer of an existing one and the date two days later.
     Expected: the duplicate dialog with «Імовірність дубліката NN %» ≥ 50 %; an award with the same title a year
     later: no dialog. The same award sent through `POST /awards` with the title and issuer in NFD (Python

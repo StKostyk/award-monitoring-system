@@ -81,12 +81,14 @@ public class RiskThresholdJob {
             now);
         long id = store.insert(next, IsotonicErrorUtils.fit(bins));
         boolean changed = previous.map(last -> last.threshold().compareTo(next.threshold()) != 0
-            || !last.guarantee().equals(next.guarantee())).orElse(true);
+            || !last.guarantee().equals(next.guarantee())
+            || last.epsilon().compareTo(next.epsilon()) != 0).orElse(true);
         if (changed) {
             Map<String, Object> details = new LinkedHashMap<>();
             previous.ifPresent(last -> details.put("from", last.threshold()));
             details.put("to", next.threshold());
             details.put("guarantee", next.guarantee());
+            details.put("epsilon", next.epsilon());
             details.put("source", next.source());
             details.put("units", next.units());
             details.put("errors", next.errors());

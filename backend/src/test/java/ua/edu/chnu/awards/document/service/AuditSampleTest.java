@@ -52,7 +52,7 @@ class AuditSampleTest {
     void ac1_aShareOutsideZeroToOneIsRefused() {
         assertThatThrownBy(() -> new AuditSample(1.5, () -> 0.0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AuditSample(Double.NaN, () -> 0.0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new AuditSample(new OcrRiskProperties(null, null, 0, 0, -0.1, 0)))
+        assertThatThrownBy(() -> new AuditSample(new OcrRiskProperties(null, null, 0, 0, -0.1, 0, null)))
             .isInstanceOf(IllegalArgumentException.class);
     }
 }

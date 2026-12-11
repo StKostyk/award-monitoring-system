@@ -132,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User domain entities (`User`, `Organization`, `UserRole`) and repositories over the existing schema; V014 adds the authorization-server tables, `one_time_tokens` and `user_devices`; demo accounts seeded in the `local` and `docker` profiles
 
 ### Changed
+- The conditional document check guarantee bounds the share of wrong documents among those matching at its own epsilon, 5 % by default, so batch approval stays available once 3000 documents carry reviewer marks
 - The dashboard timeline keeps a fixed height and scrolls inside, shows the newest award first and always links to all awards.
 - Every page uses one page header: breadcrumb on detail and form pages, title, subtitle and actions with the same spacing and type, wrapping on a phone.
 - Reviews and the reviewed award show one main action (approve, plus return on the award) and keep the others in a More actions menu; the award page uses the shared page header.

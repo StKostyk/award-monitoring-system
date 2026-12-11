@@ -7216,7 +7216,7 @@ components:
           description: Lowest field probability an award needs for `MATCHES`; 1 stands for no threshold when none passed, and then no award matches, not even one with probability 1
         epsilon:
           type: number
-          description: Bound on the share of checked awards that are `MATCHES` and have a wrong field (`JOINT`), or on the share of wrong ones among the `MATCHES` awards (`CONDITIONAL`)
+          description: Bound on the share of checked awards that are `MATCHES` and have a wrong field (`JOINT`), or on the share of wrong ones among the `MATCHES` awards (`CONDITIONAL`, `app.ocr.risk.conditional-epsilon`, 0.05 by default, story 9.7.23)
         delta:
           type: number
           description: Allowed probability that the bound does not hold

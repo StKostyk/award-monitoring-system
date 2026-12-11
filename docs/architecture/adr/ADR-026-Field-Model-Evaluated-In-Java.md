@@ -142,6 +142,12 @@ differs is recomputed once and logged with the count.
   states holds at level δ whichever procedure ran. Each run stores its `guarantee` (`JOINT` or `CONDITIONAL`, V067);
   the threshold and bound endpoints return it, the batch approval dialog states the conditional bound in its own
   words, and a change of guarantee alone is audited like a change of threshold.
+- Addendum 9.7.23: the conditional procedure has its own epsilon, `app.ocr.risk.conditional-epsilon` (0.05); the
+  joint one keeps `app.ocr.risk.epsilon` (0.02). At 0.02 a value passes the test at level δ/50 only with at least
+  308 error-free documents at or above it, and a simulation at 3000 documents finds a threshold in 0.75 % of the
+  runs, so the switch would end batch approval; at 0.05 it finds one in 77 %. A bound of 5 % among the `MATCHES`
+  documents is not weaker than the joint 2 % at 30 % of the documents approved together (up to 6.7 % among them).
+  Each run stores the epsilon it used, and the bound endpoint and the dialog state that one.
 - Addendum 9.7.22: every retraining (`ml/study.py`) compares the chosen model with the (field, rule) lookup on the
   main scheme by the paired cluster bootstrap of the Brier difference. The lookup is shipped only when the whole
   95 % interval lies above 0 (the lookup better) and the real set holds more than 15 persons; with fewer clusters
@@ -180,3 +186,4 @@ differs is recomputed once and logged with the count.
 | 2026-12-08 | Stefan Kostyk | Addendum: review queue ordered by a monotone estimate of document error | Story 9.7.20 (SCRUM-246) |
 | 2026-12-08 | Stefan Kostyk | Addendum: conditional guarantee once reviewer marks suffice | Story 9.7.21 (SCRUM-247) |
 | 2026-12-08 | Stefan Kostyk | Addendum: comparison with the (field, rule) lookup at every retraining | Story 9.7.22 (SCRUM-248) |
+| 2026-12-11 | Stefan Kostyk | Addendum: own epsilon of the conditional guarantee | Story 9.7.23 (SCRUM-266) |
