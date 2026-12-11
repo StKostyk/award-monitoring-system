@@ -1,4 +1,5 @@
 <div class="layout__bar">
+  <ng-content select="[layoutBarLead]" />
   @if (editing()) {
     <p class="layout__hint">{{ 'dashboardLayout.hint' | transloco }}</p>
     <button mat-stroked-button type="button" (click)="reset()" data-testid="layout-reset">

@@ -211,6 +211,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The unit filter on the achievement and review lists uses the same outline look as the other filter fields.
+- Unit analytics: the period and comparison selects share the toolbar row with Customise instead of stacking above it.
 - A rollback dispatch with restore_database no longer fails in the deploy script test before reaching the server.
 - Demo deploys run every step (a pre-deploy call no longer swallows the rest of the script) and fail when a service is not on the release image.
 - A customised Unit analytics layout saves each widget once, and the unit list keeps its side column while a unit loads or fails (9.2.27)
