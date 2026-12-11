@@ -135,6 +135,7 @@ progress. No story has a large UI part; 9.1.3 has one but is a stretch.
 | 6x | 9.2.18 Searchable unit and category filters | 9.2 | 5 | SCRUM-254 | #695 | no | Done |
 | 6y | 9.2.19 Suggest a category when none fits | 9.2 | 5 | SCRUM-255 | #696 | no | Done |
 | 6z | 9.2.20 Open an award by clicking its whole row | 9.2 | 2 | SCRUM-256 | #697 | no | Done |
+| 6za | 9.7.23 Conditional risk mode uses its own epsilon (0.05) | 9.7 | 2 | SCRUM-266 | #726 | no | In review |
 | 6za | 9.2.29 Deploy script test inherits the dispatch inputs and blocks a rollback with restore | 9.2 | 1 | SCRUM-265 | #722 | no | Done |
 | 6za | 9.2.28 Deploy stops after the first pre-deploy step and reports success | 9.2 | 2 | SCRUM-264 | #718 | no | Done |
 | 6za | 9.2.27 Unit analytics: save each widget once and keep the unit list while loading | 9.2 | 1 | SCRUM-263 | #713 | no | Done |

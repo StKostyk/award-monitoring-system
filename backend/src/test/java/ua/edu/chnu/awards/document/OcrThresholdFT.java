@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -185,6 +186,8 @@ class OcrThresholdFT extends AbstractFunctionalTest {
         assertThat(result.errors()).isEqualTo(WRONG_UNITS);
         assertThat(jdbc.queryForObject("select guarantee from ocr_risk_thresholds", String.class))
             .isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(jdbc.queryForObject("select epsilon from ocr_risk_thresholds", BigDecimal.class))
+            .isEqualByComparingTo("0.05");
         assertThat(jdbc.queryForObject("select new_values ->> 'guarantee' from audit_logs"
             + " where action_type = 'OCR_THRESHOLD_COMPUTED' order by log_id desc limit 1", String.class))
             .isEqualTo(OcrRiskThreshold.CONDITIONAL);
@@ -193,6 +196,7 @@ class OcrThresholdFT extends AbstractFunctionalTest {
             .body("curve", hasSize(50));
         as(tokenOf(SECRETARY)).get(THRESHOLDS + "/bound").then().statusCode(HttpStatus.OK.value())
             .body("guaranteed", equalTo(true))
+            .body("epsilon", equalTo(0.05f))
             .body("guarantee", equalTo(OcrRiskThreshold.CONDITIONAL));
     }
 

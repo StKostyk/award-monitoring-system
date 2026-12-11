@@ -35,6 +35,9 @@ public final class OcrPropertiesHelper {
     /** The reviewer-marked documents from which the conditional guarantee applies. */
     public static final int CONDITIONAL_MIN_UNITS = 3000;
 
+    /** The bound on the share of wrong documents among the {@code MATCHES} ones. */
+    public static final BigDecimal CONDITIONAL_EPSILON = new BigDecimal("0.05");
+
     /** Share of uploads in the audit sample. */
     public static final double AUDIT_SHARE = 0.10;
 
@@ -75,11 +78,11 @@ public final class OcrPropertiesHelper {
     /**
      * The default error guarantee of the threshold.
      *
-     * @return epsilon 0.02, delta 0.10, 200 units, 365 days, audit share 0.10, conditional from 3000 units
+     * @return epsilon 0.02, delta 0.10, 200 units, 365 days, audit share 0.10, conditional at 0.05 from 3000 units
      */
     public static OcrRiskProperties risk() {
         return new OcrRiskProperties(new BigDecimal("0.02"), new BigDecimal("0.10"), MIN_UNITS, WINDOW_DAYS,
-            AUDIT_SHARE, CONDITIONAL_MIN_UNITS);
+            AUDIT_SHARE, CONDITIONAL_MIN_UNITS, CONDITIONAL_EPSILON);
     }
 
     /**

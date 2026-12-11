@@ -137,6 +137,35 @@ class RiskThresholdsTest {
     }
 
     @Test
+    void ac1_the_conditional_guarantee_uses_its_own_epsilon() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+        int wrong = OcrPropertiesHelper.CONDITIONAL_MIN_UNITS * 3 / 100;
+        List<LearnThenTestUtils.UnitBin> threePercentWrong = List.of(new LearnThenTestUtils.UnitBin(
+            new BigDecimal("0.99"), OcrPropertiesHelper.CONDITIONAL_MIN_UNITS, wrong));
+
+        OcrRiskThreshold computed = thresholds.compute(threePercentWrong, OcrRiskThreshold.MARKS, null);
+
+        assertThat(computed.guarantee()).isEqualTo(OcrRiskThreshold.CONDITIONAL);
+        assertThat(computed.epsilon()).isEqualByComparingTo(OcrPropertiesHelper.CONDITIONAL_EPSILON);
+        assertThat(computed.found()).isTrue();
+        assertThat(computed.threshold()).isEqualByComparingTo("0.50");
+    }
+
+    @Test
+    void ac1_the_joint_guarantee_keeps_the_joint_epsilon() {
+        RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
+            OcrPropertiesHelper.risk());
+        List<LearnThenTestUtils.UnitBin> bins = List.of(new LearnThenTestUtils.UnitBin(new BigDecimal("0.99"),
+            OcrPropertiesHelper.CONDITIONAL_MIN_UNITS - 1, 0));
+
+        OcrRiskThreshold computed = thresholds.compute(bins, OcrRiskThreshold.MARKS, null);
+
+        assertThat(computed.guarantee()).isEqualTo(OcrRiskThreshold.JOINT);
+        assertThat(computed.epsilon()).isEqualByComparingTo("0.02");
+    }
+
+    @Test
     void ac2_fewer_marks_and_the_shipped_counts_keep_the_joint_guarantee() {
         RiskThresholds thresholds = new RiskThresholds(store, shipped, OcrPropertiesHelper.reading(true),
             OcrPropertiesHelper.risk());
