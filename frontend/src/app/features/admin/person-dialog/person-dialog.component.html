@@ -47,7 +47,6 @@
       formControlName="organizationId"
       [units]="departments()"
       label="admin.people.dialog.department"
-      appearance="outline"
       [error]="
         form.controls.organizationId.hasError('out-of-scope')
           ? 'admin.people.validation.outOfScope'

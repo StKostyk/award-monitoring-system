@@ -176,6 +176,8 @@ app:
     calibration-cron: ${APP_OCR_CALIBRATION_CRON:0 0 5 * * *}
     risk:
       epsilon: 0.02
+      # among the MATCHES documents, from conditional-min-units reviewer marks (9.7.21, 9.7.23)
+      conditional-epsilon: 0.05
       delta: 0.10
       min-units: 200
       window-days: 365

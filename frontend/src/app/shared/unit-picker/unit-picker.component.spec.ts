@@ -217,6 +217,15 @@ describe('UnitPickerComponent', () => {
     expect(fixture.componentInstance.changes).toEqual([null]);
   });
 
+  it('ac1_uses_the_outline_appearance_of_the_other_filter_fields_by_default', () => {
+    const fixture = TestBed.createComponent(ModelHostComponent);
+    fixture.detectChanges();
+
+    const field: HTMLElement = fixture.nativeElement.querySelector('mat-form-field');
+    expect(field.classList).toContain('mat-form-field-appearance-outline');
+    expect(field.classList).not.toContain('mat-form-field-appearance-fill');
+  });
+
   it('disables the input with its control', () => {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.control.disable();

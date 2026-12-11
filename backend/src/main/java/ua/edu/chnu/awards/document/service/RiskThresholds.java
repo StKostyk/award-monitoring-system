@@ -79,8 +79,8 @@ public class RiskThresholds {
 
     /**
      * Chooses a threshold over calibration units with the configured guarantee (AC-5.1): the conditional walk over
-     * reviewer marks of at least the configured size, the joint fixed sequence otherwise (story 9.7.21). The choice
-     * depends on the number of documents only, never on their errors.
+     * reviewer marks of at least the configured size at its own epsilon (story 9.7.23), the joint fixed sequence
+     * otherwise (story 9.7.21). The choice depends on the number of documents only, never on their errors.
      *
      * @param bins       the calibration documents by lowest field probability
      * @param source     {@link OcrRiskThreshold#MARKS} or {@link OcrRiskThreshold#SHIPPED}
@@ -90,13 +90,13 @@ public class RiskThresholds {
     OcrRiskThreshold compute(List<LearnThenTestUtils.UnitBin> bins, String source, Instant computedAt) {
         int units = bins.stream().mapToInt(LearnThenTestUtils.UnitBin::units).sum();
         boolean conditional = OcrRiskThreshold.MARKS.equals(source) && units >= risk.conditionalMinUnits();
-        double epsilon = risk.epsilon().doubleValue();
+        BigDecimal epsilon = conditional ? risk.conditionalEpsilon() : risk.epsilon();
         double delta = risk.delta().doubleValue();
         LearnThenTestUtils.Computation result = conditional
-            ? LearnThenTestUtils.computeConditional(bins, epsilon, delta)
-            : LearnThenTestUtils.compute(bins, epsilon, delta);
+            ? LearnThenTestUtils.computeConditional(bins, epsilon.doubleValue(), delta)
+            : LearnThenTestUtils.compute(bins, epsilon.doubleValue(), delta);
         BigDecimal threshold = result.found() ? result.threshold() : BigDecimal.ONE;
-        return new OcrRiskThreshold(threshold, risk.epsilon(), risk.delta(),
+        return new OcrRiskThreshold(threshold, epsilon, risk.delta(),
             conditional ? OcrRiskThreshold.CONDITIONAL : OcrRiskThreshold.JOINT, source, result.units(),
             result.errors(), computedAt, result.curve());
     }

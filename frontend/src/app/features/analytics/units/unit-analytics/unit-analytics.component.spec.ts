@@ -297,6 +297,30 @@ describe('UnitAnalyticsComponent', () => {
     expect(element('unit-analytics-error')!.closest('.split__main')).not.toBeNull();
   });
 
+  it('ac9_7_24_1_puts_the_period_and_comparison_selects_in_the_row_of_customise', async () => {
+    await setUp();
+    load();
+
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('.layout__bar')!;
+    const lead = bar.querySelector('.units__period')!;
+    expect(lead.querySelector('[data-testid="period-from"]')).not.toBeNull();
+    expect(lead.querySelector('[data-testid="compare-from"]')).not.toBeNull();
+    expect(lead.nextElementSibling!.getAttribute('data-testid')).toBe('dashboard-customise');
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="period-from"]')).toHaveLength(1);
+  });
+
+  it('ac9_7_24_3_keeps_the_period_selects_above_a_failed_load', async () => {
+    await setUp();
+    store.dispatch(UnitAnalyticsActions.unitsLoaded({ units: [FACULTY, ALGEBRA] }));
+    store.dispatch(UnitAnalyticsActions.analyticsLoadFailed({ problem: 'network' }));
+    fixture.detectChanges();
+
+    const period = (fixture.nativeElement as HTMLElement).querySelector('.units__period')!;
+    expect(period.querySelector('[data-testid="period-from"]')).not.toBeNull();
+    expect(period.closest('app-split')).toBeNull();
+    expect(element('unit-analytics-error')).not.toBeNull();
+  });
+
   it('ac2_3_ac6_1_shows_the_faculty_sections_in_order_with_the_comparison', async () => {
     await setUp();
     load();

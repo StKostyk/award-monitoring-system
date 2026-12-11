@@ -252,7 +252,7 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.2.26 | Roll the demo back to the previous release | 3 | ✅ Done | SCRUM-262 | [#703](https://github.com/StKostyk/award-monitoring-system/issues/703) |
 | 9.2.27 | Unit analytics: save each widget once and keep the unit list while loading | 1 | ✅ Done | SCRUM-263 | [#713](https://github.com/StKostyk/award-monitoring-system/issues/713) |
 | 9.2.28 | Deploy stops after the first pre-deploy step and reports success | 2 | ✅ Done | SCRUM-264 | [#718](https://github.com/StKostyk/award-monitoring-system/issues/718) |
-| 9.2.29 | Deploy script test inherits the dispatch inputs and blocks a rollback with restore | 1 | 👀 In review (13) | SCRUM-265 | [#722](https://github.com/StKostyk/award-monitoring-system/issues/722) |
+| 9.2.29 | Deploy script test inherits the dispatch inputs and blocks a rollback with restore | 1 | ✅ Done | SCRUM-265 | [#722](https://github.com/StKostyk/award-monitoring-system/issues/722) |
 | 9.3.1 | Theme tokens, fonts and icons | 5 | ✅ Done | SCRUM-138 | [#391](https://github.com/StKostyk/award-monitoring-system/issues/391) |
 | 9.3.2 | Effect components, motion and chart theme | 3 | ✅ Done | SCRUM-139 | [#392](https://github.com/StKostyk/award-monitoring-system/issues/392) |
 | 9.3.3 | Shell, navigation and command palette | 5 | ✅ Done | SCRUM-140 | [#393](https://github.com/StKostyk/award-monitoring-system/issues/393) |
@@ -314,6 +314,9 @@ Tracker: [EPIC-09-PRODUCTION-HARDENING-STATUS.md](../epics/EPIC-09-PRODUCTION-HA
 | 9.7.20 | Order the review queue by a monotone PAV estimate of document error | 3 | ✅ Done | SCRUM-246 | [#676](https://github.com/StKostyk/award-monitoring-system/issues/676) |
 | 9.7.21 | Switch the nightly risk threshold to the conditional-risk procedure once audit labels suffice | 3 | ✅ Done | SCRUM-247 | [#678](https://github.com/StKostyk/award-monitoring-system/issues/678) |
 | 9.7.22 | Compare the chosen field model with the (field, rule) lookup at every retraining | 3 | ✅ Done | SCRUM-248 | [#680](https://github.com/StKostyk/award-monitoring-system/issues/680) |
+| 9.7.23 | Conditional risk mode uses its own epsilon (0.05) | 2 | ✅ Done | SCRUM-266 | [#726](https://github.com/StKostyk/award-monitoring-system/issues/726) |
+| 9.7.24 | Unit analytics: period controls share the toolbar row | 1 | 👀 In review | SCRUM-267 | [#728](https://github.com/StKostyk/award-monitoring-system/issues/728) |
+| 9.7.25 | Unit filter matches the other filter fields | 1 | 👀 In review | SCRUM-268 | [#730](https://github.com/StKostyk/award-monitoring-system/issues/730) |
 
 ### Later epics
 | ID | Story | Points | Epic |
