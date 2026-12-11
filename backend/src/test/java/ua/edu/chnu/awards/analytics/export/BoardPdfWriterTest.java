@@ -29,7 +29,7 @@ import ua.edu.chnu.awards.analytics.dto.TrendProjection;
 class BoardPdfWriterTest {
 
     private static final int MAX_PAGES = 10;
-    private static final int TOPIC_PAGES = 8;
+    private static final int TOPIC_PAGES = 7;
 
     private final BoardPdfWriter writer = new BoardPdfWriter(engine());
 
@@ -44,8 +44,36 @@ class BoardPdfWriterTest {
             assertThat(pdf.getNumberOfPages()).isEqualTo(TOPIC_PAGES);
             assertThat(pdf.getDocumentInformation().getTitle()).isEqualTo(report.title());
             for (BoardReport.Page topic : report.pages()) {
-                assertThat(textOf(pdf, report.pages().indexOf(topic) + 2)).contains(topic.title());
+                assertThat(textOf(pdf, report.pages().indexOf(topic) + 1)).contains(topic.title());
             }
+        }
+    }
+
+    @Test
+    void ac1_theKeyFiguresFollowTheTitleOnTheFirstPage() throws IOException {
+        BoardReport report = report(university(), compliance(), ReportLanguage.EN);
+
+        try (PDDocument pdf = Loader.loadPDF(writer.write(report))) {
+            String first = textOf(pdf, 1).replaceAll("\\s+", " ");
+
+            assertThat(first).contains(report.title(), page(report, "figures").title(),
+                "Approved awards 120 100 +20 (+20.0 %)", "Page 1 of " + TOPIC_PAGES);
+            assertThat(first).doesNotContain(page(report, "trend").title());
+        }
+    }
+
+    @Test
+    void ac3_theTextLayerMapsEveryFontToUnicode() throws IOException {
+        BoardReport report = report(university(), compliance(), ReportLanguage.UK);
+
+        try (PDDocument pdf = Loader.loadPDF(writer.write(report))) {
+            for (PDPage page : pdf.getPages()) {
+                for (COSName name : page.getResources().getFontNames()) {
+                    assertThat(page.getResources().getFont(name).getCOSObject().containsKey(COSName.TO_UNICODE))
+                        .isTrue();
+                }
+            }
+            assertThat(textOf(pdf, 1)).contains("Звіт для ради", "Університет").doesNotContain("�");
         }
     }
 
@@ -81,7 +109,7 @@ class BoardPdfWriterTest {
         BoardReport report = report(university(), compliance(), ReportLanguage.EN);
 
         try (PDDocument pdf = Loader.loadPDF(writer.write(report))) {
-            String comparison = textOf(pdf, report.pages().indexOf(page(report, "comparison")) + 2);
+            String comparison = textOf(pdf, report.pages().indexOf(page(report, "comparison")) + 1);
 
             assertThat(comparison).doesNotContain(LONG_NAME).contains("Educational and Scientific Institute");
         }
