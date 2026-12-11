@@ -4,8 +4,16 @@
 }
 
 .units__period {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+  margin-inline-end: auto;
+
+  mat-progress-bar {
+    flex-basis: 100%;
+  }
 }
 
 app-pane {

@@ -27,6 +27,7 @@ class HostComponent {}
   imports: [DashboardLayoutComponent, DashboardWidgetDirective],
   template: `
     <app-dashboard-layout dashboard="MY_AWARDS" labels="analytics.widgets." [side]="side">
+      <div layoutBarLead data-testid="bar-lead">period</div>
       <p layoutSide data-testid="side-head">profile</p>
       <ng-template appDashboardWidget="KPI"><p>kpi</p></ng-template>
       @if (facts()) {
@@ -93,6 +94,18 @@ describe('DashboardLayoutComponent in two columns', () => {
     expect(ids('.split__main', 'widget-')).toEqual(['TREND', 'LATEST', 'RANK']);
     expect(element('side-head').closest('.split__side')).not.toBeNull();
     expect(element('main-end').closest('.split__main')).not.toBeNull();
+  });
+
+  it('ac9_7_24_1_puts_the_projected_lead_before_customise_in_the_bar', () => {
+    load();
+
+    const bar = fixture.nativeElement.querySelector('.layout__bar') as HTMLElement;
+    expect(bar.firstElementChild).toBe(element('bar-lead'));
+    expect(element('bar-lead').nextElementSibling).toBe(element('dashboard-customise'));
+
+    edit();
+
+    expect(element('bar-lead').parentElement).toBe(bar);
   });
 
   it('ac2_4_a_stored_9_4_order_shows_the_new_widgets_after_the_ordered_ones_of_their_column', () => {
@@ -236,6 +249,14 @@ describe('DashboardLayoutComponent', () => {
 
     expect(ids('widget-')).toEqual(['RANK', 'KPI']);
     expect(element('widget-KPI').classList).toContain('layout__cell--wide');
+  });
+
+  it('ac9_7_24_4_keeps_only_customise_in_the_bar_without_a_lead', () => {
+    load();
+
+    const bar = fixture.nativeElement.querySelector('.layout__bar') as HTMLElement;
+    expect(bar.children).toHaveLength(1);
+    expect(bar.firstElementChild).toBe(element('dashboard-customise'));
   });
 
   it('ac1_8_moves_by_keyboard_keeps_the_focus_and_announces_the_position', async () => {
