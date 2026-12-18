@@ -24,6 +24,45 @@ container): the form suggests the title, issuer and date, and reviewers see whet
 documents, with a calibrated probability per field and a threshold chosen with a stated error bound; similar
 awards are flagged as possible duplicates by a probabilistic model.
 
+## Statistical methods
+
+The figures below come from the studies in the thesis. Results on real documents use the labelled real set;
+results marked as simulated come from Monte Carlo simulations, whose scripts are not part of this repository.
+
+- **Field error model**: the probability that a field read by OCR is wrong. A logistic regression with Platt
+  calibration was chosen over the calibrated confidence heuristic, a model with an issuer random effect, tree
+  ensembles and a multilayer perceptron by grouped cross-validation. On the real documents, with one person left
+  out at a time, it reaches AUC 0.915 and a Brier score of 0.056, against 0.085 for the calibrated confidence
+  heuristic. The model is trained offline in [ml/](ml/) and shipped as a coefficient file; the backend only
+  evaluates it.
+- **Bulk approval threshold**: fixed-sequence Learn-then-Test. With probability at least 90 %, awards that
+  contain an error and are approved in bulk make up at most 2 % of all checked awards. The system computes the
+  threshold from the audit sample of checked documents; in the study on the real set it is 0.96, and 30 % of the
+  documents qualify. In simulation, a naively chosen threshold breaks the bound in 40-51 % of runs.
+- **Duplicates**: Fellegi-Sunter record linkage with parameters fitted by EM, in a three-class variant
+  (duplicate, series, unrelated) that is robust to yearly events. On simulated awards it reaches F1 0.93 against
+  0.72 for the previous rule (same date and similar title).
+- **Analytics**: an exact conditional test of two periods with the Benjamini-Hochberg procedure, a funnel test
+  whose upper tail allows for overdispersion (negative binomial), and empirical Bayes smoothing of rates. In
+  simulation, the previous dashboard rules flag 18 to 38 of 90 departments falsely on every dashboard; the new
+  rules bring this below one.
+
+The scripts in [ml/](ml/) (Python, tests in [ml/tests](ml/tests/)):
+
+| Script | What it does |
+|--------|--------------|
+| `dataset.py` | Turns the rows the backend extracts from synthetic or real documents into the labelled dataset |
+| `compare.py` | Decides whether a read field equals its true value, with the same normalisation as the backend |
+| `label.py` | Local labelling tool for the real set: serves each document on 127.0.0.1 and saves the true values |
+| `study.py` | Model study of the field error model: fits the six candidate models, evaluates them with grouped cross-validation and writes the report; `--publish` writes the shipped model file |
+| `study_data.py`, `study_models.py`, `study_metrics.py`, `study_report.py`, `study_export.py` | Design matrices, candidate models and calibration, scores and cluster bootstrap, figures and report, and the shipped `field-model.json` |
+| `duplicates.py` | Duplicate study: compares the three-class and two-class Fellegi-Sunter models with the previous rule; `--publish` writes the shipped duplicate model |
+| `kind.py`, `kind_pages.py` | Classifier of the document kind word (multinomial logistic, Platt calibration) and the synthetic certificate pages it is trained on |
+| `common.py` | Field names and report helpers shared by the scripts |
+
+Only aggregates leave the private directory of real documents; neither the documents nor their labels are part
+of this repository.
+
 ## Current status
 
 Development runs in one-week sprints. Delivered so far:
